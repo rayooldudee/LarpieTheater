@@ -33,6 +33,11 @@ export const profileSchema = `
     PRIMARY KEY (name, title_key)
   );
   CREATE INDEX IF NOT EXISTS larp_log_recent ON larp_log(name, changed DESC);
+  CREATE TABLE IF NOT EXISTS larp_playback (
+    name TEXT NOT NULL, title_key TEXT NOT NULL, season INTEGER NOT NULL, episode INTEGER NOT NULL,
+    position REAL NOT NULL, duration REAL NOT NULL, complete INTEGER NOT NULL, stamp INTEGER NOT NULL,
+    PRIMARY KEY (name, title_key, season, episode)
+  );
   CREATE TABLE IF NOT EXISTS larp_follow (
     name TEXT NOT NULL,
     kind TEXT NOT NULL,
@@ -80,7 +85,7 @@ function getLists(sql, name, isOwner) {
   return sql.exec('SELECT title_key, item, state, rating, position, duration, changed FROM larp_log WHERE name = ? ORDER BY changed DESC LIMIT 500', name)
     .toArray().filter(row => isOwner || row.state || row.rating).map(row => {
       const entry = { key: row.title_key, item: JSON.parse(row.item), state: row.state, rating: row.rating };
-      return isOwner ? { ...entry, position: row.position, duration: row.duration, changed: row.changed } : entry;
+      return isOwner ? { ...entry, position: row.position, duration: row.duration, changed: row.changed } : { ...entry, item: { ...entry.item, episode: [] } };
     });
 }
 
@@ -144,6 +149,41 @@ export async function profiles(sql, request, viewer) {
     if (!item) return error('Invalid title.');
     const key = item.type + ':' + (item.tmdb || item.id);
     const previous = sql.exec('SELECT state, rating, position, duration, item FROM larp_log WHERE name = ? AND title_key = ?', viewer, key).toArray()[0];
+    if (data.wantOnly === true && previous?.state && previous.state !== 'want') return view(sql, viewer, viewer);
+    if (data.playback === true) {
+      if (item.type === 'tv' && item.episode.length !== 2) return error('Choose an episode first.');
+      if (!previous && sql.exec('SELECT count(*) AS total FROM larp_log WHERE name = ?', viewer).toArray()[0].total >= 500) {
+        return error('Your library is full.', 409);
+      }
+      const stamp = Math.min(now, Math.trunc(number(data.stamp))) || now;
+      const duration = Math.min(86400, Math.max(0, number(data.duration)));
+      const position = Math.min(duration || 86400, Math.max(0, number(data.position)));
+      const complete = data.complete === true;
+      const [season, episode] = item.type === 'movie' ? [0, 0] : item.episode;
+      const recent = sql.exec('SELECT max(stamp) AS stamp FROM larp_playback WHERE name = ? AND title_key = ?', viewer, key).toArray()[0].stamp;
+      const saved = sql.exec(`
+        INSERT INTO larp_playback VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(name, title_key, season, episode) DO UPDATE SET
+          position = excluded.position, duration = excluded.duration,
+          complete = max(larp_playback.complete, excluded.complete), stamp = excluded.stamp
+        WHERE excluded.stamp >= larp_playback.stamp RETURNING stamp
+      `, viewer, key, season, episode, position, duration, Number(complete), stamp).toArray()[0];
+      if (!saved || (recent && recent > stamp)) return json({ ok: true });
+      const total = Math.trunc(number(data.endedTotal));
+      const completed = total > 0 && item.type === 'tv' ? sql.exec(
+        'SELECT count(*) AS total FROM larp_playback WHERE name = ? AND title_key = ? AND season > 0 AND complete = 1', viewer, key
+      ).toArray()[0].total : 0;
+      const finished = complete && (item.type === 'movie' || (total > 0 && completed >= total));
+      const next = data.next;
+      const hasNext = complete && !finished && item.type === 'tv' && Array.isArray(next) && next.length === 2 &&
+        next.every(value => Number.isInteger(value) && value >= 1 && value <= 10000);
+      const before = previous && JSON.parse(previous.item);
+      const stored = { ...item, poster: item.poster || before?.poster || null, backdrop: item.backdrop || before?.backdrop || null,
+        genres: item.genres.length ? item.genres : before?.genres || [], episode: hasNext ? next : item.episode };
+      sql.exec('INSERT OR REPLACE INTO larp_log VALUES (?, ?, ?, ?, ?, ?, ?, ?)', viewer, key, JSON.stringify(stored),
+        finished ? 'watched' : 'watching', previous?.rating ?? null, hasNext ? 0 : position, hasNext ? 0 : duration, now);
+      return data.quiet === true ? json({ ok: true }) : view(sql, viewer, viewer);
+    }
     if (data.remove === true) {
       sql.exec('DELETE FROM larp_log WHERE name = ? AND title_key = ?', viewer, key);
     } else {

@@ -1,3 +1,4 @@
+import { oauth } from './oauth.mjs';
 import { media, tmdbTitle } from './media.mjs';
 export { Accounts } from './accounts.mjs';
 export { Room } from './room.mjs';
@@ -109,6 +110,10 @@ export default {
     });
     const origin = request.headers.get('Origin');
     const isLocalOrigin = origin === url.origin;
+    if (url.pathname.startsWith('/api/oauth/')) {
+      if (!await allowed(env.ACCOUNT_LIMIT)) return rateError();
+      return oauth(request, url, env, account, privateHeaders);
+    }
     if (request.method === 'POST' && !isLocalOrigin) return json({ error: 'Invalid request origin.' }, 403);
 
     const auth = url.pathname.match(/^\/api\/auth\/(signup|login|logout|session)$/);

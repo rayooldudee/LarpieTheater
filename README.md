@@ -13,7 +13,7 @@ A public movie and TV catalog with individual accounts and invite-link watch par
 
 Keep the same Worker and Durable Object bindings when updating the app. To serve a second hostname, add it under the existing Worker's **Settings → Domains & Routes**. Both hostnames then reach the same accounts and rooms. Users sign in again on a different hostname because each site's session cookie is scoped to that hostname. An invite's room code can be entered on either hostname. If the Worker or its storage is deleted, a new deployment alone cannot restore the data. A GitHub Pages deployment has no account or room backend.
 
-Accounts use a username and a password. No email is collected and password recovery is not included. Rooms support up to eight connections and require both a signed-in account and a current invite. The room creator can reset the invite or remove an account. Removal also rotates the invite. Playback control passes to the next connected participant when the playback host leaves, while moderation stays with the room creator.
+Password accounts use a username and a password. Social sign-in can provide a private email for account matching. Password recovery is not included. Rooms support up to eight connections and require both a signed-in account and a current invite. The room creator can reset the invite or remove an account. Removal also rotates the invite. Playback control passes to the next connected participant when the playback host leaves, while moderation stays with the room creator.
 
 ## Updating from the previous version
 
@@ -23,13 +23,13 @@ Room links place the invite in a URL fragment. Treat it like a password and only
 
 ## Catalog and playback
 
-Home features trending titles from TMDB. Recent Movies, TV Shows, and Episodes check VidSrc's addition feeds and use TMDB when those feeds are unavailable. Anime is Japanese animation from the TMDB TV catalog. A title's details show its credits and US availability when TMDB supplies them.
+Home rotates up to ten recent films and currently airing series from TMDB. Recent Movies, TV Shows, and Episodes check VidSrc's addition feeds and use TMDB when those feeds are unavailable. Anime is Japanese animation from the TMDB TV catalog. A title's details show its credits and US availability when TMDB supplies them.
 
 The VidSrc options share a provider and support room controls. VidLink, VidFast, and Embed API are independent players. Audio languages and availability depend on the player and title. Live & sports links to the broadcaster, and the open-film shelf supports direct MP4 playback and downloads.
 
 ## Profiles and libraries
 
-Sign in and select your username to edit your profile picture, banner, display name, and bio. New accounts start with public profiles, ratings, and watch lists. Turn sharing off in Edit profile. The exact resume position and your follows stay private. Follow a genre, franchise, actor, or director from the genre and title pages to see their work in Following. Continue Larping appears once a supported player reports progress or a title is added to Currently Larping.
+Sign in and select your username to edit your profile picture, banner, display name, and bio. New accounts start with public profiles, ratings, and watch lists. Turn sharing off in Edit profile. The exact resume position and your follows stay private. Follow a genre, franchise, actor, or director from the genre and title pages to see their work in Following. Continue Larping appears once a supported player reports progress .
 
 The new profile tables initialize in the existing Accounts Durable Object when it starts. Update the existing Worker to keep the accounts and rooms you already have.
 
@@ -42,3 +42,21 @@ On managed ChromeOS, microphone policy and network rules can affect WebRTC or em
 - [YouTube redesign](https://www.youtube.com/watch?v=OUM6XmhViN4) informed keeping chat beside the player, giving it a persistent composer, and using colored names for quick scanning.
 - [Discord redesign](https://www.youtube.com/@juxtopposed) informed the separate member, voice, and conversation areas next to playback.
 - [VLC redesign](https://www.youtube.com/watch?v=ERFeOgqk324) informed the compact row of playback and source controls. The layout stacks on narrow screens.
+
+## Social sign-in setup
+
+Register a web client with each provider, using the Worker origin you actually serve. Each configured client appears in the sign-in dialog and in the profile editor. Store the client IDs and secrets as Worker runtime variables and encrypted secrets. Never place secrets in the GitHub repository.
+
+| Provider | Runtime settings | Callback path |
+| --- | --- | --- |
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `/api/oauth/google/callback` |
+| Apple | `APPLE_CLIENT_ID`, `APPLE_CLIENT_SECRET` | `/api/oauth/apple/callback` |
+| Microsoft | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | `/api/oauth/microsoft/callback` |
+
+For Apple, use the Services ID and an Apple-signed client-secret JWT, and rotate the JWT before it expires. For Microsoft, register a Web redirect URI and select an audience that includes both personal Microsoft accounts and work or school accounts. Each provider must register the full HTTPS callback URL. Complete a real sign-in for each provider after configuring it.
+
+An existing username and password account can attach a provider through Edit profile after signing in. A matching verified Apple or Google-managed email can link social sign-ins to one account. Apple's Hide My Email returns a separate address. Microsoft sign-ins link by their identity or by the explicit link flow. Emails never appear on public profiles.
+
+## Watch progress
+
+Use the plus button to save a title to Wants to Larp. A supported player moves it to Currently Larping as it plays. A movie moves to Larped on completion. For ended series, Larped requires completion of all regular episodes known to TMDB. Returning series can stay in Currently Larping between seasons. Progress is saved periodically and on pause, page exit and player close. External servers that do not report playback cannot save reliable progress. VidSrc and the native film player support both progress and seeking back to a timestamp.

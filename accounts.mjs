@@ -43,6 +43,11 @@ export class Accounts {
       CREATE INDEX IF NOT EXISTS limits_expiry ON limits(until);
     `);
     this.sql.exec(profileSchema);
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS oauth_flows (state TEXT PRIMARY KEY, proof TEXT NOT NULL, provider TEXT NOT NULL, redirect TEXT NOT NULL, nonce TEXT NOT NULL, verifier TEXT NOT NULL, session TEXT, expires INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS oauth_identities (provider TEXT NOT NULL, subject TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (provider, subject));
+      CREATE TABLE IF NOT EXISTS oauth_emails (email TEXT PRIMARY KEY, name TEXT NOT NULL);
+    `);
   }
 
   limited(key, maximum, now) {
@@ -66,6 +71,46 @@ export class Accounts {
     const action = new URL(request.url).pathname.slice(1);
     const now = Date.now();
     const token = (request.headers.get('Cookie') || '').match(/(?:^|;\s*)__Host-larpie=([a-f0-9]{64})(?=;|$)/)?.[1];
+
+    if (action === 'oauth-start') {
+      const { state, proof, name, redirect, nonce, verifier, link } = await request.json();
+      const session = link && token ? await digest(token) : null;
+      if (link && (!session || !this.sql.exec('SELECT 1 FROM sessions WHERE id = ? AND expires > ?', session, now).toArray().length)) return reply({}, 401);
+      this.sql.exec('DELETE FROM oauth_flows WHERE expires <= ?', now);
+      this.sql.exec('INSERT INTO oauth_flows VALUES (?, ?, ?, ?, ?, ?, ?, ?)', state, proof, name, redirect, nonce, verifier, session, now + 600000);
+      return reply({});
+    }
+    if (action === 'oauth-consume') {
+      const { state, proof, name, redirect } = await request.json();
+      const row = this.sql.exec('DELETE FROM oauth_flows WHERE state = ? AND proof = ? AND provider = ? AND redirect = ? AND expires > ? RETURNING nonce, verifier, session',
+        state, proof, name, redirect, now).toArray()[0];
+      return row ? reply(row) : reply({}, 401);
+    }
+    if (action === 'oauth-login') {
+      const { provider, subject, email, session } = await request.json();
+      const sessionName = session && this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?', session, now).toArray()[0]?.name;
+      if (session && !sessionName) return reply({}, 401);
+      const identity = this.sql.exec('SELECT name FROM oauth_identities WHERE provider = ? AND subject = ?', provider, subject).toArray()[0]?.name;
+      const matched = email && this.sql.exec('SELECT name FROM oauth_emails WHERE email = ?', email).toArray()[0]?.name;
+      if (sessionName && ((identity && identity !== sessionName) || (matched && matched !== sessionName))) return reply({}, 409);
+      let name = identity || sessionName || matched;
+      this.storage.transactionSync(() => {
+        if (!name) {
+          do { name = 'larper_' + randomHex(6); }
+          while (this.sql.exec('SELECT 1 FROM users WHERE name = ?', name).toArray().length);
+          this.sql.exec('INSERT INTO users VALUES (?, ?, ?)', name, randomHex(16), 'oauth-only');
+          this.sql.exec("INSERT INTO profiles (name, display, bio, public, subtitles, changed) VALUES (?, '', '', 1, '', ?)", name, now);
+        }
+        this.sql.exec('INSERT OR IGNORE INTO oauth_identities VALUES (?, ?, ?)', provider, subject, name);
+        if (email && !matched) this.sql.exec('INSERT OR IGNORE INTO oauth_emails VALUES (?, ?)', email, name);
+      });
+      const fresh = randomHex(32);
+      const id = await digest(fresh);
+      this.sql.exec('DELETE FROM sessions WHERE expires <= ?', now);
+      this.sql.exec('INSERT INTO sessions VALUES (?, ?, ?)', id, name, now + sessionAge * 1000);
+      if (session) await this.revoke(session);
+      return reply({ user: name }, 200, { 'Set-Cookie': cookie(fresh, sessionAge) });
+    }
 
     if (action.startsWith('profile/')) {
       const viewer = token && this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?',

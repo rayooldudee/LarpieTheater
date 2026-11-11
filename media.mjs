@@ -28,8 +28,28 @@ export async function media(url, token) {
   }
 
   if (path.length === 1 && path[0] === 'spotlight') {
-    const result = await get('/trending/all/week', { page });
-    return { items: mixed(result.results), more: page < Math.min(500, Number(result.total_pages)) };
+    const window = { include_adult: 'false', sort_by: 'popularity.desc' };
+    const [films, shows, spotlight] = await Promise.allSettled([
+      get('/discover/movie', { ...window, region: 'US', with_release_type: '4|5|6',
+        'release_date.gte': isoDate(-35), 'release_date.lte': isoDate() }),
+      get('/discover/tv', { ...window, 'air_date.gte': isoDate(-14), 'air_date.lte': isoDate() }),
+      get('/search/tv', { query: 'Dexter: Resurrection', include_adult: 'false' }).then(async result => {
+        const show = clean(result.results).find(item => item.name === 'Dexter: Resurrection');
+        return show && get('/tv/' + show.id);
+      })
+    ]);
+    const result = (part, type) => part.status === 'fulfilled' ? clean(part.value.results).map(item => tmdbTitle(item, type)) : [];
+    const movieItems = result(films, 'movie').filter(item => item.backdrop);
+    const tvItems = result(shows, 'tv').filter(item => item.backdrop);
+    const dexter = spotlight.status === 'fulfilled' && spotlight.value;
+    if (dexter?.last_episode_to_air?.air_date >= isoDate(-35) && dexter.last_episode_to_air.air_date <= isoDate()) {
+      tvItems.unshift({ ...tmdbTitle(dexter, 'tv'), feature: 'Season ' + dexter.last_episode_to_air.season_number + ' now airing' });
+    }
+    const blended = Array.from({ length: Math.max(movieItems.length, tvItems.length) }, (_, i) => [tvItems[i], movieItems[i]]).flat().filter(Boolean);
+    const items = [...new Map(blended.reverse().map(item => [item.type + item.id, item])).values()].reverse().slice(0, 10);
+    if (!items.length) return { items: mixed((await get('/trending/all/week')).results).slice(0, 10) };
+    return { items };
+
   }
 
   if (path.length === 1 && ['anime', 'genre'].includes(path[0])) {
@@ -43,6 +63,33 @@ export async function media(url, token) {
       ...(path[0] === 'anime' ? { with_original_language: 'ja' } : {})
     });
     return { items: clean(result.results).map(item => tmdbTitle(item, type)), more: page < Math.min(500, Number(result.total_pages)) };
+  }
+
+  if (path.length === 1 && ['upcoming', 'top', 'holiday'].includes(path[0])) {
+    if (path[0] === 'holiday') {
+      const titles = url.searchParams.get('season') === 'christmas'
+        ? ['Home Alone', 'Elf', 'The Muppet Christmas Carol', 'Klaus']
+        : ['Planes, Trains and Automobiles', 'A Charlie Brown Thanksgiving', 'Fantastic Mr. Fox', 'Knives Out'];
+      const found = await Promise.allSettled(titles.map(async title => {
+        const results = clean((await get('/search/movie', { query: title, include_adult: 'false' })).results);
+        const match = results.find(item => item.title.toLowerCase() === title.toLowerCase());
+        return match && tmdbTitle(match, 'movie');
+      }));
+      return { items: found.flatMap(item => item.status === 'fulfilled' && item.value ? [item.value] : []) };
+    }
+    const result = path[0] === 'top' ? await get('/movie/top_rated', { page })
+      : await get('/discover/movie', { page, region: 'US', with_release_type: '2|3', include_adult: 'false',
+        sort_by: 'popularity.desc', 'release_date.gte': isoDate(1), 'release_date.lte': isoDate(120) });
+    return { items: movies(result.results), more: page < Math.min(500, Number(result.total_pages)) };
+  }
+
+  if (path[0] === 'episode' && path.length === 4 && path.slice(1).every(value => idPattern.test(value))) {
+    const [, id, season, episode] = path;
+    const [show, details] = await Promise.all([get('/tv/' + id), get('/tv/' + id + '/season/' + season)]);
+    const following = details.episodes?.find(item => item.episode_number === Number(episode) + 1 && item.air_date && item.air_date <= isoDate());
+    const nextSeason = show.seasons?.find(item => item.season_number === Number(season) + 1 && item.air_date && item.air_date <= isoDate());
+    return { next: following ? [Number(season), following.episode_number] : nextSeason ? [nextSeason.season_number, 1] : null,
+      endedTotal: ['Ended', 'Canceled'].includes(show.status) && !show.next_episode_to_air ? show.number_of_episodes : 0 };
   }
 
   if (path[0] === 'find' && path.length === 3 && ['movie', 'tv'].includes(path[1]) && /^tt\d{1,12}$/.test(path[2])) {
