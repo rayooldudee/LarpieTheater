@@ -86,7 +86,8 @@ export async function media(url, token) {
       const normalize = title => title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
       const found = await Promise.allSettled(titles.map(async title => {
         const results = clean((await get('/search/movie', { query: title.replace('’', "'"), include_adult: 'false' })).results);
-        const match = results.find(item => normalize(item.title) === normalize(title));
+        const match = results.find(item => item.title?.toLowerCase() === title.toLowerCase()) ||
+          results.find(item => normalize(item.title) === normalize(title));
         return match && tmdbTitle(match, 'movie');
       }));
       return { items: found.flatMap(item => item.status === 'fulfilled' && item.value ? [item.value] : []) };
