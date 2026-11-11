@@ -29,7 +29,7 @@ The VidSrc options share a provider and support room controls. VidLink, VidFast,
 
 ## Profiles and libraries
 
-Sign in and select your username to edit your profile picture, banner, display name, and bio. Enable public sharing there to share your profile, ratings, and three watch lists. The exact resume position and your follows stay private. Follow a genre, franchise, actor, or director from the genre and title pages to see their work in Following. Continue Larping appears once a supported player reports progress or a title is added to Currently Larping.
+Sign in and select your username to edit your profile picture, banner, display name, and bio. New accounts start with public profiles, ratings, and watch lists. Turn sharing off in Edit profile. The exact resume position and your follows stay private. Follow a genre, franchise, actor, or director from the genre and title pages to see their work in Following. Continue Larping appears once a supported player reports progress or a title is added to Currently Larping.
 
 The new profile tables initialize in the existing Accounts Durable Object when it starts. Update the existing Worker to keep the accounts and rooms you already have.
 

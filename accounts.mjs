@@ -31,7 +31,8 @@ const cookie = (token, maxAge) =>
 export class Accounts {
   constructor(ctx, env) {
     this.env = env;
-    this.sql = ctx.storage.sql;
+    this.storage = ctx.storage;
+    this.sql = this.storage.sql;
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, salt TEXT NOT NULL, hash TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, name TEXT NOT NULL, expires INTEGER NOT NULL);
@@ -138,7 +139,11 @@ export class Accounts {
     if (action === 'signup') {
       if (user) return reply({ error: 'That username is already taken.' }, 409);
       const salt = randomHex(16);
-      this.sql.exec('INSERT INTO users VALUES (?, ?, ?)', name, salt, passwordHash(password, salt));
+      const hash = passwordHash(password, salt);
+      this.storage.transactionSync(() => {
+        this.sql.exec('INSERT INTO users VALUES (?, ?, ?)', name, salt, hash);
+        this.sql.exec("INSERT INTO profiles (name, display, bio, public, subtitles, changed) VALUES (?, '', '', 1, '', ?)", name, now);
+      });
     } else {
       const legacy = Boolean(user && /^[a-f0-9]{64}$/.test(user.hash));
       const salt = user?.salt || '0'.repeat(32);
