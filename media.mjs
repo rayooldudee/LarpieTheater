@@ -8,7 +8,8 @@ export function tmdbTitle(entry, type, episode = []) {
     title: entry.title || entry.name, type, id: String(entry.id), tmdb: String(entry.id),
     year: date(entry), poster: entry.poster_path, backdrop: entry.backdrop_path, overview: entry.overview,
     score: entry.vote_average, language: entry.original_language,
-    genres: entry.genre_ids || entry.genres?.map(genre => genre.id) || [], episode
+    genres: entry.genre_ids || entry.genres?.map(genre => genre.id) || [], episode,
+    releaseDate: entry.release_date || entry.first_air_date || null
   };
 }
 
@@ -72,11 +73,20 @@ export async function media(url, token) {
   if (path.length === 1 && ['upcoming', 'top', 'holiday'].includes(path[0])) {
     if (path[0] === 'holiday') {
       const titles = url.searchParams.get('season') === 'christmas'
-        ? ['Home Alone', 'Elf', 'The Muppet Christmas Carol', 'Klaus']
-        : ['Planes, Trains and Automobiles', 'A Charlie Brown Thanksgiving', 'Fantastic Mr. Fox', 'Knives Out'];
+        ? ['Home Alone', 'Home Alone 2: Lost in New York', 'Elf', 'The Muppet Christmas Carol', 'Klaus',
+          'The Polar Express', 'The Nightmare Before Christmas', 'How the Grinch Stole Christmas',
+          'A Charlie Brown Christmas', 'Arthur Christmas', 'The Santa Clause', 'Jingle All the Way',
+          'A Christmas Story', 'Christmas Vacation', 'The Holiday', 'Love Actually',
+          "It's a Wonderful Life", 'Miracle on 34th Street', 'Scrooged', 'White Christmas',
+          'The Holdovers', 'Die Hard', 'The Christmas Chronicles', 'The Grinch']
+        : ['Free Birds', 'Planes, Trains and Automobiles', 'A Charlie Brown Thanksgiving', 'Home for the Holidays',
+          'Pieces of April', 'Dutch', "What's Cooking?", 'The Myth of Fingerprints', 'Hannah and Her Sisters',
+          'Avalon', 'The Ice Storm', 'Son in Law', 'An Old Fashioned Thanksgiving', 'Jim Henson’s Turkey Hollow',
+          'Tower Heist', 'Fantastic Mr. Fox', 'Knives Out', 'Addams Family Values'];
+      const normalize = title => title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
       const found = await Promise.allSettled(titles.map(async title => {
-        const results = clean((await get('/search/movie', { query: title, include_adult: 'false' })).results);
-        const match = results.find(item => item.title.toLowerCase() === title.toLowerCase());
+        const results = clean((await get('/search/movie', { query: title.replace('’', "'"), include_adult: 'false' })).results);
+        const match = results.find(item => normalize(item.title) === normalize(title));
         return match && tmdbTitle(match, 'movie');
       }));
       return { items: found.flatMap(item => item.status === 'fulfilled' && item.value ? [item.value] : []) };
@@ -86,7 +96,16 @@ export async function media(url, token) {
     let items = movies(result.results);
     if (path[0] === 'upcoming') {
       const today = isoDate();
-      items = movies(clean(result.results).filter(item => item.release_date > today));
+      const upcoming = clean(result.results).filter(item => item.release_date > today);
+      const featured = page === 1 && today < '2026-12-18' ? await Promise.allSettled(
+        ['Avengers: Doomsday', 'Dune: Part Three'].map(async title => {
+          const response = await get('/search/multi', { query: title, include_adult: 'false' });
+          const match = clean(response.results).find(item => item.media_type === 'movie' && item.title === title);
+          return match && { ...match, release_date: '2026-12-18' };
+        })
+      ) : [];
+      const priority = featured.flatMap(part => part.status === 'fulfilled' && part.value ? [part.value] : []);
+      items = movies([...priority, ...upcoming.filter(item => !priority.some(entry => entry.id === item.id))]);
     }
     return { items, more: page < Math.min(500, Number(result.total_pages)) };
   }
@@ -107,7 +126,7 @@ export async function media(url, token) {
 
   if (path[0] === 'detail' && path.length === 3 && ['movie', 'tv'].includes(path[1]) && idPattern.test(path[2])) {
     const [, type, id] = path;
-    const details = await get('/' + type + '/' + id, { append_to_response: 'credits,recommendations,watch/providers' });
+    const details = await get('/' + type + '/' + id, { append_to_response: 'credits,recommendations,similar,watch/providers' });
     const people = (people, cap) => clean(people).slice(0, cap).map(person => ({
       id: person.id, name: person.name, portrait: person.profile_path,
       role: person.character || person.job || 'Creator'
@@ -121,7 +140,8 @@ export async function media(url, token) {
       genreLabels: details.genres || [], collection: details.belongs_to_collection || null,
       cast: people(details.credits?.cast, 30),
       directors: people([...(details.credits?.crew || []).filter(person => person.job === 'Director'), ...(details.created_by || [])], 8),
-      recommendations: clean(details.recommendations?.results).map(item => tmdbTitle(item, item.media_type || type)),
+      recommendations: [...new Map([...clean(details.recommendations?.results), ...clean(details.similar?.results)]
+        .map(item => [item.id, tmdbTitle(item, item.media_type || type)])).values()],
       providers: [...new Map(supported.map(item => [item.provider_id, { name: item.provider_name, logo: item.logo_path }])).values()].slice(0, 12),
       watchLink: providers?.link || null,
       spoken: (details.spoken_languages || []).map(language => language.english_name).filter(Boolean)
