@@ -1,0 +1,198 @@
+export { Accounts } from './accounts.mjs';
+export { Room } from './room.mjs';
+
+const feedOrigins = ['https://vidsrc.sh', 'https://vidsrc2.ru', 'https://vidsrc.ir'];
+const tmdbOrigin = 'https://api.themoviedb.org/3';
+const feeds = { movies: 'movies', shows: 'tvshows', episodes: 'episodes' };
+
+async function getJson(url, headers) {
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(9000) });
+  if (!response.ok) throw new Error('Upstream returned ' + response.status);
+  return response.json();
+}
+
+async function latest(feed, page) {
+  const path = '/' + feeds[feed] + '/latest/page-' + page + '.json';
+  const read = async origin => {
+    const data = await getJson(origin + path);
+    if (!Array.isArray(data.result)) throw new Error('Invalid upstream feed');
+    return data;
+  };
+  const data = await read(feedOrigins[0]).catch(() => Promise.any(feedOrigins.slice(1).map(read)));
+  const items = data.result.flatMap(entry => {
+    const type = feed === 'movies' ? 'movie' : 'tv';
+    const id = /^tt\d+$/.test(entry.imdb_id) ? entry.imdb_id : String(entry.tmdb_id);
+    if (!/^(tt)?\d+$/.test(id)) return [];
+    const episode = feed === 'episodes' ? [Number(entry.season), Number(entry.episode)] : [];
+    if (episode.some(value => !Number.isInteger(value) || value < 0)) return [];
+    const title = entry.show_title || entry.title || 'Untitled';
+    return [{ title, type, id, episode, quality: entry.quality, tmdb: /^\d+$/.test(entry.tmdb_id) ? String(entry.tmdb_id) : null }];
+  });
+  return { items, more: page < Number(data.pages) };
+}
+
+async function search(query, page, token) {
+  const params = new URLSearchParams({ query, page: String(page), include_adult: 'false', language: 'en-US' });
+  const data = await getJson(tmdbOrigin + '/search/multi?' + params, { Authorization: 'Bearer ' + token });
+  return {
+    items: data.results.filter(entry => ['movie', 'tv'].includes(entry.media_type)).map(entry => ({
+      title: entry.title || entry.name,
+      type: entry.media_type,
+      id: String(entry.id),
+      tmdb: String(entry.id),
+      year: (entry.release_date || entry.first_air_date || '').slice(0, 4),
+      poster: entry.poster_path,
+      episode: []
+    })),
+    more: page < Math.min(Number(data.total_pages), 500)
+  };
+}
+
+const privateHeaders = {
+  'Cache-Control': 'private, no-store',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer'
+};
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const json = (body, status = 200) => Response.json(body, { status, headers: privateHeaders });
+    const account = env.ACCOUNTS.getByName('accounts');
+    const address = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const allowed = async binding => (await binding.limit({ key: address })).success;
+    const rateError = () => Response.json({ error: 'Too many requests. Try again shortly.' }, {
+      status: 429, headers: { ...privateHeaders, 'Retry-After': '60' }
+    });
+    const origin = request.headers.get('Origin');
+    const isLocalOrigin = origin === url.origin;
+    if (request.method === 'POST' && !isLocalOrigin) return json({ error: 'Invalid request origin.' }, 403);
+
+    const auth = url.pathname.match(/^\/api\/auth\/(signup|login|logout|session)$/);
+    if (auth) {
+      if (request.method !== (auth[1] === 'session' ? 'GET' : 'POST')) return json({}, 405);
+      if (!await allowed(env.ACCOUNT_LIMIT)) return rateError();
+      let internal;
+      if (['signup', 'login'].includes(auth[1])) {
+        const reader = request.body?.getReader();
+        if (!reader) return json({ error: 'Missing credentials.' }, 400);
+        const decoder = new TextDecoder();
+        let body = '';
+        let length = 0;
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          length += value.byteLength;
+          if (length > 4096) { await reader.cancel(); return json({}, 413); }
+          body += decoder.decode(value, { stream: true });
+        }
+        body += decoder.decode();
+        internal = new Request('https://accounts/' + auth[1], { method: 'POST', headers: request.headers, body });
+      } else {
+        internal = new Request('https://accounts/' + auth[1], { method: request.method, headers: request.headers });
+      }
+      const result = await account.fetch(internal);
+      const response = new Response(result.body, result);
+      for (const [name, value] of Object.entries(privateHeaders)) response.headers.set(name, value);
+      return response;
+    }
+
+    const room = url.pathname.match(/^\/api\/room\/([a-f0-9]{32})$/);
+    const voice = url.pathname.match(/^\/api\/ice\/([a-f0-9]{32})$/);
+    const create = url.pathname === '/api/rooms' && request.method === 'POST';
+    if (room || voice || create) {
+      if (!await allowed(env.ROOM_LIMIT)) return rateError();
+      if (voice && request.method !== 'POST') return json({}, 405);
+      let invite;
+      if (room) {
+        if (!isLocalOrigin || request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
+          return json({ error: 'Invalid room connection.' }, 403);
+        }
+        const protocols = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(value => value.trim());
+        invite = protocols.find(value => /^invite\.[a-f0-9]{32}$/.test(value))?.slice(7);
+        if (!invite || !protocols.includes('larpie-v2')) return json({ error: 'A current invite is required.' }, 403);
+      }
+      const response = await account.fetch('https://accounts/validate', {
+        headers: { Cookie: request.headers.get('Cookie') || '' }
+      });
+      const { user, id: sessionId, expires } = await response.json();
+      if (!user) return json({ error: 'Sign in to join a room.' }, 401);
+      const member = { 'X-Larpie-User': user, 'X-Larpie-Session': sessionId, 'X-Larpie-Expires': String(expires) };
+      if (room) {
+        const headers = { ...member, Upgrade: 'websocket', 'X-Larpie-Invite': invite, 'X-Larpie-Room': room[1] };
+        return env.ROOMS.getByName(room[1]).fetch('https://room/connect', { headers });
+      }
+      if (voice) {
+        const membership = await env.ROOMS.getByName(voice[1]).fetch('https://room/voice', { headers: member });
+        if (!membership.ok) return json({ error: 'Join the room before starting voice.' }, 403);
+      }
+      if (create || (env.TURN_KEY_ID && env.TURN_API_TOKEN)) {
+        const limit = await account.fetch('https://accounts/quota', {
+          method: 'POST', headers: { 'X-Larpie-User': user, 'X-Larpie-Quota': create ? 'rooms' : 'voice', 'CF-Connecting-IP': address }
+        });
+        if (!limit.ok) return json({ error: 'Too many requests. Try again in 10 minutes.' }, 429);
+      }
+      if (create) {
+        const id = crypto.randomUUID().replaceAll('-', '');
+        const created = await env.ROOMS.getByName(id).fetch('https://room/create', { method: 'POST', headers: member });
+        if (!created.ok) return json({ error: 'Unable to create the room.' }, 502);
+        return json({ id, invite: (await created.json()).invite }, 201);
+      }
+      const iceServers = [{ urls: 'stun:stun.cloudflare.com:3478' }];
+      if (env.TURN_KEY_ID && env.TURN_API_TOKEN) {
+        try {
+          const id = encodeURIComponent(env.TURN_KEY_ID);
+          const response = await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/' + id + '/credentials/generate-ice-servers', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + env.TURN_API_TOKEN, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ttl: 3600 }), signal: AbortSignal.timeout(7000)
+          });
+          if (response.ok) {
+            const config = await response.json();
+            return json({ iceServers: config.iceServers, relay: true });
+          }
+        } catch {}
+      }
+      return json({ iceServers, relay: false });
+    }
+
+    if (url.pathname === '/api/titles') {
+      if (request.method !== 'GET') return json({}, 405);
+      if (!await allowed(env.CATALOG_LIMIT)) return rateError();
+      const query = (url.searchParams.get('q') || '').trim().slice(0, 120);
+      const feed = url.searchParams.get('feed') || 'movies';
+      const page = Number(url.searchParams.get('page') || '1');
+      if (!Object.hasOwn(feeds, feed) || !Number.isInteger(page) || page < 1 || page > (query ? 500 : 2500)) {
+        return json({ error: 'Invalid catalog request.' }, 400);
+      }
+      if (query && !env.TMDB_READ_TOKEN) return json({ error: 'Search requires a TMDB token.' }, 503);
+      try {
+        if (query) return json(await search(query, page, env.TMDB_READ_TOKEN));
+        const cacheKey = new Request(url.origin + '/api/titles?feed=' + feed + '&page=' + page);
+        const cache = globalThis.caches?.default;
+        const cached = await cache?.match(cacheKey);
+        if (cached) return json(await cached.json());
+        const data = await latest(feed, page);
+        if (cache && ctx) ctx.waitUntil(cache.put(cacheKey, Response.json(data, {
+          headers: { 'Cache-Control': 'public, max-age=120' }
+        })).catch(() => {}));
+        return json(data);
+      } catch {
+        return json({ error: 'The catalog source is unavailable. Try again in a moment.' }, 502);
+      }
+    }
+
+    const headers = new Headers(request.headers);
+    headers.delete('Authorization');
+    if (url.pathname.startsWith('/api/')) return json({ error: 'Not found.' }, 404);
+    const response = await env.ASSETS.fetch(new Request(request, { headers }));
+    const secured = new Response(response.body, response);
+    for (const [name, value] of Object.entries(privateHeaders)) secured.headers.set(name, value);
+    secured.headers.set('Content-Security-Policy',
+      `default-src 'self'; style-src 'self'; img-src 'self' https://image.tmdb.org; frame-src https://vidsrc.sh https://vidsrc2.ru https://vidsrc.ir https://vidlink.pro; connect-src 'self' ${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`);
+    if (url.protocol === 'https:') secured.headers.set('Strict-Transport-Security', 'max-age=31536000');
+    secured.headers.set('Permissions-Policy', 'microphone=(self), camera=()');
+    return secured;
+  }
+};

@@ -1,0 +1,267 @@
+const capacity = 8;
+const sessionCheckInterval = 30000;
+const defaultState = { media: null, position: 0, playing: false, at: 0 };
+const randomCode = () => crypto.randomUUID().replaceAll('-', '');
+
+function send(socket, message) {
+  try { socket.send(JSON.stringify(message)); } catch {}
+}
+
+function validMedia(value) {
+  if (!value || !['movie', 'tv'].includes(value.type) || typeof value.id !== 'string' ||
+      !/^(tt)?\d{1,12}$/.test(value.id) || typeof value.title !== 'string' ||
+      !Array.isArray(value.episode) || ![0, 2].includes(value.episode.length) ||
+      (value.type === 'movie' && value.episode.length) ||
+      value.episode.some(n => !Number.isInteger(n) || n < 0 || n > 10000)) return null;
+  return {
+    type: value.type, id: value.id, title: value.title.slice(0, 160), episode: value.episode,
+    tmdb: typeof value.tmdb === 'string' && /^\d{1,12}$/.test(value.tmdb) ? value.tmdb : null
+  };
+}
+
+function validSignal(signal) {
+  if (!signal || typeof signal !== 'object') return null;
+  if (signal.description) {
+    const { type, sdp } = signal.description;
+    if (['offer', 'answer'].includes(type) && typeof sdp === 'string' && sdp.length <= 12000) {
+      return { description: { type, sdp } };
+    }
+  }
+  if (signal.candidate) {
+    const { candidate, sdpMid, sdpMLineIndex, usernameFragment } = signal.candidate;
+    if (typeof candidate === 'string' && candidate.length <= 1000 &&
+        (sdpMid == null || (typeof sdpMid === 'string' && sdpMid.length < 32)) &&
+        (sdpMLineIndex == null || (Number.isInteger(sdpMLineIndex) && sdpMLineIndex >= 0 && sdpMLineIndex < 16)) &&
+        (usernameFragment == null || (typeof usernameFragment === 'string' && usernameFragment.length < 256))) {
+      return { candidate: { candidate, sdpMid, sdpMLineIndex, usernameFragment } };
+    }
+  }
+  return null;
+}
+
+export class Room {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS room (id INTEGER PRIMARY KEY, state TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS room_access (id INTEGER PRIMARY KEY, owner TEXT NOT NULL, invite TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS bans (name TEXT PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL);
+    `);
+  }
+
+  access() {
+    return this.sql.exec('SELECT owner, invite FROM room_access WHERE id = 1').toArray()[0];
+  }
+
+  members(exclude) {
+    const now = Date.now();
+    return this.ctx.getWebSockets().filter(socket => socket !== exclude && socket.readyState === 1)
+      .map(socket => ({ socket, ...socket.deserializeAttachment() }))
+      .filter(member => member.session && !member.revoked && member.expires > now)
+      .sort((a, b) => a.joined - b.joined || a.id.localeCompare(b.id));
+  }
+
+  broadcast(message, members = this.members()) {
+    for (const { socket } of members) send(socket, message);
+  }
+
+  presence(members = this.members()) {
+    this.broadcast({
+      type: 'presence', host: members[0]?.id, owner: this.access()?.owner,
+      members: members.map(({ id, name, voice, muted }) => ({ id, name, voice, muted }))
+    }, members);
+  }
+
+  state() {
+    const row = this.sql.exec('SELECT state FROM room WHERE id = 1').toArray()[0];
+    return row ? JSON.parse(row.state) : null;
+  }
+
+  async activeSessions(ids) {
+    const response = await this.env.ACCOUNTS.getByName('accounts').fetch('https://accounts/active', {
+      method: 'POST', body: JSON.stringify(ids)
+    });
+    if (!response.ok) throw new Error('Session verification unavailable.');
+    return new Set(await response.json());
+  }
+
+  endSession(socket) {
+    const member = socket.deserializeAttachment();
+    if (!member || member.revoked || socket.readyState !== 1) return;
+    socket.serializeAttachment({ ...member, revoked: true });
+    send(socket, { type: 'session-ended' });
+    socket.close(4001, 'Session expired');
+  }
+
+  async alarm() {
+    const sockets = this.ctx.getWebSockets();
+    const members = this.members();
+    if (!sockets.length) return;
+    const active = members.length ? await this.activeSessions([...new Set(members.map(member => member.session))]) : new Set();
+    const keep = new Set(members.filter(member => active.has(member.session)).map(member => member.socket));
+    for (const socket of sockets) {
+      if (!keep.has(socket)) this.endSession(socket);
+    }
+    if (this.members().length) await this.ctx.storage.setAlarm(Date.now() + sessionCheckInterval);
+    if (sockets.length !== keep.size) this.presence();
+  }
+
+  async fetch(request) {
+    const path = new URL(request.url).pathname;
+    const user = request.headers.get('X-Larpie-User');
+    const session = request.headers.get('X-Larpie-Session');
+    if (path === '/create' && request.method === 'POST') {
+      const invite = randomCode();
+      this.ctx.storage.transactionSync(() => {
+        this.sql.exec('INSERT INTO room VALUES (1, ?)', JSON.stringify(defaultState));
+        this.sql.exec('INSERT INTO room_access VALUES (1, ?, ?)', user, invite);
+      });
+      return Response.json({ invite });
+    }
+    if (path === '/revoke' && request.method === 'POST') {
+      for (const socket of this.ctx.getWebSockets()) {
+        if (socket.readyState === 1 && socket.deserializeAttachment()?.session === session) {
+          this.endSession(socket);
+        }
+      }
+      this.presence();
+      return new Response(null, { status: 204 });
+    }
+    if (path === '/voice' && request.method === 'GET') {
+      const joined = this.members().some(member => member.name === user && member.session === session);
+      return new Response(null, { status: joined ? 204 : 403 });
+    }
+    if (path !== '/connect' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
+      return new Response(null, { status: 426 });
+    }
+
+    return this.ctx.blockConcurrencyWhile(() => this.join(request, user, session));
+  }
+
+  async join(request, user, session) {
+    const state = this.state();
+    const access = this.access();
+    if (!state || !access || request.headers.get('X-Larpie-Invite') !== access.invite) {
+      return new Response('This invite is unavailable.', { status: 404 });
+    }
+    if (this.sql.exec('SELECT 1 FROM bans WHERE name = ?', user).toArray().length) {
+      return new Response('Room access denied.', { status: 403 });
+    }
+    if (!session || Number(request.headers.get('X-Larpie-Expires')) <= Date.now()) {
+      return new Response('Sign in again.', { status: 401 });
+    }
+    const members = this.members();
+    if (members.length >= capacity) return new Response('Room is full.', { status: 409 });
+    const registered = await this.env.ACCOUNTS.getByName('accounts').fetch('https://accounts/register-room', {
+      method: 'POST', body: JSON.stringify({ session, room: request.headers.get('X-Larpie-Room') })
+    });
+    if (!registered.ok) return new Response('Room session unavailable.', { status: registered.status });
+
+    const [client, server] = Object.values(new WebSocketPair());
+    const member = {
+      id: crypto.randomUUID(), name: user, session, expires: Number(request.headers.get('X-Larpie-Expires')),
+      joined: Math.max(Date.now(), (members.at(-1)?.joined || 0) + 1), voice: false, muted: false, chatAt: 0, controlAt: 0, windowAt: 0, frames: 0
+    };
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment(member);
+    const history = this.sql.exec('SELECT name, text, at FROM messages ORDER BY id DESC LIMIT 50').toArray().reverse();
+    send(server, { type: 'welcome', you: member.id, state, history, now: Date.now(), invite: access.invite });
+    this.presence();
+    if (await this.ctx.storage.getAlarm() === null) {
+      await this.ctx.storage.setAlarm(Date.now() + sessionCheckInterval);
+    }
+    return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'larpie-v2' } });
+  }
+
+  async webSocketMessage(socket, raw) {
+    const member = socket.deserializeAttachment();
+    const now = Date.now();
+    if (!member?.session || member.revoked || member.expires <= now) {
+      this.endSession(socket);
+      return;
+    }
+    if (typeof raw !== 'string' || raw.length > 16000) {
+      socket.close(1009, 'Invalid message size');
+      return;
+    }
+    if (now - member.windowAt >= 10000) {
+      member.windowAt = now;
+      member.frames = 0;
+    }
+    if (++member.frames > 90) {
+      socket.close(1008, 'Room message limit');
+      return;
+    }
+    socket.serializeAttachment(member);
+    let message;
+    try { message = JSON.parse(raw); } catch { return; }
+    if (!message || typeof message !== 'object') return;
+    if (!['chat', 'voice', 'signal', 'playback', 'kick', 'rotate', 'heartbeat'].includes(message.type)) return;
+
+    const connected = this.members();
+    let active;
+    try { active = await this.activeSessions([...new Set(connected.map(peer => peer.session))]); } catch {
+      socket.close(1011, 'Session verification unavailable');
+      return;
+    }
+    const revoked = connected.filter(peer => !active.has(peer.session));
+    for (const peer of revoked) {
+      this.endSession(peer.socket);
+    }
+    if (!active.has(member.session)) return;
+    if (socket.readyState !== 1) return;
+    const latest = socket.deserializeAttachment();
+    const members = this.members().filter(peer => active.has(peer.session));
+    if (message.type === 'chat') {
+      const text = typeof message.text === 'string' ? message.text.trim().slice(0, 500) : '';
+      if (!text || now - latest.chatAt < 450) return;
+      socket.serializeAttachment({ ...latest, chatAt: now });
+      this.sql.exec('INSERT INTO messages (name, text, at) VALUES (?, ?, ?)', latest.name, text, now);
+      this.sql.exec('DELETE FROM messages WHERE id <= (SELECT max(id) - 50 FROM messages)');
+      this.broadcast({ type: 'chat', name: latest.name, text, at: now }, members);
+    } else if (message.type === 'voice') {
+      const voice = message.active === true;
+      const muted = voice && message.muted === true;
+      if (voice === latest.voice && muted === latest.muted) return;
+      socket.serializeAttachment({ ...latest, voice, muted });
+      this.presence();
+    } else if (message.type === 'signal' && latest.voice) {
+      const target = members.find(peer => peer.id === message.to && peer.voice && peer.id !== latest.id);
+      const signal = validSignal(message.signal);
+      if (target && signal) send(target.socket, { type: 'signal', from: latest.id, signal });
+    } else if (message.type === 'playback' && members[0]?.id === latest.id) {
+      if (now - latest.controlAt < 180) return;
+      const media = validMedia(message.media);
+      if (!media || !Number.isFinite(message.position)) return;
+      socket.serializeAttachment({ ...latest, controlAt: now });
+      const state = { media, position: Math.min(86400, Math.max(0, message.position)), playing: message.playing === true, at: now };
+      this.sql.exec('UPDATE room SET state = ? WHERE id = 1', JSON.stringify(state));
+      this.broadcast({ type: 'state', state, now }, members);
+    } else if (['kick', 'rotate'].includes(message.type) && this.access()?.owner === latest.name) {
+      if (message.type === 'kick') {
+        const target = members.find(peer => peer.id === message.target && peer.name !== latest.name);
+        if (!target) return;
+        this.sql.exec('INSERT OR IGNORE INTO bans VALUES (?)', target.name);
+        for (const peer of members) {
+          if (peer.name === target.name) peer.socket.close(4003, 'Removed from room');
+        }
+      }
+      const invite = randomCode();
+      this.sql.exec('UPDATE room_access SET invite = ? WHERE id = 1', invite);
+      this.broadcast({ type: 'invite', invite }, this.members().filter(peer => peer.socket.readyState === 1));
+    }
+  }
+
+  webSocketClose(socket, code) {
+    try { socket.close(code === 1005 || code === 1006 ? 1000 : code); } catch {}
+    this.presence(this.members(socket));
+  }
+
+  webSocketError(socket) {
+    try { socket.close(1011, 'Room connection error'); } catch {}
+    this.presence(this.members(socket));
+  }
+}
