@@ -33,22 +33,26 @@ export async function media(url, token) {
       get('/discover/movie', { ...window, region: 'US', with_release_type: '4|5|6',
         'release_date.gte': isoDate(-35), 'release_date.lte': isoDate() }),
       get('/discover/tv', { ...window, 'air_date.gte': isoDate(-14), 'air_date.lte': isoDate() }),
-      get('/search/tv', { query: 'Dexter: Resurrection', include_adult: 'false' }).then(async result => {
-        const show = clean(result.results).find(item => item.name === 'Dexter: Resurrection');
-        return show && get('/tv/' + show.id);
-      })
+      get('/tv/259909')
     ]);
     const result = (part, type) => part.status === 'fulfilled' ? clean(part.value.results).map(item => tmdbTitle(item, type)) : [];
     const movieItems = result(films, 'movie').filter(item => item.backdrop);
     const tvItems = result(shows, 'tv').filter(item => item.backdrop);
     const dexter = spotlight.status === 'fulfilled' && spotlight.value;
-    if (dexter?.last_episode_to_air?.air_date >= isoDate(-35) && dexter.last_episode_to_air.air_date <= isoDate()) {
-      tvItems.unshift({ ...tmdbTitle(dexter, 'tv'), feature: 'Season ' + dexter.last_episode_to_air.season_number + ' now airing' });
-    }
+    const seasonTwo = isoDate() >= '2026-10-30' && isoDate() <= '2026-12-31';
+    if (dexter?.id && seasonTwo) tvItems.unshift({ ...tmdbTitle(dexter, 'tv'), feature: 'Season 2 now airing' });
     const blended = Array.from({ length: Math.max(movieItems.length, tvItems.length) }, (_, i) => [tvItems[i], movieItems[i]]).flat().filter(Boolean);
-    const items = [...new Map(blended.reverse().map(item => [item.type + item.id, item])).values()].reverse().slice(0, 10);
-    if (!items.length) return { items: mixed((await get('/trending/all/week')).results).slice(0, 10) };
-    return { items };
+    if (blended.length < 10) {
+      const backfill = await get('/trending/all/week').catch(() => ({}));
+      blended.push(...mixed(backfill.results).filter(item => item.backdrop));
+    }
+    const seen = new Set();
+    return { items: blended.filter(item => {
+      const key = item.type + item.id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 10) };
 
   }
 
@@ -78,9 +82,13 @@ export async function media(url, token) {
       return { items: found.flatMap(item => item.status === 'fulfilled' && item.value ? [item.value] : []) };
     }
     const result = path[0] === 'top' ? await get('/movie/top_rated', { page })
-      : await get('/discover/movie', { page, region: 'US', with_release_type: '2|3', include_adult: 'false',
-        sort_by: 'popularity.desc', 'release_date.gte': isoDate(1), 'release_date.lte': isoDate(120) });
-    return { items: movies(result.results), more: page < Math.min(500, Number(result.total_pages)) };
+      : await get('/movie/upcoming', { page, region: 'US' });
+    let items = movies(result.results);
+    if (path[0] === 'upcoming') {
+      const today = isoDate();
+      items = movies(clean(result.results).filter(item => item.release_date > today));
+    }
+    return { items, more: page < Math.min(500, Number(result.total_pages)) };
   }
 
   if (path[0] === 'episode' && path.length === 4 && path.slice(1).every(value => idPattern.test(value))) {
