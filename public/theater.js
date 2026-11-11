@@ -193,7 +193,7 @@ export function theater({ api, play, requireAccount, inRoom }) {
   };
   async function initHero() {
     try {
-      const data = await api('/api/media/spotlight');
+      const data = await api('/api/media/spotlight?layout=2');
       featured = data.items.filter(item => item.backdrop && item.title).slice(0, 10);
       if (featured.length) setHero(featured[0]);
       get('feature-pause').hidden = featured.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -391,6 +391,7 @@ export function theater({ api, play, requireAccount, inRoom }) {
     }
     get('home-view').hidden = page !== 'home' || Boolean(query);
     get('browse-view').hidden = page === 'profile';
+    get('browse-view').classList.toggle('home-browse', page === 'home' && !query);
     get('profile-view').hidden = page !== 'profile';
     if (page === 'profile') return;
     const dynamic = get('dynamic-sections');
@@ -854,7 +855,7 @@ export function theater({ api, play, requireAccount, inRoom }) {
     for (const [kind, title] of [['upcoming','Upcoming'],['top','Top rated']]) {
       const slot = el('div');
       host.append(slot);
-      api('/api/media/' + kind).then(data => {
+      api('/api/media/' + kind + '?layout=2').then(data => {
         if (data.items.length) slot.append(row(title, data.items.slice(0, 15)));
       }).catch(() => {});
     }

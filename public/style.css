@@ -257,3 +257,10 @@ dialog[open] { animation: dialog-in .18s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.home-browse #shelf {
+  grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: clamp(122px, 12vw, 178px);
+  overflow-x: auto; scroll-snap-type: x proximity; padding: 3px 4px .65rem; margin-inline: -4px;
+}
+@media (max-width: 640px) {
+  .home-browse #shelf { grid-auto-columns: 42%; }
+}
