@@ -82,6 +82,8 @@ export function theater({ api, play, requireAccount, inRoom }) {
   let mine;
   let featured = [];
   let selectedHero;
+  let rotationPaused = false;
+  let rotationTimer;
   let profileName;
   let activeDetail;
   let detailReturn = null;
@@ -90,6 +92,9 @@ export function theater({ api, play, requireAccount, inRoom }) {
   let recommendations;
   let pendingRecommendation;
   const lastSave = new Map();
+  let pendingPlayback;
+  const episodeDetails = new Map();
+  const watchedInPlayer = new Set();
   let mutations = Promise.resolve();
   const detailCache = new Map();
   const entryFor = item => mine?.entries.find(entry => entry.key === keyOf(item));
@@ -149,7 +154,12 @@ export function theater({ api, play, requireAccount, inRoom }) {
     const art = artwork(item.backdrop, 'w1280');
     const hero = get('hero-image');
     hero.hidden = !art;
-    if (art) hero.src = art;
+    if (art) {
+      hero.src = art;
+      get('hero-mobile').srcset = artwork(item.poster || item.backdrop, 'w780');
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) hero.animate([{ opacity: .42 }, { opacity: 1 }], { duration: 360 });
+    }
+    get('hero-kicker').textContent = item.feature || 'NEW & RECENT';
     get('hero-title').textContent = item.title;
     get('hero-meta').textContent = [metadata(item), item.score > 0 ? '★ ' + item.score.toFixed(1) : ''].filter(Boolean).join('   ');
     get('hero-overview').textContent = item.overview || '';
@@ -157,20 +167,37 @@ export function theater({ api, play, requireAccount, inRoom }) {
     get('hero-select').replaceChildren(...featured.map(entry => {
       const control = button('', () => {
         setHero(entry);
+        restartRotation();
         get('hero-select').querySelector('[aria-pressed="true"]')?.focus();
       });
       control.setAttribute('aria-label', 'Feature ' + entry.title);
       control.setAttribute('aria-pressed', String(entry === item));
-      const picture = artwork(entry.backdrop, 'w300');
-      control.append(picture ? img(picture) : el('span', entry.title));
+      control.append(el('span', String(featured.indexOf(entry) + 1)));
       return control;
     }));
   }
+  function restartRotation() {
+    clearInterval(rotationTimer);
+    if (rotationPaused || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    rotationTimer = setInterval(() => {
+      const hero = get('home-view');
+      if (document.hidden || hero.hidden || hero.matches(':hover, :focus-within') || document.querySelector('dialog[open]') || featured.length < 2) return;
+      setHero(featured[(featured.indexOf(selectedHero) + 1) % featured.length]);
+    }, 6500);
+  }
+  get('feature-pause').onclick = () => {
+    rotationPaused = !rotationPaused;
+    get('feature-pause').textContent = rotationPaused ? '▷' : 'Ⅱ';
+    get('feature-pause').setAttribute('aria-label', rotationPaused ? 'Play featured rotation' : 'Pause featured rotation');
+    restartRotation();
+  };
   async function initHero() {
     try {
       const data = await api('/api/media/spotlight');
-      featured = data.items.filter(item => item.backdrop && item.title).slice(0, 5);
+      featured = data.items.filter(item => item.backdrop && item.title).slice(0, 10);
       if (featured.length) setHero(featured[0]);
+      get('feature-pause').hidden = featured.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      restartRotation();
     } catch { get('hero-kicker').hidden = true; }
   }
   get('hero-play').onclick = () => { if (selectedHero) start(selectedHero, get('hero-play'), true); };
@@ -195,28 +222,35 @@ export function theater({ api, play, requireAccount, inRoom }) {
     section.append(strip);
     return section;
   }
-  function liveSection() {
+  function liveSection(kind) {
     const wrapper = el('div');
-    for (const kind of ['Live TV','Sports']) {
-      const section = el('section');
-      const list = el('div', null, 'stream-list quiet');
-      section.append(el('h2', kind));
-      for (const [, name, desc, url] of liveSources.filter(entry => entry[0] === kind)) {
-        const line = el('div', null, 'stream-row');
-        line.append(el('strong', name), el('span', desc), link('Open stream ↗', url));
-        list.append(line);
-      }
-      section.append(list);
-      wrapper.append(section);
+    const section = el('section');
+    section.append(el('h2', kind));
+    const sources = liveSources.filter(entry => entry[0] === kind);
+    const filter = el('select');
+    filter.setAttribute('aria-label', kind === 'Sports' ? 'Filter by sport' : 'Filter channels');
+    filter.add(new Option(kind === 'Sports' ? 'All sports' : 'All channels', ''));
+    for (const category of new Set(sources.map(entry => entry[4]))) filter.add(new Option(category, category));
+    const list = el('div', null, 'stream-grid');
+    function draw() {
+      list.replaceChildren(...sources.filter(entry => !filter.value || entry[4] === filter.value).map(([, name, desc, url, category]) => {
+        const line = el('article', null, 'stream-card');
+        line.append(el('small', category), el('h3', name), el('p', desc), link('Open broadcaster ↗', url));
+        return line;
+      }));
     }
-    wrapper.append(row('Downloadable films', openMovies, { description: 'Open films from Blender Studio.' }));
+    filter.onchange = draw;
+    draw();
+    section.append(filter, list);
+    wrapper.append(section);
+    if (kind === 'Live TV') wrapper.append(row('Downloadable films', openMovies, { description: 'Open films from Blender Studio.' }));
     return wrapper;
   }
 
   function renderHome() {
     const host = get('dynamic-sections');
     host.replaceChildren();
-    const resume = mine?.entries.filter(entry => entry.state === 'watching' && entry.position > 0).slice(0, 15) || [];
+    const resume = mine?.entries.filter(entry => entry.state === 'watching' && (entry.position > 0 || entry.item.episode?.length)).slice(0, 15) || [];
     if (resume.length) host.append(row('Continue Larping', resume.map(entry => entry.item), { resume: true }));
     if (recommendations?.items.length) host.append(row(recommendations.label, recommendations.items));
     if (!get('genre-shelf').hasChildNodes()) get('genre-shelf').append(genreSection());
@@ -362,7 +396,8 @@ export function theater({ api, play, requireAccount, inRoom }) {
     const dynamic = get('dynamic-sections');
     dynamic.replaceChildren();
     get('genre-shelf').hidden = page !== 'home' || Boolean(query);
-    if (page === 'live' && !query) dynamic.append(liveSection());
+    get('home-collections').hidden = page !== 'home' || Boolean(query);
+    if ((page === 'live' || page === 'sports') && !query) dynamic.append(liveSection(page === 'sports' ? 'Sports' : 'Live TV'));
     else if (page === 'following' && !query) renderFollowing();
     else if (page === 'home' && !query) renderHome();
     const showFeed = !query && (page === 'home' || page === 'shows' || (page === 'genre' && filter[0] && filter[1]));
@@ -415,6 +450,10 @@ export function theater({ api, play, requireAccount, inRoom }) {
     page = 'home';
     if (!inRoom()) history.replaceState(null, '', location.pathname);
     updatePage();
+    if (query) {
+      get('search-form').classList.remove('expanded');
+      get('mobile-search').setAttribute('aria-expanded', 'false');
+    }
     if (query) get('discover-section').scrollIntoView({ block: 'start' });
   };
   get('more').onclick = () => load(false);
@@ -540,17 +579,16 @@ export function theater({ api, play, requireAccount, inRoom }) {
 
     const body = el('div', null, 'detail-body');
     const controls = el('div', null, 'detail-controls');
-    const list = el('select');
-    list.setAttribute('aria-label', 'Watch list');
-    for (const [value, label] of [['','No list'], ...Object.entries(listNames)]) list.add(new Option(label, value));
-    list.value = saved?.state || '';
-    list.onchange = () => {
-      const state = list.value || null;
-      authenticateFromDetail(async () => {
-        try { await saveEntry(item, { state }); renderTitle(activeDetail); }
-        catch (error) { feedback.textContent = error.message; }
-      });
-    };
+    if (!saved?.state || saved.state === 'want') {
+      const added = saved?.state === 'want';
+      const want = button(added ? '✓ Wants to Larp' : '+ Wants to Larp', () => authenticateFromDetail(async () => {
+        want.disabled = true;
+        try { await saveEntry(item, { state: added ? null : 'want', wantOnly: true }); renderTitle(activeDetail); }
+        catch (error) { feedback.textContent = error.message; want.disabled = false; }
+      }), 'want-button');
+      want.setAttribute('aria-pressed', String(added));
+      actions.append(want);
+    }
     const rating = el('select');
     rating.setAttribute('aria-label', 'My rating');
     rating.add(new Option('Unrated',''));
@@ -563,7 +601,7 @@ export function theater({ api, play, requireAccount, inRoom }) {
         catch (error) { feedback.textContent = error.message; }
       });
     };
-    for (const [label, select] of [['Watch list',list],['My rating',rating]]) {
+    for (const [label, select] of [['My rating',rating]]) {
       const field = el('label', label);
       field.append(select);
       controls.append(field);
@@ -662,7 +700,7 @@ export function theater({ api, play, requireAccount, inRoom }) {
       heading.append(actions);
     }
     const lists = Object.entries(listNames).map(([state,label]) => row(label,
-      data.entries.filter(entry => entry.state === state).map(entry => entry.item)));
+      data.entries.filter(entry => entry.state === state).map(entry => entry.item), { resume: info.name === account && state === 'watching' }));
     const rated = data.entries.filter(entry => entry.rating).sort((a,b) => b.rating - a.rating);
     const ratings = el('section');
     if (rated.length) {
@@ -736,21 +774,94 @@ export function theater({ api, play, requireAccount, inRoom }) {
     else if (page === 'following') renderFollowing();
   }
 
-  function progress(item, position, duration, complete = false) {
+  function prepareEpisode(item) {
+    if (item.type !== 'tv' || !item.tmdb || !item.episode?.length) return;
+    const path = '/api/media/episode/' + item.tmdb + '/' + item.episode.join('/');
+    const key = keyOf(item) + ':' + item.episode.join(':');
+    if (!episodeDetails.has(key)) {
+      const promise = api(path).catch(() => { episodeDetails.delete(key); return {}; });
+      episodeDetails.set(key, promise);
+    }
+    return episodeDetails.get(key);
+  }
+
+  function flushPlayback(exit = false) {
+    if (!pendingPlayback || pendingPlayback.owner !== account) return;
+    const { owner, key, ...payload } = pendingPlayback;
+    pendingPlayback = null;
+    if (exit) {
+      fetch('/api/profile-actions/entry', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payload, quiet: true }), keepalive: true
+      }).catch(() => {});
+      return;
+    }
+    save('entry', payload).catch(() => {
+      lastSave.delete(key);
+      if (!pendingPlayback && owner === account) pendingPlayback = { owner, key, ...payload };
+    });
+  }
+
+  function progress(item, position, duration, status) {
     if (!account || !item || !Number.isFinite(position) || position < 1) return;
-    const key = keyOf(item);
-    const existing = entryFor(item);
-    const episodeKey = key + ':' + (item.episode || []).join(':');
-    if (!complete && Date.now() - (lastSave.get(episodeKey) || 0) < 20000) return;
-    lastSave.set(episodeKey, Date.now());
-    const watched = existing?.state === 'watched' || (complete && item.type === 'movie');
-    const completedEpisode = complete && item.type === 'tv';
-    saveEntry(item, { state: watched ? 'watched' : 'watching',
-      position: completedEpisode ? 0 : position, duration: completedEpisode ? 0 : duration })
-      .catch(() => lastSave.delete(episodeKey));
+    const key = keyOf(item) + ':' + (item.episode || []).join(':');
+    if (pendingPlayback && pendingPlayback.key !== key) flushPlayback(true);
+    const complete = status === 'completed' || (duration > 60 && position >= duration * .98);
+    if (watchedInPlayer.has(key) && position > 15) return;
+    if (position <= 15) watchedInPlayer.delete(key);
+    const payload = { owner: account, key, item, position, duration, complete, playback: true, stamp: Date.now() };
+    pendingPlayback = payload;
+    if (complete) {
+      watchedInPlayer.add(key);
+      if (item.type === 'tv') {
+        prepareEpisode(item)?.then(details => {
+          if (account !== payload.owner) return;
+          if (pendingPlayback === payload) { Object.assign(payload, details); flushPlayback(); }
+        });
+        if (item.tmdb) return;
+      }
+    }
+    if (complete || status === 'paused' || Date.now() - (lastSave.get(key) || 0) > 12000) {
+      lastSave.set(key, Date.now());
+      flushPlayback();
+    }
+  }
+
+  function initCollections() {
+    const host = get('home-collections');
+    const date = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Chicago', year: 'numeric', month: 'numeric', day: 'numeric'
+    }).formatToParts().map(part => [part.type, Number(part.value)]));
+    const today = new Date(Date.UTC(date.year, date.month - 1, date.day, 12));
+    const year = today.getUTCFullYear();
+    const month = today.getUTCMonth();
+    const first = new Date(Date.UTC(year, 10, 1, 12));
+    const thanksgiving = new Date(Date.UTC(year, 10, 22 + (4 - first.getUTCDay() + 7) % 7, 12));
+    const switchDate = new Date(+thanksgiving + 4 * 86400000);
+    const holiday = month === 10 && today < switchDate ? 'thanksgiving' : month === 10 || month === 11 ? 'christmas' : '';
+    if (holiday) {
+      const christmas = holiday === 'christmas';
+      const holidayPanel = el('section', null, 'holiday ' + holiday);
+      const title = el('h2', christmas ? 'Christmas at Larpie' : 'Thanksgiving at Larpie');
+      const until = Math.round(((christmas ? new Date(Date.UTC(year, 11, 25, 12)) : thanksgiving) - today) / 86400000);
+      holidayPanel.append(el('p', until > 0 ? until + ' days to ' + (christmas ? 'Christmas' : 'Thanksgiving') : christmas ? 'Holiday picks' : 'Thanksgiving picks', 'holiday-count'), title);
+      host.append(holidayPanel);
+      document.body.dataset.season = holiday;
+      api('/api/media/holiday?season=' + holiday).then(data => {
+        if (data.items.length) holidayPanel.append(row('Holiday picks', data.items));
+      }).catch(() => {});
+    }
+    for (const [kind, title] of [['upcoming','Upcoming'],['top','Top rated']]) {
+      const slot = el('div');
+      host.append(slot);
+      api('/api/media/' + kind).then(data => {
+        if (data.items.length) slot.append(row(title, data.items.slice(0, 15)));
+      }).catch(() => {});
+    }
   }
 
   initHero();
+  initCollections();
   updatePage();
-  return { onAccount, progress, subtitles: () => mine?.profile.subtitles || '' };
+  return { onAccount, progress, prepareEpisode, flushPlayback, subtitles: () => mine?.profile.subtitles || '' };
 }

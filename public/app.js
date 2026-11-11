@@ -157,7 +157,10 @@ function refreshPlayerControls() {
 }
 
 function showPlayer(item) {
-  current = item;
+  catalog.flushPlayback(true);
+  current = item.type === 'tv' && !item.episode.length ? { ...item, episode: [1, 1] } : item;
+  item = current;
+  catalog.prepareEpisode(item);
   get('watch').hidden = false;
   get('source-row').hidden = false;
   get('watch-title').textContent = item.title +
@@ -210,7 +213,7 @@ function mountFrame() {
     const url = new URL('/' + parts.join('/'), activeProvider.origin);
     if (activeProvider.sync) {
       if (resume > 0) url.searchParams.set('startAt', Math.round(resume));
-      if (roomId) url.searchParams.set('autonext', '0');
+      url.searchParams.set('autonext', '0');
       const language = catalog.subtitles();
       if (language) url.searchParams.set('ds_lang', language);
     }
@@ -249,6 +252,8 @@ function control(position, playing) {
 
 get('server').onchange = () => {
   if (!current || openMovieFor(current)) return;
+  catalog.flushPlayback(true);
+  current.start = receivedPosition || current.start;
   activeProvider = providers[Number(get('server').value)];
   mountFrame();
 };
@@ -257,7 +262,7 @@ get('player-help').onclick = () => {
 };
 get('episode-form').onsubmit = event => {
   event.preventDefault();
-  choose({ ...current, episode: [Number(get('season').value), Number(get('episode').value)] }, lastPlayed);
+  choose({ ...current, start: 0, episode: [Number(get('season').value), Number(get('episode').value)] }, lastPlayed);
 };
 get('sync').onclick = () => syncPlayer(true);
 get('play-toggle').onclick = () => control(positionAt(), !shared?.playing);
@@ -266,7 +271,9 @@ get('forward').onclick = () => control(positionAt() + 10, shared?.playing);
 
 function recordPlayback(status, position, duration) {
   if (!current || !Number.isFinite(position)) return;
-  catalog.progress(current, position, Number.isFinite(duration) ? duration : 0, status === 'completed');
+  if (['playing', 'paused', 'seeked', 'completed'].includes(status)) {
+    catalog.progress(current, position, Number.isFinite(duration) ? duration : 0, status);
+  }
   if (!syncAvailable()) return;
   const previous = observedPlaying;
   const previousAt = observedAt;
@@ -440,6 +447,7 @@ function enterRoom(id, invite, media) {
 }
 
 function leaveRoom() {
+  catalog.flushPlayback(true);
   voice.leave();
   updateVoiceButtons();
   clearTimeout(reconnectTimer);
@@ -530,6 +538,46 @@ get('deafen').onclick = () => { voice.deafen(); updateVoiceButtons(); };
 get('enable-audio').onclick = () => voice.enableAudio();
 
 catalog = theater({ api, play: choose, requireAccount, inRoom: () => Boolean(roomId) });
+addEventListener('pagehide', () => catalog.flushPlayback(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) catalog.flushPlayback(true); });
+get('mobile-search').onclick = () => {
+  const expanded = get('search-form').classList.toggle('expanded');
+  get('mobile-search').setAttribute('aria-expanded', String(expanded));
+  if (expanded) get('query').focus();
+};
+const intro = get('theater-intro');
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  try {
+    if (!sessionStorage.getItem('larpie-intro')) {
+      sessionStorage.setItem('larpie-intro', '1');
+      intro.hidden = false;
+      setTimeout(() => { intro.hidden = true; }, 1100);
+    }
+  } catch {}
+}
+api('/api/oauth/providers').then(enabled => {
+  const names = { google: 'Google', apple: 'Apple', microsoft: 'Microsoft' };
+  for (const [id, linking] of [['provider-signin', false], ['linked-signin', true]]) {
+    const target = get(id);
+    for (const provider of enabled) {
+      if (!Object.hasOwn(names, provider)) continue;
+      const anchor = document.createElement('a');
+      anchor.className = 'button';
+      anchor.href = '/api/oauth/' + provider + '/start' + (linking ? '?link=1' : '');
+      anchor.textContent = (linking ? 'Link ' : 'Continue with ') + names[provider];
+      target.append(anchor);
+    }
+    target.hidden = !target.childElementCount;
+  }
+}).catch(() => {});
+const loginNotice = new URL(location.href).searchParams.get('signin');
+if (loginNotice) {
+  get('home-status').textContent = loginNotice === 'linked' ? 'That sign-in is already linked to another Larpie account.'
+    : loginNotice === 'unavailable' ? 'That sign-in provider is being set up.' : 'Sign-in didn’t finish. Please try again.';
+  const clean = new URL(location.href);
+  clean.searchParams.delete('signin');
+  history.replaceState(null, '', clean);
+}
 setInterval(() => { if (roomId) send({ type: 'heartbeat' }); }, 20000);
 api('/api/auth/session').then(result => {
   updateAccount(result.user);

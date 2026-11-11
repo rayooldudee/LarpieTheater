@@ -48,3 +48,15 @@ export const liveSources = [
   ['Sports','FIFA+','Live football schedule and match replays','https://www.plus.fifa.com/en/live-schedule'],
   ['Sports','Red Bull TV','Live action sports and event replays','https://www.redbull.com/us-en/live-events']
 ];
+
+for (const source of liveSources) {
+  source.push(({ PBS: 'Public TV', 'NASA+': 'Science', 'FIFA+': 'Soccer', 'Red Bull TV': 'Action sports' })[source[1]]);
+}
+liveSources.push(
+  ['Live TV', 'Pluto TV', 'Free channels, including news and entertainment', 'https://pluto.tv/us/live-tv', 'Entertainment'],
+  ['Live TV', 'Tubi', 'US live channel guide', 'https://tubitv.com/live', 'Entertainment'],
+  ['Sports', 'Tubi Sports', 'Live channels from FOX, beIN, and other networks', 'https://tubitv.com/explore/live-tv/live-sports-channels', 'Multi-sport'],
+  ['Sports', 'CBS Sports Golazo', 'Free live soccer and studio coverage', 'https://www.cbssports.com/watch/cbs-sports-golazo-network', 'Soccer'],
+  ['Sports', 'ESPN', 'Live and upcoming events. Some require a subscription.', 'https://www.espn.com/watch/', 'Multi-sport'],
+  ['Sports', 'Kayo Sports', 'Australian sports broadcaster. Subscription and region apply.', 'https://kayosports.com.au/', 'Multi-sport']
+);

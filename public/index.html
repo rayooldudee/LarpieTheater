@@ -12,6 +12,7 @@
 <script type="module" src="/app.js"></script>
 </head>
 <body>
+<div id="theater-intro" hidden aria-hidden="true"><img src="/brand/larpie-theater-on-dark.svg" alt="" width="260"></div>
 <a class="skip-link" href="#main-content">Skip to content</a>
 <header class="masthead">
   <div class="mast-inner">
@@ -21,9 +22,11 @@
       <button data-page="movies">Movies</button>
       <button data-page="shows">TV</button>
       <button data-page="anime">Anime</button>
-      <button data-page="live">Live &amp; sports</button>
+      <button data-page="live">Live TV</button>
+      <button data-page="sports">Sports</button>
       <button data-page="following">Following</button>
     </nav>
+    <button id="mobile-search" type="button" aria-expanded="false" aria-controls="search-form" aria-label="Search titles">⌕</button>
     <form id="search-form" role="search"><input id="query" type="search" aria-label="Search movies and shows" placeholder="Search titles" maxlength="120"><button class="icon-button" aria-label="Search">⌕</button></form>
     <div class="account-bar"><button id="account-name" hidden></button><button id="account">Sign in</button><button id="sign-out" hidden>Sign out</button></div>
   </div>
@@ -31,7 +34,7 @@
 <main id="main-content">
 <div id="home-view">
   <section class="spotlight" aria-labelledby="hero-title">
-    <img id="hero-image" alt="" hidden>
+    <picture><source id="hero-mobile" media="(max-width: 640px)"><img id="hero-image" alt="" hidden></picture>
     <div class="hero-shade"></div>
     <div class="wrap spotlight-content">
       <div id="hero-info">
@@ -44,7 +47,7 @@
           <button id="hero-details" class="secondary">Title details</button>
         </div>
       </div>
-      <nav id="hero-select" aria-label="Featured titles"></nav>
+      <div class="feature-nav"><nav id="hero-select" aria-label="Featured titles"></nav><button id="feature-pause" type="button" aria-label="Pause featured rotation" hidden>Ⅱ</button></div>
     </div>
   </section>
 </div>
@@ -92,6 +95,7 @@
     <p id="status" role="status" class="quiet"></p>
     <div id="shelf" class="title-grid"></div><button id="more" hidden>Load more</button>
   </section>
+  <div id="home-collections" hidden></div>
   <div id="genre-shelf"></div>
 </div>
 <section id="profile-view" hidden aria-label="Profile"></section>
@@ -112,6 +116,7 @@
       <div><label for="banner-upload">Banner</label><input id="banner-upload" type="file" accept="image/png,image/jpeg,image/webp"><label class="check"><input id="banner-remove" type="checkbox"> Remove banner</label></div>
     </div>
     <label for="subtitles">Preferred subtitles</label><select id="subtitles"><option value="">Player default</option><option value="en">English</option><option value="es">Spanish</option><option value="ja">Japanese</option><option value="fr">French</option><option value="de">German</option><option value="pt">Portuguese</option></select>
+    <div id="linked-signin" class="social-signin" hidden></div>
     <label class="check"><input id="public-profile" type="checkbox"> Make my profile and lists public</label>
     <p id="profile-status" class="quiet" role="status"></p><button class="primary">Save profile</button>
   </form>
@@ -119,6 +124,7 @@
 <dialog id="auth-dialog">
   <form id="auth-form">
     <div class="dialog-heading"><h2 id="auth-title">Sign in</h2><button type="button" data-close="auth-dialog" aria-label="Close sign-in dialog">✕</button></div>
+    <div id="provider-signin" class="social-signin" hidden></div>
     <label for="username">Username</label><input id="username" autocomplete="username" minlength="3" maxlength="24" required>
     <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required>
     <p id="auth-status" role="status" class="quiet"></p>
