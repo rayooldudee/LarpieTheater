@@ -184,7 +184,6 @@ function mountFrame() {
   next.src = url.href;
   next.title = item.title + ' player';
   next.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
-  next.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
   next.referrerPolicy = 'strict-origin-when-cross-origin';
   next.addEventListener('load', () => syncPlayer(true));
   frame = next;
@@ -528,7 +527,8 @@ async function load(reset = true) {
     const buttons = data.items.map(tile);
     if (page === 1) firstTitle = data.items[0];
     shelf.append(...buttons);
-    status.textContent = shelf.childElementCount ? '' : 'No titles found.';
+    status.textContent = !shelf.childElementCount ? 'No titles found.'
+      : data.source === 'tmdb' ? 'Recent releases from TMDB. Playback availability varies by title.' : '';
     more.hidden = !data.more || page === (query ? 500 : 2500);
     page++;
     if (!reset) buttons[0]?.focus();
@@ -554,7 +554,8 @@ async function checkLatest() {
     if (newest && !sameMedia(newest, firstTitle)) {
       firstTitle = newest;
       shelf.replaceChildren(...data.items.map(tile));
-      get('status').textContent = '';
+      get('status').textContent = data.source === 'tmdb'
+        ? 'Recent releases from TMDB. Playback availability varies by title.' : '';
       get('more').hidden = !data.more;
     }
   } catch {}
