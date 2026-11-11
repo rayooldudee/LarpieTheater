@@ -1,3 +1,4 @@
+import { media, tmdbTitle } from './media.mjs';
 export { Accounts } from './accounts.mjs';
 export { Room } from './room.mjs';
 
@@ -29,18 +30,6 @@ async function latest(feed, page) {
     return [{ title, type, id, episode, quality: entry.quality, tmdb: /^\d+$/.test(entry.tmdb_id) ? String(entry.tmdb_id) : null }];
   });
   return { items, more: page < Number(data.pages) };
-}
-
-function tmdbTitle(entry, type, episode = []) {
-  return {
-    title: entry.title || entry.name,
-    type,
-    id: String(entry.id),
-    tmdb: String(entry.id),
-    year: (entry.release_date || entry.first_air_date || '').slice(0, 4),
-    poster: entry.poster_path,
-    episode
-  };
 }
 
 function dateDaysAgo(days) {
@@ -210,6 +199,65 @@ export default {
       return json({ iceServers, relay: false });
     }
 
+    const profile = url.pathname.match(/^\/api\/profile\/(me|[a-z0-9_]{3,24})(?:\/(avatar|banner))?$/);
+    if (profile) {
+      if (request.method !== 'GET') return json({}, 405);
+      if (!await allowed(env.CATALOG_LIMIT)) return rateError();
+      const result = await account.fetch('https://accounts/profile/view/' + profile[1] + (profile[2] ? '/' + profile[2] : ''), {
+        headers: { Cookie: request.headers.get('Cookie') || '' }
+      });
+      const response = new Response(result.body, result);
+      for (const [name, value] of Object.entries(privateHeaders)) response.headers.set(name, value);
+      return response;
+    }
+
+    if (url.pathname.startsWith('/api/profile-actions/')) {
+      if (request.method !== 'POST') return json({}, 405);
+      if (!await allowed(env.CATALOG_LIMIT)) return rateError();
+      const action = url.pathname.slice('/api/profile-actions/'.length);
+      if (!['settings', 'follow', 'entry'].includes(action)) return json({}, 404);
+      const reader = request.body?.getReader();
+      if (!reader) return json({ error: 'Missing profile data.' }, 400);
+      const chunks = [];
+      let size = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > 380000) {
+          await reader.cancel();
+          return json({ error: 'Profile upload is too large.' }, 413);
+        }
+        chunks.push(value);
+      }
+      const result = await account.fetch('https://accounts/profile/' + action, {
+        method: 'POST',
+        headers: { Cookie: request.headers.get('Cookie') || '', 'Content-Type': 'application/json' },
+        body: new Blob(chunks)
+      });
+      return json(await result.json(), result.status);
+    }
+
+    if (url.pathname.startsWith('/api/media/')) {
+      if (request.method !== 'GET') return json({}, 405);
+      if (!await allowed(env.CATALOG_LIMIT)) return rateError();
+      if (!env.TMDB_READ_TOKEN) return json({ error: 'The media catalog is not configured.' }, 503);
+      try {
+        const key = new Request(url.origin + url.pathname + url.search);
+        const cache = globalThis.caches?.default;
+        const cached = await cache?.match(key);
+        if (cached) return json(await cached.json());
+        const result = await media(url, env.TMDB_READ_TOKEN);
+        if (!result) return json({ error: 'Media not found.' }, 404);
+        if (cache && ctx) ctx.waitUntil(cache.put(key, Response.json(result, {
+          headers: { 'Cache-Control': 'public, max-age=300' }
+        })).catch(() => {}));
+        return json(result);
+      } catch {
+        return json({ error: 'Media details are unavailable. Try again in a moment.' }, 502);
+      }
+    }
+
     if (url.pathname === '/api/titles') {
       if (request.method !== 'GET') return json({}, 405);
       if (!await allowed(env.CATALOG_LIMIT)) return rateError();
@@ -246,7 +294,7 @@ export default {
     const secured = new Response(response.body, response);
     for (const [name, value] of Object.entries(privateHeaders)) secured.headers.set(name, value);
     secured.headers.set('Content-Security-Policy',
-      `default-src 'self'; style-src 'self'; img-src 'self' https://image.tmdb.org; frame-src https://vidsrc.sh https://vidsrc2.ru https://vidsrc.ir https://vidlink.pro; connect-src 'self' ${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`);
+      `default-src 'self'; style-src 'self'; img-src 'self' https://image.tmdb.org; frame-src https://vidsrc.sh https://vidsrc2.ru https://vidsrc.ir https://vidlink.pro https://vidfast.to https://watch.embed-api.stream; media-src 'self' https://video.blender.org; connect-src 'self' ${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`);
     if (url.protocol === 'https:') secured.headers.set('Strict-Transport-Security', 'max-age=31536000');
     secured.headers.set('Permissions-Policy', 'microphone=(self), camera=()');
     return secured;

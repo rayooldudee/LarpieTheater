@@ -1,3 +1,4 @@
+import { profileSchema, profiles } from './profile.mjs';
 import { scryptSync, timingSafeEqual } from 'node:crypto';
 
 const sessionAge = 7 * 86400;
@@ -40,6 +41,7 @@ export class Accounts {
       CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, until INTEGER NOT NULL, attempts INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS limits_expiry ON limits(until);
     `);
+    this.sql.exec(profileSchema);
   }
 
   limited(key, maximum, now) {
@@ -63,6 +65,12 @@ export class Accounts {
     const action = new URL(request.url).pathname.slice(1);
     const now = Date.now();
     const token = (request.headers.get('Cookie') || '').match(/(?:^|;\s*)__Host-larpie=([a-f0-9]{64})(?=;|$)/)?.[1];
+
+    if (action.startsWith('profile/')) {
+      const viewer = token && this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?',
+        await digest(token), now).toArray()[0]?.name;
+      return profiles(this.sql, request, viewer);
+    }
 
     if (action === 'register-room') {
       const { session, room } = await request.json();

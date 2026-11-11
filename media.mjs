@@ -1,0 +1,86 @@
+const base = 'https://api.themoviedb.org/3';
+const idPattern = /^\d{1,12}$/;
+const date = value => (value.release_date || value.first_air_date || '').slice(0, 4);
+const clean = entries => Array.isArray(entries) ? entries.filter(entry => entry && !entry.adult && Number.isSafeInteger(entry.id)) : [];
+
+export function tmdbTitle(entry, type, episode = []) {
+  return {
+    title: entry.title || entry.name, type, id: String(entry.id), tmdb: String(entry.id),
+    year: date(entry), poster: entry.poster_path, backdrop: entry.backdrop_path, overview: entry.overview,
+    score: entry.vote_average, language: entry.original_language,
+    genres: entry.genre_ids || entry.genres?.map(genre => genre.id) || [], episode
+  };
+}
+
+const isoDate = (days = 0) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+const movies = entries => clean(entries).map(item => tmdbTitle(item, 'movie'));
+const mixed = entries => clean(entries).filter(item => ['movie', 'tv'].includes(item.media_type)).map(item => tmdbTitle(item, item.media_type));
+
+export async function media(url, token) {
+  const path = url.pathname.split('/').slice(3);
+  const page = Math.min(500, Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1));
+  const headers = { Authorization: 'Bearer ' + token, Accept: 'application/json' };
+  async function get(path, params = {}) {
+    const query = new URLSearchParams({ language: 'en-US', ...params });
+    const response = await fetch(base + path + '?' + query, { headers, signal: AbortSignal.timeout(7000) });
+    if (!response.ok) throw new Error('Metadata source returned ' + response.status);
+    return response.json();
+  }
+
+  if (path.length === 1 && path[0] === 'spotlight') {
+    const result = await get('/trending/all/week', { page });
+    return { items: mixed(result.results), more: page < Math.min(500, Number(result.total_pages)) };
+  }
+
+  if (path.length === 1 && ['anime', 'genre'].includes(path[0])) {
+    const genre = url.searchParams.get('id') || '';
+    const type = url.searchParams.get('type') === 'tv' || path[0] === 'anime' ? 'tv' : 'movie';
+    if (path[0] === 'genre' && !idPattern.test(genre)) return null;
+    const result = await get('/discover/' + type, {
+      page, sort_by: 'popularity.desc', include_adult: 'false',
+      with_genres: path[0] === 'anime' ? '16' : genre,
+      ...(type === 'tv' ? { 'first_air_date.lte': isoDate() } : { 'primary_release_date.lte': isoDate() }),
+      ...(path[0] === 'anime' ? { with_original_language: 'ja' } : {})
+    });
+    return { items: clean(result.results).map(item => tmdbTitle(item, type)), more: page < Math.min(500, Number(result.total_pages)) };
+  }
+
+  if (path[0] === 'find' && path.length === 3 && ['movie', 'tv'].includes(path[1]) && /^tt\d{1,12}$/.test(path[2])) {
+    const result = await get('/find/' + path[2], { external_source: 'imdb_id' });
+    return { id: String(result[path[1] === 'movie' ? 'movie_results' : 'tv_results']?.[0]?.id || '') };
+  }
+
+  if (path[0] === 'detail' && path.length === 3 && ['movie', 'tv'].includes(path[1]) && idPattern.test(path[2])) {
+    const [, type, id] = path;
+    const details = await get('/' + type + '/' + id, { append_to_response: 'credits,recommendations,watch/providers' });
+    const people = (people, cap) => clean(people).slice(0, cap).map(person => ({
+      id: person.id, name: person.name, portrait: person.profile_path,
+      role: person.character || person.job || 'Creator'
+    }));
+    const providers = details['watch/providers']?.results?.US;
+    const supported = [...(providers?.flatrate || []), ...(providers?.free || []), ...(providers?.ads || []),
+      ...(providers?.rent || []), ...(providers?.buy || [])];
+    return {
+      ...tmdbTitle(details, type), tagline: details.tagline, runtime: details.runtime || details.episode_run_time?.[0],
+      seasons: details.number_of_seasons, date: details.release_date || details.first_air_date,
+      genreLabels: details.genres || [], collection: details.belongs_to_collection || null,
+      cast: people(details.credits?.cast, 30),
+      directors: people([...(details.credits?.crew || []).filter(person => person.job === 'Director'), ...(details.created_by || [])], 8),
+      recommendations: clean(details.recommendations?.results).map(item => tmdbTitle(item, item.media_type || type)),
+      providers: [...new Map(supported.map(item => [item.provider_id, { name: item.provider_name, logo: item.logo_path }])).values()].slice(0, 12),
+      watchLink: providers?.link || null,
+      spoken: (details.spoken_languages || []).map(language => language.english_name).filter(Boolean)
+    };
+  }
+
+  if (path[0] === 'follow' && path.length === 3 && idPattern.test(path[2])) {
+    const [, kind, id] = path;
+    if (kind === 'collection') return { items: movies((await get('/collection/' + id)).parts) };
+    if (kind === 'actor' || kind === 'director') {
+      const person = await get('/person/' + id + '/combined_credits');
+      const credits = kind === 'director' ? (person.crew || []).filter(credit => ['Director','Creator','Executive Producer'].includes(credit.job)) : person.cast;
+      return { items: [...new Map(mixed(credits).map(item => [item.type + ':' + item.id, item])).values()].sort((a, b) => b.year.localeCompare(a.year)) };
+    }
+  }
+  return null;
+}

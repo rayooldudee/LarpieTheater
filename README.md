@@ -23,7 +23,15 @@ Room links place the invite in a URL fragment. Treat it like a password and only
 
 ## Catalog and playback
 
-Latest Movies, TV Shows, and Episodes are loaded from VidSrc's addition feeds when you open the shelf. The first page also checks for new additions every five minutes while the catalog is visible and you are outside a room. Feed requests fall back to VidSrc's listed mirror domains. TMDB search is separate, so a title in search may not yet be available for playback. The primary VidSrc player and its two mirrors use the same provider and support Watch Together controls. VidLink is a separate player option for titles with a TMDB ID and plays independently. Different providers can carry different versions or offer different episode availability.
+Home features trending titles from TMDB. Recent Movies, TV Shows, and Episodes check VidSrc's addition feeds and use TMDB when those feeds are unavailable. Anime is Japanese animation from the TMDB TV catalog. A title's details show its credits and US availability when TMDB supplies them.
+
+The VidSrc options share a provider and support room controls. VidLink, VidFast, and Embed API are independent players. Audio languages and availability depend on the player and title. Live & sports links to the broadcaster, and the open-film shelf supports direct MP4 playback and downloads.
+
+## Profiles and libraries
+
+Sign in and select your username to edit your profile picture, banner, display name, and bio. Enable public sharing there to share your profile, ratings, and three watch lists. The exact resume position and your follows stay private. Follow a genre, franchise, actor, or director from the genre and title pages to see their work in Following. Continue Larping appears once a supported player reports progress or a title is added to Currently Larping.
+
+The new profile tables initialize in the existing Accounts Durable Object when it starts. Update the existing Worker to keep the accounts and rooms you already have.
 
 On managed ChromeOS, microphone policy and network rules can affect WebRTC or embedded video independently of the site. Text chat works when the room's WebSocket is reachable.
 
@@ -32,4 +40,5 @@ On managed ChromeOS, microphone policy and network rules can affect WebRTC or em
 - [Juxtopposed's Steam redesign](https://www.youtube.com/watch?v=cDY2p1CTkPo) informed the separation of discovery, viewing, and profile actions.
 - [Spotify redesign](https://www.youtube.com/watch?v=suhEIUapSJQ) informed grouping the catalog into explicit movie, show, and episode tabs.
 - [YouTube redesign](https://www.youtube.com/watch?v=OUM6XmhViN4) informed keeping chat beside the player, giving it a persistent composer, and using colored names for quick scanning.
+- [Discord redesign](https://www.youtube.com/@juxtopposed) informed the separate member, voice, and conversation areas next to playback.
 - [VLC redesign](https://www.youtube.com/watch?v=ERFeOgqk324) informed the compact row of playback and source controls. The layout stacks on narrow screens.
