@@ -1,0 +1,50 @@
+export const openMovies = [
+  {
+    id: 'tt1254207', title: 'Big Buck Bunny', year: '2008',
+    overview: 'A gentle giant rabbit has had enough of three woodland troublemakers.',
+    video: 'https://video.blender.org/download/web-videos/bf1f3fb5-b119-4f9f-9930-8e20e892b898-720.mp4'
+  },
+  {
+    id: 'tt1727587', title: 'Sintel', year: '2010',
+    overview: 'A young traveler searches for a dragon she once rescued.',
+    video: 'https://video.blender.org/download/web-videos/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-720.mp4'
+  },
+  {
+    id: 'tt2284560', title: 'Tears of Steel', year: '2012',
+    overview: 'A group of warriors and scientists tries to save Amsterdam from robots.',
+    video: 'https://video.blender.org/download/web-videos/8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4'
+  }
+].map(movie => ({ ...movie, type: 'movie', episode: [], genres: [] }));
+
+export const genres = [
+  [28,10759,'Action','M2 15 13 2l-2 8h11L10 23l2-8Z'],
+  [12,10759,'Adventure','M12 2 22 22H2ZM12 8l-4 9h8Z'],
+  [16,16,'Animation','M4 4h12v12H4ZM8 20h12V8h-2v10H8Z M7 7v6l6-3Z'],
+  [35,35,'Comedy','M2 7c7 4 13 4 20 0v4c0 6-5 11-10 11S2 17 2 11Zm5 6c1 3 3 5 5 5s4-2 5-5Z'],
+  [80,80,'Crime','M7 2h10v4h3v14H4V6h3Zm2 4v2h6V6Zm0 8h6v-2H9Z'],
+  [99,99,'Documentary','M3 4h18v16H3Zm3 3v10h12V7Zm3 2h6v2H9Zm0 4h6v2H9Z'],
+  [18,18,'Drama','M2 5h20v5c0 7-5 12-10 12S2 17 2 10Zm4 4 4 2V8Zm8 2 4-2-4-1Zm-5 6h6l-3-3Z'],
+  [10751,10751,'Family','M3 7h4V3h4v4h2V3h4v4h4v12h-5v-5H8v5H3Z'],
+  [14,10765,'Fantasy','M12 1l3 7 8 4-8 3-3 8-4-8-7-3 7-4Zm0 6-2 3-3 2 3 1 2 4 1-4 4-1-4-2Z'],
+  [27,0,'Horror','M3 8c0-4 4-7 9-7s9 3 9 7v15l-4-3-5 3-5-3-4 3Zm4 1v4h3V9Zm7 0v4h3V9Z'],
+  [10402,0,'Music','M9 4 21 1v15c0 2-2 4-5 4-2 0-4-1-4-3s2-4 5-4h1V6l-6 2v11c0 2-2 4-5 4-2 0-4-1-4-3s2-4 5-4h1Z'],
+  [9648,9648,'Mystery','M9 2a7 7 0 0 1 6 11l7 7-2 2-7-7A7 7 0 1 1 9 2Zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z'],
+  [10749,0,'Romance','M12 22 3 13C-3 6 6 0 12 6c6-6 15 0 9 7Z'],
+  [878,10765,'Sci-fi','M12 2c5 0 8 3 8 6l3 3v4l-4 4H5l-4-4v-4l3-3c0-3 3-6 8-6Zm0 3c-3 0-5 2-5 4h10c0-2-2-4-5-4Zm-7 7v2h14v-2Z'],
+  [53,0,'Thriller','M12 1 23 21H1Zm-1 7v6h2V8Zm0 8v2h2v-2Z'],
+  [10752,10768,'War','M3 4h18v12h-6l-3 5-3-5H3Zm4 4v2h10V8Zm0 4v2h6v-2Z'],
+  [37,37,'Western','M2 13h20v5H2Zm4-2 2-7 4 2 4-2 2 7Z'],
+  [0,10763,'News','M2 3h20v18H2Zm3 3v6h6V6Zm9 0v2h5V6Zm0 4v2h5v-2ZM5 15v2h14v-2Z'],
+  [0,10764,'Reality','M2 5h15v14H2Zm17 4 4-3v12l-4-3ZM7 8v8l6-4Z'],
+  [0,10766,'Soap','M3 8h7l2-5 2 5h7v13H3Zm3 3v7h12v-7Z'],
+  [0,10767,'Talk','M3 3h18v13h-7l-6 5v-5H3Zm4 5v2h10V8Zm0 4v2h7v-2Z'],
+  [0,10762,'Kids','M12 1l3 7h8l-6 5 2 8-7-4-7 4 2-8-6-5h8Z'],
+  [10770,0,'TV movie','M2 5h20v15H2Zm3 3v9h14V8Zm4 1v7l6-3.5Z']
+];
+
+export const liveSources = [
+  ['Live TV','PBS','Your local public television livestream','https://www.pbs.org/livestream/'],
+  ['Live TV','NASA+','Live launches and mission coverage','https://plus.nasa.gov/'],
+  ['Sports','FIFA+','Live football schedule and match replays','https://www.plus.fifa.com/en/live-schedule'],
+  ['Sports','Red Bull TV','Live action sports and event replays','https://www.redbull.com/us-en/live-events']
+];

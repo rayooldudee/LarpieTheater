@@ -12,19 +12,48 @@
 <script type="module" src="/app.js"></script>
 </head>
 <body>
-<div class="shell">
+<a class="skip-link" href="#main-content">Skip to content</a>
 <header class="masthead">
-  <a class="brand" href="/" aria-label="Larpie Theater home"><img src="/brand/larpie-theater-on-dark.svg" alt="" width="558" height="128"></a>
-  <form id="search-form" role="search"><input id="query" type="search" aria-label="Search movies and TV" placeholder="Search movies and TV" maxlength="120"><button>Search</button></form>
-  <div class="account-bar"><span id="account-name" hidden></span><button id="account">Sign in</button><button id="sign-out" hidden>Sign out</button></div>
+  <div class="mast-inner">
+    <a class="brand" href="/" aria-label="Larpie Theater home"><img src="/brand/larpie-theater-on-dark.svg" alt="" width="558" height="128"></a>
+    <nav class="primary-nav" aria-label="Browse">
+      <button data-page="home" aria-current="page">Home</button>
+      <button data-page="movies">Movies</button>
+      <button data-page="shows">TV</button>
+      <button data-page="anime">Anime</button>
+      <button data-page="live">Live &amp; sports</button>
+      <button data-page="following">Following</button>
+    </nav>
+    <form id="search-form" role="search"><input id="query" type="search" aria-label="Search movies and shows" placeholder="Search titles" maxlength="120"><button class="icon-button" aria-label="Search">⌕</button></form>
+    <div class="account-bar"><button id="account-name" hidden></button><button id="account">Sign in</button><button id="sign-out" hidden>Sign out</button></div>
+  </div>
 </header>
-<main>
-<section class="hero" aria-labelledby="hero-title">
-  <div class="hero-text"><p class="eyebrow">WATCH PARTY</p><h1 id="hero-title">Movie night,<br>wherever you are.</h1><p>Pick a movie, share a room, and watch with friends.</p>
-  <div class="actions"><button id="create-room" class="primary">Start a watch party</button><button id="open-join" class="secondary">Join with a link</button></div>
-  <p id="home-status" role="status" class="quiet"></p></div>
-  <div class="hero-art" aria-hidden="true"><img src="/brand/larpie-mark-amber.svg" alt="" width="128" height="120"></div>
-</section>
+<main id="main-content">
+<div id="home-view">
+  <section class="spotlight" aria-labelledby="hero-title">
+    <img id="hero-image" alt="" hidden>
+    <div class="hero-shade"></div>
+    <div class="wrap spotlight-content">
+      <div id="hero-info">
+        <p class="kicker" id="hero-kicker">FEATURED</p>
+        <h1 id="hero-title">Larpie Theater</h1>
+        <p id="hero-meta" class="hero-meta"></p>
+        <p id="hero-overview" class="hero-overview"></p>
+        <div id="hero-actions" class="actions" hidden>
+          <button id="hero-play" class="primary">▶ Watch</button>
+          <button id="hero-details" class="secondary">Title details</button>
+        </div>
+      </div>
+      <nav id="hero-select" aria-label="Featured titles"></nav>
+    </div>
+  </section>
+</div>
+<div id="lounge" class="wrap lounge">
+  <div><strong>Watch party</strong><span>Invite friends to watch, talk, and sync playback.</span></div>
+  <div class="actions"><button id="create-room">Start a room</button><button id="open-join">Join a room</button></div>
+  <p id="home-status" role="status" class="quiet"></p>
+</div>
+<div class="wrap content">
 <section id="watch" aria-labelledby="watch-title" hidden>
   <div class="watch-heading"><div><p class="eyebrow" id="room-label">PLAYER</p><h2 id="watch-title" tabindex="-1">Pick a title</h2></div><div class="actions"><button id="copy-room" hidden>Copy invite</button><button id="rotate-invite" hidden>Reset invite</button><button id="close-player">Close player</button></div></div>
   <div class="watch-layout">
@@ -32,7 +61,7 @@
       <div id="screen"><p>Pick a title below to get started.</p></div>
       <form id="episode-form" class="player-controls" hidden><label>Season <input id="season" type="number" min="0" max="10000" value="1" required></label><label>Episode <input id="episode" type="number" min="1" max="10000" value="1" required></label><button>Open episode</button></form>
       <div id="source-row" class="player-controls" hidden>
-        <label for="server">Server</label><select id="server"></select>
+        <label for="server">Server</label><select id="server"></select><button id="player-help" type="button">Audio &amp; dubs</button>
         <button id="sync" hidden>Sync to host</button>
         <button id="play-toggle" hidden>Play together</button>
         <button id="rewind" hidden>−10s</button>
@@ -41,8 +70,8 @@
       <p id="play-status" class="quiet" role="status"></p>
     </div>
     <aside id="social" aria-label="Watch party chat" hidden>
-      <div class="social-head"><h3>Room chat</h3><span id="room-status" role="status" class="quiet"></span></div>
-      <ul id="members" aria-label="People in this room"></ul>
+      <div class="social-head"><h3># room-chat</h3><span id="room-status" role="status" class="quiet"></span></div>
+      <p class="member-label">IN THE ROOM</p><ul id="members" aria-label="People in this room"></ul>
       <div class="voice-controls"><button id="voice-join">Join voice</button><button id="mute" hidden>Mute</button><button id="deafen" hidden>Deafen</button><button id="enable-audio" hidden>Enable audio</button></div>
       <p id="voice-status" role="status" class="quiet">Voice off</p><div id="voice-audio" hidden></div>
       <div id="messages" role="log" aria-label="Messages" tabindex="0"></div>
@@ -50,18 +79,42 @@
     </aside>
   </div>
 </section>
-<section class="discovery" aria-labelledby="shelf-heading">
-  <div class="shelf-heading"><div><p class="eyebrow">BROWSE</p><h2 id="shelf-heading">Latest movies</h2></div>
-  <nav aria-label="Latest additions">
-    <button data-feed="movies" aria-pressed="true">Movies</button>
-    <button data-feed="shows" aria-pressed="false">TV shows</button>
-    <button data-feed="episodes" aria-pressed="false">Episodes</button>
-  </nav></div>
-  <p id="status" role="status" class="quiet"></p><div id="shelf"></div><button id="more" hidden>Load more</button>
-</section>
-<footer>Search metadata from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
-</main>
+<div id="browse-view">
+  <div id="dynamic-sections"></div>
+  <section id="discover-section" aria-labelledby="shelf-heading">
+    <div class="section-head"><h2 id="shelf-heading">Recent movies</h2>
+      <nav id="feed-switch" aria-label="Recent additions">
+        <button data-feed="movies" aria-pressed="true">Movies</button>
+        <button data-feed="shows" aria-pressed="false">TV shows</button>
+        <button data-feed="episodes" aria-pressed="false">Episodes</button>
+      </nav>
+    </div>
+    <p id="status" role="status" class="quiet"></p>
+    <div id="shelf" class="title-grid"></div><button id="more" hidden>Load more</button>
+  </section>
 </div>
+<section id="profile-view" hidden aria-label="Profile"></section>
+<footer><img src="/brand/larpie-theater-on-dark.svg" alt="Larpie Theater" width="140"><p>Movie and TV data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Where-to-watch data from JustWatch.</p></footer>
+</div>
+</main>
+<dialog id="title-dialog" class="title-dialog" aria-label="Title details">
+  <button class="close-float" type="button" data-close="title-dialog" aria-label="Close title details">×</button>
+  <div id="title-content"></div>
+</dialog>
+<dialog id="profile-dialog" aria-labelledby="edit-heading">
+  <form id="profile-form">
+    <div class="dialog-heading"><h2 id="edit-heading">Edit profile</h2><button type="button" data-close="profile-dialog" aria-label="Close profile editor">×</button></div>
+    <label for="display">Display name</label><input id="display" maxlength="40">
+    <label for="bio">Bio</label><textarea id="bio" maxlength="300" rows="3"></textarea>
+    <div class="edit-images">
+      <div><label for="avatar-upload">Profile picture</label><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp"><label class="check"><input id="avatar-remove" type="checkbox"> Remove picture</label></div>
+      <div><label for="banner-upload">Banner</label><input id="banner-upload" type="file" accept="image/png,image/jpeg,image/webp"><label class="check"><input id="banner-remove" type="checkbox"> Remove banner</label></div>
+    </div>
+    <label for="subtitles">Preferred subtitles</label><select id="subtitles"><option value="">Player default</option><option value="en">English</option><option value="es">Spanish</option><option value="ja">Japanese</option><option value="fr">French</option><option value="de">German</option><option value="pt">Portuguese</option></select>
+    <label class="check"><input id="public-profile" type="checkbox"> Make my profile and lists public</label>
+    <p id="profile-status" class="quiet" role="status"></p><button class="primary">Save profile</button>
+  </form>
+</dialog>
 <dialog id="auth-dialog">
   <form id="auth-form">
     <div class="dialog-heading"><h2 id="auth-title">Sign in</h2><button type="button" data-close="auth-dialog" aria-label="Close sign-in dialog">✕</button></div>

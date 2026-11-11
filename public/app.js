@@ -1,19 +1,17 @@
 import { Voice } from './voice.js';
+import { theater } from './theater.js';
+import { openMovies } from './program.js';
 
 const get = id => document.getElementById(id);
-const shelf = get('shelf');
-const tabs = [...document.querySelectorAll('[data-feed]')];
 const screen = get('screen');
 const providers = [
   { name: 'VidSrc · Primary', origin: 'https://vidsrc.sh', sync: true },
   { name: 'VidSrc · Mirror 1', origin: 'https://vidsrc2.ru', sync: true },
   { name: 'VidSrc · Mirror 2', origin: 'https://vidsrc.ir', sync: true },
-  { name: 'VidLink', origin: 'https://vidlink.pro', sync: false }
+  { name: 'VidLink', origin: 'https://vidlink.pro', sync: false, tmdb: true, events: 'vidlink' },
+  { name: 'VidFast', origin: 'https://vidfast.to', prefix: 'embed', sync: false },
+  { name: 'Embed API', origin: 'https://watch.embed-api.stream', prefix: 'embed', sync: false }
 ];
-let feed = 'movies';
-let query = '';
-let page = 1;
-let pending;
 let lastPlayed;
 let user;
 let authMode = 'login';
@@ -37,7 +35,9 @@ let observedPlaying = false;
 let suppressUntil = 0;
 let lastHostUpdate = 0;
 let initialMedia;
-let firstTitle;
+const openMovieFor = item => openMovies.find(movie => movie.id === item?.id);
+const syncAvailable = () => Boolean(openMovieFor(current) || activeProvider.sync);
+let catalog;
 
 function send(message) {
   if (socket?.readyState === WebSocket.OPEN) {
@@ -67,6 +67,7 @@ function updateAccount(name) {
   get('account-name').hidden = !name;
   get('account').hidden = Boolean(name);
   get('sign-out').hidden = !name;
+  catalog.onAccount(name);
 }
 
 function setAuthMode(mode) {
@@ -119,12 +120,18 @@ document.querySelectorAll('[data-close]').forEach(button => {
 });
 
 function syncCommand(action) {
-  if (!frame || !activeProvider.sync) return;
+  if (!frame || !syncAvailable()) return;
+  if (frame instanceof HTMLVideoElement) {
+    if (action === 'play') frame.play().catch(() => {});
+    else if (action === 'pause') frame.pause();
+    else if (action.startsWith('seek') && frame.readyState > 0) frame.currentTime = Number(action.slice(4));
+    return;
+  }
   frame.contentWindow?.postMessage({ player: true, action }, activeProvider.origin);
 }
 
 function syncPlayer(force = false) {
-  if (!roomId || !shared?.media || !activeProvider.sync) return;
+  if (!roomId || !shared?.media || !syncAvailable()) return;
   const position = positionAt();
   const observed = receivedPosition + (observedPlaying ? (Date.now() - observedAt) / 1000 : 0);
   if (force || Math.abs(position - observed) > 3) {
@@ -138,14 +145,14 @@ function syncPlayer(force = false) {
 }
 
 function refreshPlayerControls() {
-  const inRoom = Boolean(roomId);
   const host = isHost();
-  get('episode-form').hidden = current?.type !== 'tv' || (inRoom && !host);
-  get('sync').hidden = !inRoom || !activeProvider.sync;
-  for (const id of ['play-toggle', 'rewind', 'forward']) get(id).hidden = !inRoom || !host || !activeProvider.sync;
+  const sync = syncAvailable();
+  get('episode-form').hidden = current?.type !== 'tv' || (roomId && !host);
+  get('sync').hidden = !roomId || !sync;
+  for (const id of ['play-toggle', 'rewind', 'forward']) get(id).hidden = !roomId || !host || !sync;
   get('play-toggle').textContent = shared?.playing ? 'Pause together' : 'Play together';
-  get('play-status').textContent = inRoom
-    ? (activeProvider.sync ? 'Start the embedded player once, then use the room controls.' : 'VidLink plays independently. Choose a VidSrc server for room sync.')
+  get('play-status').textContent = roomId && current
+    ? (sync ? 'Start playback once, then use the room controls.' : 'This server plays independently. Choose a VidSrc server for room sync.')
     : '';
 }
 
@@ -158,34 +165,62 @@ function showPlayer(item) {
   get('season').value = item.episode[0] ?? 1;
   get('episode').value = item.episode[1] ?? 1;
   const select = get('server');
-  select.replaceChildren(...providers.map((provider, index) => {
-    const option = document.createElement('option');
-    option.value = index;
-    option.textContent = provider.name;
-    option.disabled = !provider.sync && !item.tmdb;
+  const open = openMovieFor(item);
+  select.disabled = Boolean(open);
+  select.replaceChildren(...(open ? [new Option('Blender Studio', 'open')] : providers.map((provider, index) => {
+    const option = new Option(provider.name, index);
+    option.disabled = Boolean(provider.tmdb && !item.tmdb);
     return option;
-  }));
-  if (!activeProvider.sync && !item.tmdb) activeProvider = providers[0];
-  select.value = providers.indexOf(activeProvider);
+  })));
+  if (activeProvider.tmdb && !item.tmdb) activeProvider = providers[0];
+  if (!open) select.value = providers.indexOf(activeProvider);
   mountFrame();
 }
 
 function mountFrame() {
   const item = current;
-  const parts = activeProvider.sync
-    ? ['embed', item.type, item.id, ...item.episode]
-    : [item.type, item.tmdb, ...(item.type === 'tv' ? (item.episode.length ? item.episode : [1, 1]) : [])];
-  const next = document.createElement('iframe');
-  const url = new URL('/' + parts.join('/'), activeProvider.origin);
-  if (activeProvider.sync && roomId && shared?.media) {
-    url.searchParams.set('startAt', Math.round(positionAt()));
-    url.searchParams.set('autonext', '0');
+  const open = openMovieFor(item);
+  const resume = roomId && shared?.media ? positionAt() : item.start || 0;
+  let next;
+  if (open) {
+    next = document.createElement('video');
+    next.src = open.video;
+    next.controls = true;
+    next.playsInline = true;
+    next.preload = 'metadata';
+    next.setAttribute('aria-label', item.title + ' video');
+    next.addEventListener('loadedmetadata', () => {
+      if (frame !== next) return;
+      if (roomId) syncPlayer(true);
+      else if (resume > 0) next.currentTime = Math.min(resume, next.duration);
+    });
+    for (const [event, status] of [['playing','playing'], ['pause','paused'], ['seeked','seeked'], ['ended','completed'], ['timeupdate','playing']]) {
+      next.addEventListener(event, () => {
+        if (frame !== next || (event === 'timeupdate' && next.paused)) return;
+        recordPlayback(status, next.currentTime, next.duration);
+      });
+    }
+    next.addEventListener('error', () => {
+      if (frame === next) get('play-status').textContent = 'The film could not load. Open its download from Title details.';
+    });
+  } else {
+    const parts = [activeProvider.prefix || (activeProvider.sync ? 'embed' : ''), item.type,
+      activeProvider.tmdb ? item.tmdb : item.id,
+      ...(item.type === 'tv' ? (item.episode.length || activeProvider.sync ? item.episode : [1, 1]) : [])].filter(Boolean);
+    const url = new URL('/' + parts.join('/'), activeProvider.origin);
+    if (activeProvider.sync) {
+      if (resume > 0) url.searchParams.set('startAt', Math.round(resume));
+      if (roomId) url.searchParams.set('autonext', '0');
+      const language = catalog.subtitles();
+      if (language) url.searchParams.set('ds_lang', language);
+    }
+    next = document.createElement('iframe');
+    next.src = url.href;
+    next.title = item.title + ' player';
+    next.setAttribute('allow', 'autoplay; fullscreen; encrypted-media; picture-in-picture');
+    next.referrerPolicy = 'strict-origin-when-cross-origin';
+    next.addEventListener('load', () => syncPlayer(true));
   }
-  next.src = url.href;
-  next.title = item.title + ' player';
-  next.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
-  next.referrerPolicy = 'strict-origin-when-cross-origin';
-  next.addEventListener('load', () => syncPlayer(true));
   frame = next;
   observedAt = Date.now();
   observedPlaying = false;
@@ -213,8 +248,12 @@ function control(position, playing) {
 }
 
 get('server').onchange = () => {
+  if (!current || openMovieFor(current)) return;
   activeProvider = providers[Number(get('server').value)];
   mountFrame();
+};
+get('player-help').onclick = () => {
+  get('play-status').textContent = 'Open the player’s settings and choose Audio if it offers a dub. Audio tracks vary by title and server.';
 };
 get('episode-form').onsubmit = event => {
   event.preventDefault();
@@ -225,19 +264,14 @@ get('play-toggle').onclick = () => control(positionAt(), !shared?.playing);
 get('rewind').onclick = () => control(Math.max(0, positionAt() - 10), shared?.playing);
 get('forward').onclick = () => control(positionAt() + 10, shared?.playing);
 
-window.addEventListener('message', event => {
-  if (!frame || !current || event.source !== frame.contentWindow || event.origin !== activeProvider.origin || !activeProvider.sync) return;
-  let payload = event.data;
-  if (typeof payload === 'string') {
-    try { payload = JSON.parse(payload); } catch { return; }
-  }
-  const data = payload?.type === 'PLAYER_EVENT' ? payload.data : null;
-  if (!data || !Number.isFinite(data.player_progress)) return;
+function recordPlayback(status, position, duration) {
+  if (!current || !Number.isFinite(position)) return;
+  catalog.progress(current, position, Number.isFinite(duration) ? duration : 0, status === 'completed');
+  if (!syncAvailable()) return;
   const previous = observedPlaying;
   const previousAt = observedAt;
   observedAt = Date.now();
-  receivedPosition = data.player_progress;
-  const status = data.player_status;
+  receivedPosition = position;
   if (status === 'playing') observedPlaying = true;
   if (['paused', 'completed'].includes(status)) observedPlaying = false;
   if (!roomId || Date.now() < suppressUntil) return;
@@ -249,6 +283,21 @@ window.addEventListener('message', event => {
     }
   } else if (shared?.media && previousAt && (observedPlaying !== shared.playing || Math.abs(positionAt() - receivedPosition) > 4)) {
     syncPlayer();
+  }
+}
+
+window.addEventListener('message', event => {
+  if (!frame || !current || event.source !== frame.contentWindow || event.origin !== activeProvider.origin) return;
+  let payload = event.data;
+  if (typeof payload === 'string') {
+    try { payload = JSON.parse(payload); } catch { return; }
+  }
+  const data = payload?.type === 'PLAYER_EVENT' ? payload.data : null;
+  if (!data) return;
+  if (activeProvider.sync) recordPlayback(data.player_status, data.player_progress, data.player_duration);
+  else if (activeProvider.events === 'vidlink') {
+    const statuses = { play: 'playing', pause: 'paused', ended: 'completed', seeked: 'seeked', timeupdate: 'playing' };
+    if (Object.hasOwn(statuses, data.event)) recordPlayback(statuses[data.event], data.currentTime, data.duration);
   }
 });
 
@@ -480,106 +529,7 @@ get('mute').onclick = () => { voice.mute(); updateVoiceButtons(); };
 get('deafen').onclick = () => { voice.deafen(); updateVoiceButtons(); };
 get('enable-audio').onclick = () => voice.enableAudio();
 
-function tile(item) {
-  const button = document.createElement('button');
-  button.className = 'tile';
-  if (/^\/[a-zA-Z0-9_.-]+$/.test(item.poster || '')) {
-    const poster = document.createElement('img');
-    poster.src = 'https://image.tmdb.org/t/p/w154' + item.poster;
-    poster.alt = '';
-    poster.loading = 'lazy';
-    button.append(poster);
-  } else {
-    const icon = document.createElement('span');
-    icon.className = 'poster-fallback';
-    icon.setAttribute('aria-hidden', 'true');
-    icon.textContent = item.type === 'tv' ? 'TV' : '▶';
-    button.append(icon);
-  }
-  const label = document.createElement('span');
-  label.textContent = item.title;
-  const detail = document.createElement('small');
-  const format = item.episode.length ? 'S' + item.episode[0] + ' E' + item.episode[1]
-    : item.type === 'tv' ? 'TV show' : 'Movie';
-  detail.textContent = [format, item.year, item.quality].filter(Boolean).join(' · ');
-  label.append(detail);
-  button.append(label);
-  button.onclick = () => choose(item, button);
-  return button;
-}
-
-async function load(reset = true) {
-  pending?.abort();
-  const controller = new AbortController();
-  pending = controller;
-  if (reset) { shelf.replaceChildren(); page = 1; }
-  const status = get('status');
-  const more = get('more');
-  more.disabled = true;
-  if (reset) more.hidden = true;
-  status.textContent = 'Loading…';
-  try {
-    const params = new URLSearchParams({ feed, q: query, page: String(page) });
-    const response = await fetch('/api/titles?' + params, { signal: controller.signal });
-    const data = await response.json();
-    if (pending !== controller) return;
-    if (!response.ok) throw new Error(data.error);
-    const buttons = data.items.map(tile);
-    if (page === 1) firstTitle = data.items[0];
-    shelf.append(...buttons);
-    status.textContent = !shelf.childElementCount ? 'No titles found.'
-      : data.source === 'tmdb' ? 'Recent releases from TMDB. Playback availability varies by title.' : '';
-    more.hidden = !data.more || page === (query ? 500 : 2500);
-    page++;
-    if (!reset) buttons[0]?.focus();
-  } catch (error) {
-    if (pending !== controller) return;
-    status.textContent = error.message || 'Unable to load titles.';
-    more.hidden = false;
-    more.textContent = 'Retry';
-    return;
-  } finally {
-    if (pending === controller) more.disabled = false;
-  }
-  more.textContent = 'Load more';
-}
-
-async function checkLatest() {
-  if (document.hidden || query || roomId || page !== 2 || shelf.contains(document.activeElement)) return;
-  const requestedFeed = feed;
-  try {
-    const data = await api('/api/titles?' + new URLSearchParams({ feed }));
-    if (query || roomId || feed !== requestedFeed || page !== 2 || shelf.contains(document.activeElement)) return;
-    const newest = data.items[0];
-    if (newest && !sameMedia(newest, firstTitle)) {
-      firstTitle = newest;
-      shelf.replaceChildren(...data.items.map(tile));
-      get('status').textContent = data.source === 'tmdb'
-        ? 'Recent releases from TMDB. Playback availability varies by title.' : '';
-      get('more').hidden = !data.more;
-    }
-  } catch {}
-}
-
-const tabTitle = tab => 'Latest ' + tab.textContent.toLowerCase();
-tabs.forEach(tab => tab.onclick = () => {
-  feed = tab.dataset.feed;
-  query = '';
-  get('query').value = '';
-  tabs.forEach(other => other.setAttribute('aria-pressed', String(tab === other)));
-  get('shelf-heading').textContent = tabTitle(tab);
-  load();
-});
-get('search-form').onsubmit = event => {
-  event.preventDefault();
-  query = get('query').value.trim();
-  tabs.forEach(tab => tab.setAttribute('aria-pressed', String(!query && feed === tab.dataset.feed)));
-  get('shelf-heading').textContent = query ? 'Search results' : tabTitle(tabs.find(tab => tab.dataset.feed === feed));
-  load();
-};
-get('more').onclick = () => load(false);
-load();
-setInterval(checkLatest, 5 * 60 * 1000);
+catalog = theater({ api, play: choose, requireAccount, inRoom: () => Boolean(roomId) });
 setInterval(() => { if (roomId) send({ type: 'heartbeat' }); }, 20000);
 api('/api/auth/session').then(result => {
   updateAccount(result.user);
