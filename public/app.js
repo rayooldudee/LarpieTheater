@@ -1,5 +1,5 @@
 import { Voice } from './voice.js';
-import { theater } from './theater.js';
+import { theater } from './theater.js?v=holiday-card-1';
 import { openMovies } from './program.js';
 
 const get = id => document.getElementById(id);

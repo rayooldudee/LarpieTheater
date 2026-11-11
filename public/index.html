@@ -8,8 +8,8 @@
 <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
 <link rel="alternate icon" href="/brand/favicon.ico">
 <link rel="apple-touch-icon" href="/brand/app-icon.png">
-<link rel="stylesheet" href="/style.css">
-<script type="module" src="/app.js"></script>
+<link rel="stylesheet" href="/style.css?v=holiday-card-1">
+<script type="module" src="/app.js?v=holiday-card-1"></script>
 </head>
 <body>
 <div id="theater-intro" aria-hidden="true">
@@ -105,6 +105,13 @@
 <footer><img src="/brand/larpie-theater-on-dark.svg" alt="Larpie Theater" width="140"><p>Movie and TV data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Where-to-watch data from JustWatch.</p></footer>
 </div>
 </main>
+<dialog id="holiday-dialog" class="holiday-dialog" aria-labelledby="holiday-dialog-title">
+  <header class="dialog-heading">
+    <div><h2 id="holiday-dialog-title">Holiday Picks</h2><p id="holiday-dialog-count" class="quiet"></p></div>
+    <button type="button" data-close="holiday-dialog" aria-label="Close holiday collection">×</button>
+  </header>
+  <div id="holiday-dialog-grid" class="title-grid"></div>
+</dialog>
 <dialog id="title-dialog" class="title-dialog" aria-label="Title details">
   <button class="close-float" type="button" data-close="title-dialog" aria-label="Close title details">×</button>
   <div id="title-content"></div>

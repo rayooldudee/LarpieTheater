@@ -630,6 +630,7 @@ export function theater({ api, play, requireAccount, inRoom }) {
       const opener = detailReturn;
       detailReturn = null;
       get('title-dialog').close();
+      if (get('holiday-dialog').open) get('holiday-dialog').close();
       start(item, opener, true);
     }, 'primary play-action'));
     const open = openMovies.find(movie => movie.id === item.id);
@@ -652,9 +653,13 @@ export function theater({ api, play, requireAccount, inRoom }) {
     const reactions = el('div', null, 'reaction-buttons');
     reactions.setAttribute('role', 'group');
     reactions.setAttribute('aria-label', 'Rate this title');
-    for (const [rating, label, symbol] of [[8, 'Like', '👍'], [10, 'Love', '👍👍']]) {
+    const marks = [
+      [8, 'Like', 'M3 10h3v11H3a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1ZM8 10l4-7a2 2 0 0 1 3 1.7L14 9h5.8a2 2 0 0 1 2 2.4l-1.6 7.9a2 2 0 0 1-2 1.7H8V10Z'],
+      [10, 'Love', 'M12 21.5 3.8 13A5.6 5.6 0 0 1 12 5.4 5.6 5.6 0 0 1 20.2 13ZM10 9v7l5-3.5Z']
+    ];
+    for (const [rating, label, shape] of marks) {
       const pressed = reaction(saved?.rating) === rating;
-      const choice = button(symbol, () => authenticateFromDetail(async () => {
+      const choice = button('', () => authenticateFromDetail(async () => {
         try {
           await saveEntry(item, { rating: pressed ? null : rating });
           if (activeDetail && keyOf(activeDetail) === keyOf(item)) {
@@ -663,6 +668,7 @@ export function theater({ api, play, requireAccount, inRoom }) {
           }
         } catch (error) { feedback.textContent = error.message; }
       }));
+      choice.append(mark(shape));
       choice.title = label;
       choice.setAttribute('aria-label', label);
       choice.setAttribute('aria-pressed', String(pressed));
@@ -686,6 +692,7 @@ export function theater({ api, play, requireAccount, inRoom }) {
         const entry = genres.find(([movieId, tvId]) => (item.type === 'tv' ? tvId : movieId) === id);
         const control = button(name, () => {
           get('title-dialog').close();
+          if (get('holiday-dialog').open) get('holiday-dialog').close();
           pickGenre(entry || (item.type === 'tv' ? [0,id,name,''] : [id,0,name,'']));
         }, 'genre');
         if (entry) control.prepend(mark(entry[3]));
@@ -890,6 +897,43 @@ export function theater({ api, play, requireAccount, inRoom }) {
     }
   }
 
+  function decorateCollection(panel, items, seasonName) {
+    const poster = item => artwork(item.poster, 'w342');
+    const featuredItems = items.filter(poster).slice(0, 4);
+    const openCollection = () => {
+      const dialog = get('holiday-dialog');
+      get('holiday-dialog-title').textContent = seasonName + ' Picks';
+      get('holiday-dialog-count').textContent = items.length + ' films';
+      get('holiday-dialog-grid').replaceChildren(...items.map(item => {
+        const card = tile(item);
+        if (Number.isFinite(item.score) && item.score > 0) {
+          const score = el('span', item.score.toFixed(1), 'holiday-score');
+          score.setAttribute('aria-label', 'TMDB rating ' + item.score.toFixed(1) + ' out of 10');
+          card.querySelector('.poster-box').append(score);
+        }
+        return card;
+      }));
+      dialog.showModal();
+    };
+    const collection = button('', openCollection, 'holiday-collection-button');
+    const mini = el('span', null, 'holiday-mini');
+    for (const item of featuredItems.slice(0, 3).reverse()) mini.append(img(poster(item)));
+    const label = el('span', null, 'holiday-collection-copy');
+    label.append(el('strong', 'Holiday Picks Collection'), el('small', 'Browse all ' + items.length + ' films'));
+    const arrow = el('span', '→', 'holiday-arrow');
+    arrow.setAttribute('aria-hidden', 'true');
+    collection.append(mini, label, arrow);
+    panel.append(collection);
+    const previews = el('div', null, 'holiday-previews');
+    for (const item of featuredItems) {
+      const preview = button('', () => openTitle(item, preview), 'holiday-preview');
+      preview.append(img(poster(item)));
+      preview.setAttribute('aria-label', 'Open ' + item.title);
+      previews.append(preview);
+    }
+    if (featuredItems.length) panel.append(previews);
+  }
+
   function initCollections() {
     const host = get('home-collections');
     const date = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
@@ -905,14 +949,28 @@ export function theater({ api, play, requireAccount, inRoom }) {
     if (holiday) {
       const christmas = holiday === 'christmas';
       const holidayPanel = el('section', null, 'holiday ' + holiday);
-      const title = el('h2', christmas ? 'Christmas at Larpie' : 'Thanksgiving at Larpie');
+      const seasonName = christmas ? 'Christmas' : 'Thanksgiving';
+      const title = el('h2', seasonName + ' at Larpie');
+      const ornaments = el('div', null, 'holiday-ornaments');
+      ornaments.setAttribute('aria-hidden', 'true');
+      const motif = christmas ? 'M12 1 13 9 20 5 15 11 23 12 15 13 20 19 13 15 12 23 11 15 4 19 9 13 1 12 9 11 4 5 11 9Z'
+        : 'M12 1 15 8 20 5 19 11 23 12 14 19 13 23 11 23 12 17 4 16 1 11 6 12 5 6 10 9Z';
+      ornaments.append(...Array.from({ length: 5 }, () => mark(motif)));
+      holidayPanel.append(ornaments);
       const until = Math.round(((christmas ? new Date(Date.UTC(year, 11, 25, 12)) : thanksgiving) - today) / 86400000);
       holidayPanel.append(el('p', until > 0 ? until + ' days to ' + (christmas ? 'Christmas' : 'Thanksgiving') : christmas ? 'Holiday picks' : 'Thanksgiving picks', 'holiday-count'), title);
+      holidayPanel.append(el('p', christmas ? 'Snow-day favorites, family classics, and a few late-night picks.'
+        : 'Family favorites, fall comfort movies, and a few dinners that go sideways.', 'holiday-description'));
+      const status = el('p', 'Loading the collection…', 'quiet');
+      status.setAttribute('role', 'status');
+      holidayPanel.append(status);
       host.append(holidayPanel);
       document.body.dataset.season = holiday;
       api('/api/media/holiday?edition=2&season=' + holiday).then(data => {
-        if (data.items.length) holidayPanel.append(row('Holiday picks', data.items));
-      }).catch(() => {});
+        if (!data.items.length) { status.textContent = 'No holiday films available right now.'; return; }
+        status.remove();
+        decorateCollection(holidayPanel, data.items, seasonName);
+      }).catch(() => { status.textContent = 'Holiday picks are unavailable right now.'; });
     }
     for (const [kind, title] of [['upcoming','Upcoming'],['top','Top rated']]) {
       const slot = el('div');
