@@ -5,6 +5,7 @@ const keyOf = item => item.type + ':' + (item.tmdb || item.id);
 const artwork = (path, size = 'w342') => /^\/[a-zA-Z0-9_.-]+$/.test(path || '') ? 'https://image.tmdb.org/t/p/' + size + path : '';
 const metadata = item => [item.type === 'tv' ? 'TV series' : 'Movie', item.year,
   item.episode?.length ? 'S' + item.episode[0] + ' E' + item.episode[1] : ''].filter(Boolean).join(' · ');
+const reaction = rating => rating >= 9 ? 10 : rating >= 6 ? 8 : 0;
 const listNames = { watching: 'Currently Larping', want: 'Wants to Larp', watched: 'Larped' };
 
 function el(tag, text, className) {
@@ -193,7 +194,7 @@ export function theater({ api, play, requireAccount, inRoom }) {
   };
   async function initHero() {
     try {
-      const data = await api('/api/media/spotlight?layout=2');
+      const data = await api('/api/media/spotlight?layout=3');
       featured = data.items.filter(item => item.backdrop && item.title).slice(0, 10);
       if (featured.length) setHero(featured[0]);
       get('feature-pause').hidden = featured.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -227,21 +228,59 @@ export function theater({ api, play, requireAccount, inRoom }) {
     const section = el('section');
     section.append(el('h2', kind));
     const sources = liveSources.filter(entry => entry[0] === kind);
+    const liveTv = kind === 'Live TV';
+    const bucket = entry => liveTv ? entry[5] || 'United States' : entry[4];
     const filter = el('select');
-    filter.setAttribute('aria-label', kind === 'Sports' ? 'Filter by sport' : 'Filter channels');
-    filter.add(new Option(kind === 'Sports' ? 'All sports' : 'All channels', ''));
-    for (const category of new Set(sources.map(entry => entry[4]))) filter.add(new Option(category, category));
+    filter.setAttribute('aria-label', liveTv ? 'Filter by country' : 'Filter by sport');
+    filter.add(new Option(liveTv ? 'All countries' : 'All sports', ''));
+    for (const category of new Set(sources.map(bucket))) filter.add(new Option(category, category));
+    const channels = el('select');
+    channels.setAttribute('aria-label', liveTv ? 'Select a channel' : 'Select a sports source');
+    const chooser = el('div', null, 'actions stream-chooser');
+    chooser.append(filter, channels);
+    const screen = el('div', null, 'live-screen');
     const list = el('div', null, 'stream-grid');
+    function show(entry) {
+      screen.replaceChildren();
+      if (!entry) {
+        screen.append(el('p', liveTv ? 'Select a channel to start watching.' : 'Select a source to start watching.'));
+        return;
+      }
+      const [, name, desc, url, , , video] = entry;
+      if (video) {
+        const player = el('iframe');
+        player.src = 'https://www.youtube-nocookie.com/embed/' + video;
+        player.title = name + ' player';
+        player.allow = 'encrypted-media; fullscreen; picture-in-picture';
+        player.referrerPolicy = 'strict-origin-when-cross-origin';
+        screen.append(player);
+      } else {
+        const provider = el('div', null, 'provider-panel');
+        provider.append(el('h3', name), el('p', desc, 'quiet'), link('Watch on broadcaster ↗', url));
+        screen.append(provider);
+      }
+    }
     function draw() {
-      list.replaceChildren(...sources.filter(entry => !filter.value || entry[4] === filter.value).map(([, name, desc, url, category]) => {
+      const matches = sources.filter(entry => !filter.value || bucket(entry) === filter.value);
+      channels.replaceChildren(new Option(liveTv ? 'Select a channel' : 'Select a source', ''),
+        ...matches.map(entry => new Option(entry[1], entry[1])));
+      show();
+      list.replaceChildren(...matches.map(entry => {
+        const [, name, desc, , category, , video] = entry;
         const line = el('article', null, 'stream-card');
-        line.append(el('small', category), el('h3', name), el('p', desc), link('Open broadcaster ↗', url));
+        line.append(el('small', category), el('h3', name), el('p', desc),
+          button(video ? 'Watch here' : 'View source', () => {
+            channels.value = name;
+            show(entry);
+            screen.scrollIntoView({ block: 'nearest' });
+          }));
         return line;
       }));
     }
     filter.onchange = draw;
+    channels.onchange = () => show(sources.find(entry => entry[1] === channels.value));
     draw();
-    section.append(filter, list);
+    section.append(chooser, screen, list);
     wrapper.append(section);
     if (kind === 'Live TV') wrapper.append(row('Downloadable films', openMovies, { description: 'Open films from Blender Studio.' }));
     return wrapper;
@@ -259,33 +298,50 @@ export function theater({ api, play, requireAccount, inRoom }) {
   async function loadRecommendations() {
     const owner = account;
     if (!owner || !mine) return;
-    const watched = mine?.entries.filter(entry => entry.state === 'watched' && entry.item.tmdb)
-      .sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 3) || [];
-    const interests = mine?.follows.filter(entry => entry.kind === 'genre') || [];
-    const nextKey = JSON.stringify([owner, watched.map(entry => [entry.key, entry.rating]), interests.map(entry => entry.id)]);
+    const seeds = mine.entries.filter(entry => entry.item.tmdb &&
+      (reaction(entry.rating) || (entry.state === 'watched' && !entry.rating)))
+      .sort((a, b) => reaction(b.rating) - reaction(a.rating) || b.changed - a.changed).slice(0, 4);
+    const interests = mine.follows.slice(0, 4);
+    const excluded = mine.entries.filter(entry => entry.state || entry.rating);
+    const nextKey = JSON.stringify([owner, seeds.map(entry => [entry.key, entry.rating]),
+      interests.map(entry => [entry.kind, entry.id]), excluded.map(entry => entry.key).sort()]);
     if (recommendationKey === nextKey || pendingRecommendation === nextKey) return;
     pendingRecommendation = nextKey;
-    recommendations = null;
-    const requests = watched.length
-      ? watched.map(({ item }) => api('/api/media/detail/' + item.type + '/' + item.tmdb).then(data => data.recommendations))
-      : interests.slice(0, 3).map(entry => api('/api/media/genre?id=' + entry.id + '&type=' +
-        (genres.find(genre => genre[0] === Number(entry.id)) ? 'movie' : 'tv')).then(data => data.items));
-    const results = await Promise.allSettled(requests);
+    const requests = seeds.map(({ item, rating }) => ({
+      path: '/api/media/detail/' + item.type + '/' + item.tmdb + '?recs=2',
+      field: 'recommendations', weight: reaction(rating) === 10 ? 5 : reaction(rating) === 8 ? 3 : 2
+    }));
+    for (const entry of interests) {
+      if (entry.kind === 'genre') {
+        const ids = followedGenreId(entry);
+        for (const type of ['movie', 'tv']) if (ids[type]) requests.push({
+          path: '/api/media/genre?id=' + ids[type] + '&type=' + type, field: 'items', weight: 1.4
+        });
+      } else {
+        requests.push({ path: '/api/media/follow/' + entry.kind + '/' + entry.id, field: 'items', weight: 2.2 });
+      }
+    }
+    const results = await Promise.allSettled(requests.map(async ({ path, field, weight }) => ({
+      items: (await api(path))[field] || [], weight
+    })));
     if (account !== owner || pendingRecommendation !== nextKey) return;
     pendingRecommendation = null;
     if (requests.length && results.every(result => result.status === 'rejected')) return;
-    const seen = new Set(mine?.entries.map(entry => entry.key));
-    const items = new Map();
+    const seen = new Set(excluded.map(entry => entry.key));
+    const scores = new Map();
     for (const result of results) {
-      if (result.status === 'fulfilled') for (const item of result.value) {
-        if (!seen.has(keyOf(item))) items.set(keyOf(item), item);
-      }
+      if (result.status !== 'fulfilled') continue;
+      const { items, weight } = result.value;
+      items.slice(0, 18).forEach((item, index) => {
+        const key = keyOf(item);
+        if (seen.has(key) || !item.poster || (item.releaseDate && item.releaseDate > new Date().toISOString().slice(0, 10))) return;
+        const previous = scores.get(key)?.score || 0;
+        scores.set(key, { item, score: previous + weight / (1 + index / 8) });
+      });
     }
     recommendationKey = nextKey;
-    recommendations = {
-      label: watched.length === 1 ? 'Because you watched ' + watched[0].item.title : 'Picked for you',
-      items: [...items.values()].slice(0, 24)
-    };
+    recommendations = { label: 'Picked for you',
+      items: [...scores.values()].sort((a, b) => b.score - a.score).slice(0, 24).map(entry => entry.item) };
     if (page === 'home' && !query) renderHome();
   }
 
@@ -582,7 +638,7 @@ export function theater({ api, play, requireAccount, inRoom }) {
     const controls = el('div', null, 'detail-controls');
     if (!saved?.state || saved.state === 'want') {
       const added = saved?.state === 'want';
-      const want = button(added ? '✓ Wants to Larp' : '+ Wants to Larp', () => authenticateFromDetail(async () => {
+      const want = button(added ? '✓ In My List' : '+ Add to My List', () => authenticateFromDetail(async () => {
         want.disabled = true;
         try { await saveEntry(item, { state: added ? null : 'want', wantOnly: true }); renderTitle(activeDetail); }
         catch (error) { feedback.textContent = error.message; want.disabled = false; }
@@ -590,23 +646,26 @@ export function theater({ api, play, requireAccount, inRoom }) {
       want.setAttribute('aria-pressed', String(added));
       actions.append(want);
     }
-    const rating = el('select');
-    rating.setAttribute('aria-label', 'My rating');
-    rating.add(new Option('Unrated',''));
-    for (let score = 1; score <= 10; score++) rating.add(new Option(score + '/10', score));
-    rating.value = saved?.rating || '';
-    rating.onchange = () => {
-      const score = Number(rating.value) || null;
-      authenticateFromDetail(async () => {
-        try { await saveEntry(item, { rating: score }); renderTitle(activeDetail); }
-        catch (error) { feedback.textContent = error.message; }
-      });
-    };
-    for (const [label, select] of [['My rating',rating]]) {
-      const field = el('label', label);
-      field.append(select);
-      controls.append(field);
+    const reactions = el('div', null, 'reaction-buttons');
+    reactions.setAttribute('role', 'group');
+    reactions.setAttribute('aria-label', 'Rate this title');
+    for (const [rating, label, symbol] of [[8, 'Like', '👍'], [10, 'Love', '👍👍']]) {
+      const pressed = reaction(saved?.rating) === rating;
+      const choice = button(symbol, () => authenticateFromDetail(async () => {
+        try {
+          await saveEntry(item, { rating: pressed ? null : rating });
+          if (activeDetail && keyOf(activeDetail) === keyOf(item)) {
+            renderTitle(activeDetail);
+            get('title-content').querySelector('[aria-label="' + label + '"]')?.focus();
+          }
+        } catch (error) { feedback.textContent = error.message; }
+      }));
+      choice.title = label;
+      choice.setAttribute('aria-label', label);
+      choice.setAttribute('aria-pressed', String(pressed));
+      reactions.append(choice);
     }
+    controls.append(reactions);
     if (item.collection?.id) controls.append(button(following('collection', item.collection.id)
       ? 'Following collection' : 'Follow ' + item.collection.name, () => authenticateFromDetail(async () => {
       try { await saveFollow('collection', item.collection.id, item.collection.name); renderTitle(activeDetail); }
@@ -702,14 +761,14 @@ export function theater({ api, play, requireAccount, inRoom }) {
     }
     const lists = Object.entries(listNames).map(([state,label]) => row(label,
       data.entries.filter(entry => entry.state === state).map(entry => entry.item), { resume: info.name === account && state === 'watching' }));
-    const rated = data.entries.filter(entry => entry.rating).sort((a,b) => b.rating - a.rating);
+    const rated = data.entries.filter(entry => reaction(entry.rating)).sort((a,b) => b.rating - a.rating);
     const ratings = el('section');
     if (rated.length) {
       ratings.append(el('h2','Ratings'));
       const grid = el('div', null, 'poster-rail quiet');
       grid.append(...rated.map(entry => {
         const card = tile(entry.item);
-        card.append(el('small', 'Rated ' + entry.rating + '/10'));
+        card.append(el('small', reaction(entry.rating) === 10 ? 'Loved' : 'Liked'));
         return card;
       }));
       ratings.append(grid);
@@ -848,15 +907,15 @@ export function theater({ api, play, requireAccount, inRoom }) {
       holidayPanel.append(el('p', until > 0 ? until + ' days to ' + (christmas ? 'Christmas' : 'Thanksgiving') : christmas ? 'Holiday picks' : 'Thanksgiving picks', 'holiday-count'), title);
       host.append(holidayPanel);
       document.body.dataset.season = holiday;
-      api('/api/media/holiday?season=' + holiday).then(data => {
+      api('/api/media/holiday?edition=2&season=' + holiday).then(data => {
         if (data.items.length) holidayPanel.append(row('Holiday picks', data.items));
       }).catch(() => {});
     }
     for (const [kind, title] of [['upcoming','Upcoming'],['top','Top rated']]) {
       const slot = el('div');
       host.append(slot);
-      api('/api/media/' + kind + '?layout=2').then(data => {
-        if (data.items.length) slot.append(row(title, data.items.slice(0, 15)));
+      api('/api/media/' + kind + '?layout=3').then(data => {
+        if (data.items.length) slot.append(row(title, data.items.slice(0, 20)));
       }).catch(() => {});
     }
   }

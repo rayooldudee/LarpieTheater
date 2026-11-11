@@ -545,16 +545,6 @@ get('mobile-search').onclick = () => {
   get('mobile-search').setAttribute('aria-expanded', String(expanded));
   if (expanded) get('query').focus();
 };
-const intro = get('theater-intro');
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  try {
-    if (!sessionStorage.getItem('larpie-intro')) {
-      sessionStorage.setItem('larpie-intro', '1');
-      intro.hidden = false;
-      setTimeout(() => { intro.hidden = true; }, 1100);
-    }
-  } catch {}
-}
 api('/api/oauth/providers').then(enabled => {
   const names = { google: 'Google', apple: 'Apple', microsoft: 'Microsoft' };
   for (const [id, linking] of [['provider-signin', false], ['linked-signin', true]]) {

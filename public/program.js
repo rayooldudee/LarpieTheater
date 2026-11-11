@@ -60,3 +60,9 @@ liveSources.push(
   ['Sports', 'ESPN', 'Live and upcoming events. Some require a subscription.', 'https://www.espn.com/watch/', 'Multi-sport'],
   ['Sports', 'Kayo Sports', 'Australian sports broadcaster. Subscription and region apply.', 'https://kayosports.com.au/', 'Multi-sport']
 );
+
+liveSources.push(
+  ['Live TV', 'FRANCE 24 English', 'International news and rolling coverage', 'https://www.youtube.com/watch?v=Ap-UM1O9RBU', 'News', 'France', 'Ap-UM1O9RBU'],
+  ['Live TV', 'NASA • International Space Station', 'Live views from the International Space Station', 'https://www.youtube.com/watch?v=0P41gTF-Nl4', 'Science', 'United States', '0P41gTF-Nl4'],
+  ['Sports', 'Red Bull Rampage', 'Official full-event replay from Red Bull Bike', 'https://www.youtube.com/watch?v=cyB9p2hs-JY', 'Action sports', 'United States', 'cyB9p2hs-JY']
+);

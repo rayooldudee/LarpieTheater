@@ -264,3 +264,35 @@ dialog[open] { animation: dialog-in .18s ease-out; }
 @media (max-width: 640px) {
   .home-browse #shelf { grid-auto-columns: 42%; }
 }
+
+#theater-intro {
+  z-index: 100; background: #05060a; overflow: hidden;
+  animation: theater-reveal 2.8s both;
+}
+.intro-brand { position: relative; display: grid; justify-items: center; gap: .9rem; }
+#theater-intro .intro-brand img { width: clamp(112px, 25vw, 205px); height: auto; animation: ticket-reveal 2.8s both; }
+.intro-brand span {
+  font: 700 clamp(.74rem, 2.7vw, 1.15rem) "Barlow Condensed", sans-serif;
+  letter-spacing: .48em; padding-inline-start: .48em; color: #ffe4bd; animation: intro-title 2.8s both;
+}
+.intro-beam {
+  position: absolute; inset: -25%; transform-origin: center;
+  background: repeating-linear-gradient(96deg, #0b0d1700 0 6%, #8c491b40 7%, #ffc97d 7.45%, #0b0d1700 8.25% 12%),
+    radial-gradient(ellipse at center, #ffc87b5e, #7e301a32 27%, transparent 61%);
+  animation: intro-projector 2.8s both;
+}
+@keyframes theater-reveal { 0%, 75% { opacity: 1; visibility: visible; } 99% { visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
+@keyframes ticket-reveal { 0%, 8% { opacity: 0; transform: scale(.68); } 30%, 67% { opacity: 1; transform: scale(1); } 100% { opacity: .85; transform: scale(1.3); } }
+@keyframes intro-title { 0%, 23% { opacity: 0; transform: translateY(6px); } 39%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes intro-projector { 0%, 26% { opacity: 0; transform: scaleX(.08); } 48% { opacity: .12; } 74% { opacity: .55; } 100% { opacity: 1; transform: scaleX(2); } }
+.reaction-buttons { display: flex; gap: .4rem; }
+.reaction-buttons button { min-width: 46px; min-height: 44px; border-radius: 40px; padding: .46rem .7rem; }
+.reaction-buttons button[aria-pressed=true] { border-color: var(--accent); background: #ffc06e26; }
+@media (prefers-reduced-motion: reduce) { #theater-intro { display: none; } }
+
+.stream-chooser { margin: 1rem 0; }
+.stream-chooser select { flex: 1 1 160px; min-height: 44px; }
+.live-screen { aspect-ratio: 16/9; max-height: 560px; overflow: hidden; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 13px; background: #05060a; scroll-margin-top: 140px; text-align: center; }
+.live-screen > iframe { width: 100%; height: 100%; border: 0; }
+.live-screen > p, .provider-panel { padding: 1rem; }
+.live-screen .provider-panel h3 { font-size: 1.4rem; }
