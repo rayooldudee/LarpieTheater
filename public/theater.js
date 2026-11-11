@@ -239,9 +239,11 @@ export function theater({ api, play, requireAccount, inRoom }) {
     const chooser = el('div', null, 'actions stream-chooser');
     chooser.append(filter, channels);
     const screen = el('div', null, 'live-screen');
+    const fallback = el('div', null, 'stream-fallback');
     const list = el('div', null, 'stream-grid');
     function show(entry) {
       screen.replaceChildren();
+      fallback.replaceChildren();
       if (!entry) {
         screen.append(el('p', liveTv ? 'Select a channel to start watching.' : 'Select a source to start watching.'));
         return;
@@ -254,6 +256,7 @@ export function theater({ api, play, requireAccount, inRoom }) {
         player.allow = 'encrypted-media; fullscreen; picture-in-picture';
         player.referrerPolicy = 'strict-origin-when-cross-origin';
         screen.append(player);
+        fallback.append(link('Open original broadcast ↗', url, 'text-link'));
       } else {
         const provider = el('div', null, 'provider-panel');
         provider.append(el('h3', name), el('p', desc, 'quiet'), link('Watch on broadcaster ↗', url));
@@ -280,7 +283,7 @@ export function theater({ api, play, requireAccount, inRoom }) {
     filter.onchange = draw;
     channels.onchange = () => show(sources.find(entry => entry[1] === channels.value));
     draw();
-    section.append(chooser, screen, list);
+    section.append(chooser, screen, fallback, list);
     wrapper.append(section);
     if (kind === 'Live TV') wrapper.append(row('Downloadable films', openMovies, { description: 'Open films from Blender Studio.' }));
     return wrapper;
