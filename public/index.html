@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172343">
+<title>Larpie Theater</title>
+<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/brand/favicon.ico">
+<link rel="apple-touch-icon" href="/brand/app-icon.png">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<div class="shell">
+<header class="masthead">
+  <a class="brand" href="/" aria-label="Larpie Theater home"><img src="/brand/larpie-theater-on-dark.svg" alt="" width="558" height="128"></a>
+  <form id="search-form" role="search"><input id="query" type="search" aria-label="Search movies and TV" placeholder="Search movies and TV" maxlength="120"><button>Search</button></form>
+  <div class="account-bar"><span id="account-name" hidden></span><button id="account">Sign in</button><button id="sign-out" hidden>Sign out</button></div>
+</header>
+<main>
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-text"><p class="eyebrow">WATCH PARTY</p><h1 id="hero-title">Movie night,<br>wherever you are.</h1><p>Pick a movie, share a room, and watch with friends.</p>
+  <div class="actions"><button id="create-room" class="primary">Start a watch party</button><button id="open-join" class="secondary">Join with a link</button></div>
+  <p id="home-status" role="status" class="quiet"></p></div>
+  <div class="hero-art" aria-hidden="true"><img src="/brand/larpie-mark-amber.svg" alt="" width="128" height="120"></div>
+</section>
+<section id="watch" aria-labelledby="watch-title" hidden>
+  <div class="watch-heading"><div><p class="eyebrow" id="room-label">PLAYER</p><h2 id="watch-title" tabindex="-1">Pick a title</h2></div><div class="actions"><button id="copy-room" hidden>Copy invite</button><button id="rotate-invite" hidden>Reset invite</button><button id="close-player">Close player</button></div></div>
+  <div class="watch-layout">
+    <div class="watch-main">
+      <div id="screen"><p>Pick a title below to get started.</p></div>
+      <form id="episode-form" class="player-controls" hidden><label>Season <input id="season" type="number" min="0" max="10000" value="1" required></label><label>Episode <input id="episode" type="number" min="1" max="10000" value="1" required></label><button>Open episode</button></form>
+      <div id="source-row" class="player-controls" hidden>
+        <label for="server">Server</label><select id="server"></select>
+        <button id="sync" hidden>Sync to host</button>
+        <button id="play-toggle" hidden>Play together</button>
+        <button id="rewind" hidden>−10s</button>
+        <button id="forward" hidden>+10s</button>
+      </div>
+      <p id="play-status" class="quiet" role="status"></p>
+    </div>
+    <aside id="social" aria-label="Watch party chat" hidden>
+      <div class="social-head"><h3>Room chat</h3><span id="room-status" role="status" class="quiet"></span></div>
+      <ul id="members" aria-label="People in this room"></ul>
+      <div class="voice-controls"><button id="voice-join">Join voice</button><button id="mute" hidden>Mute</button><button id="deafen" hidden>Deafen</button><button id="enable-audio" hidden>Enable audio</button></div>
+      <p id="voice-status" role="status" class="quiet">Voice off</p><div id="voice-audio" hidden></div>
+      <div id="messages" role="log" aria-label="Messages" tabindex="0"></div>
+      <form id="chat-form"><input id="chat" aria-label="Message" placeholder="Message the room" maxlength="500" required><button>Send</button></form>
+    </aside>
+  </div>
+</section>
+<section class="discovery" aria-labelledby="shelf-heading">
+  <div class="shelf-heading"><div><p class="eyebrow">BROWSE</p><h2 id="shelf-heading">Latest movies</h2></div>
+  <nav aria-label="Latest additions">
+    <button data-feed="movies" aria-pressed="true">Movies</button>
+    <button data-feed="shows" aria-pressed="false">TV shows</button>
+    <button data-feed="episodes" aria-pressed="false">Episodes</button>
+  </nav></div>
+  <p id="status" role="status" class="quiet"></p><div id="shelf"></div><button id="more" hidden>Load more</button>
+</section>
+<footer>Search metadata from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
+</main>
+</div>
+<dialog id="auth-dialog">
+  <form id="auth-form">
+    <div class="dialog-heading"><h2 id="auth-title">Sign in</h2><button type="button" data-close="auth-dialog" aria-label="Close sign-in dialog">✕</button></div>
+    <label for="username">Username</label><input id="username" autocomplete="username" minlength="3" maxlength="24" required>
+    <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required>
+    <p id="auth-status" role="status" class="quiet"></p>
+    <div class="actions"><button id="auth-submit" class="primary">Sign in</button><button id="auth-mode" type="button">Create an account</button></div>
+  </form>
+</dialog>
+<dialog id="join-dialog">
+  <form id="join-form">
+    <div class="dialog-heading"><h2>Join a watch party</h2><button type="button" data-close="join-dialog" aria-label="Close join dialog">✕</button></div>
+    <label for="invite">Invite link or room code</label><input id="invite" required maxlength="500">
+    <p id="join-status" role="status" class="quiet"></p><button class="primary">Join room</button>
+  </form>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,133 @@
+export class Voice {
+  constructor(send, status) {
+    this.send = send;
+    this.status = status;
+    this.peers = new Map();
+    this.stream = null;
+    this.active = false;
+    this.muted = false;
+    this.deaf = false;
+    this.generation = 0;
+  }
+
+  async join(roomId) {
+    const generation = ++this.generation;
+    const response = await fetch('/api/ice/' + roomId, { method: 'POST', cache: 'no-store' });
+    if (!response.ok) throw new Error((await response.json()).error || 'Voice setup failed.');
+    const ice = await response.json();
+    if (this.generation !== generation) return;
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false
+      });
+    } catch {}
+    if (this.generation !== generation) {
+      stream?.getTracks().forEach(track => track.stop());
+      return;
+    }
+    this.ice = ice;
+    this.stream = stream;
+    this.active = true;
+    this.muted = !stream;
+    this.send({ type: 'voice', active: true, muted: this.muted });
+    this.status(stream ? (ice.relay ? 'Mic on · relay available' : 'Mic on · direct connection') : 'Listening only · microphone unavailable');
+  }
+
+  mute() {
+    if (!this.stream) return;
+    this.muted = !this.muted;
+    for (const track of this.stream.getTracks()) track.enabled = !this.muted;
+    this.send({ type: 'voice', active: true, muted: this.muted });
+    this.status(this.muted ? 'Microphone muted' : 'Microphone on');
+  }
+
+  deafen() {
+    this.deaf = !this.deaf;
+    for (const { audio } of this.peers.values()) audio.muted = this.deaf;
+  }
+
+  drop(id) {
+    const peer = this.peers.get(id);
+    if (!peer) return;
+    peer.pc.close();
+    peer.audio.remove();
+    this.peers.delete(id);
+  }
+
+  leave(announce = true) {
+    this.generation++;
+    for (const id of this.peers.keys()) this.drop(id);
+    this.stream?.getTracks().forEach(track => track.stop());
+    this.stream = null;
+    this.active = false;
+    this.muted = false;
+    this.deaf = false;
+    if (announce) this.send({ type: 'voice', active: false });
+    this.status('Voice off');
+  }
+
+  peer(id) {
+    if (this.peers.has(id)) return this.peers.get(id);
+    const pc = new RTCPeerConnection({ iceServers: this.ice.iceServers });
+    const audio = document.createElement('audio');
+    audio.autoplay = true;
+    audio.muted = this.deaf;
+    document.getElementById('voice-audio').append(audio);
+    const peer = { pc, audio, candidates: [], signals: Promise.resolve() };
+    this.peers.set(id, peer);
+    const track = this.stream?.getAudioTracks()[0];
+    if (track) pc.addTransceiver(track, { direction: 'sendrecv', streams: [this.stream] });
+    else pc.addTransceiver('audio', { direction: 'recvonly' });
+    pc.ontrack = event => {
+      audio.srcObject = event.streams[0] || new MediaStream([event.track]);
+      audio.play().catch(() => this.status('Click Enable audio to hear the room.'));
+    };
+    pc.onicecandidate = event => {
+      if (event.candidate) this.send({ type: 'signal', to: id, signal: { candidate: event.candidate.toJSON() } });
+    };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'failed') this.status('Voice connection failed. Rejoin voice or check the network.');
+    };
+    return peer;
+  }
+
+  update(members, ownId) {
+    if (!this.active) return;
+    const wanted = new Set(members.filter(member => member.voice && member.id !== ownId).map(member => member.id));
+    for (const id of this.peers.keys()) if (!wanted.has(id)) this.drop(id);
+    for (const id of wanted) {
+      if (this.peers.has(id) || ownId > id) continue;
+      const peer = this.peer(id);
+      peer.pc.setLocalDescription().then(() => {
+        if (this.peers.get(id) === peer) {
+          this.send({ type: 'signal', to: id, signal: { description: peer.pc.localDescription.toJSON() } });
+        }
+      }).catch(() => this.status('Could not start a voice connection.'));
+    }
+  }
+
+  signal(id, signal) {
+    if (!this.active) return;
+    const peer = this.peer(id);
+    const { pc } = peer;
+    peer.signals = peer.signals.then(async () => {
+      if (pc.signalingState === 'closed') return;
+      if (signal.description) {
+        await pc.setRemoteDescription(signal.description);
+        for (const candidate of peer.candidates.splice(0)) await pc.addIceCandidate(candidate);
+        if (signal.description.type === 'offer') {
+          await pc.setLocalDescription();
+          this.send({ type: 'signal', to: id, signal: { description: pc.localDescription.toJSON() } });
+        }
+      } else if (signal.candidate) {
+        if (pc.remoteDescription) await pc.addIceCandidate(signal.candidate);
+        else peer.candidates.push(signal.candidate);
+      }
+    }).catch(() => this.status('Could not connect voice with a participant.'));
+  }
+
+  enableAudio() {
+    for (const { audio } of this.peers.values()) audio.play().catch(() => {});
+  }
+}
