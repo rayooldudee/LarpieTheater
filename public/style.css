@@ -66,7 +66,7 @@ img { display: block; max-width: 100%; }
 .spotlight-content { width: 100%; display: flex; justify-content: space-between; align-items: end; gap: 1rem; padding-top: 6rem; padding-bottom: 2rem; }
 #hero-info { width: min(620px, 100%); }
 .kicker, .eyebrow, .member-label { color: var(--accent); font: 650 .73rem/1.3 ui-monospace, monospace; letter-spacing: .11em; }
-#hero-title { font: 750 clamp(3rem, 7vw, 6.7rem)/.93 "Barlow Condensed", "Arial Narrow", Impact, sans-serif; max-width: 11ch; letter-spacing: -.015em; margin: .55rem 0 .9rem; text-wrap: balance; }
+#hero-title { font: 700 clamp(3rem, 7vw, 6.7rem)/.93 "Barlow Condensed", "Arial Narrow", Impact, sans-serif; max-width: 11ch; letter-spacing: -.015em; margin: .55rem 0 .9rem; text-wrap: balance; }
 .hero-meta { color: var(--accent); margin-bottom: .6rem; }
 .hero-overview { max-width: 50ch; color: #e1e3eb; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 #hero-actions { margin-top: 1.05rem; }
@@ -99,7 +99,7 @@ img { display: block; max-width: 100%; }
 .poster-box img, .resume-image img { width: 100%; height: 100%; position: absolute; object-fit: cover; }
 .tile-title { font-weight: 650; margin: .43rem 0 .1rem; }
 .media-tile small { color: var(--muted); }
-.poster-box span { font: 750 2rem "Barlow Condensed", Impact, sans-serif; color: #7c879d; }
+.poster-box span { font: 700 2rem "Barlow Condensed", Impact, sans-serif; color: #7c879d; }
 progress { width: 100%; height: 4px; margin-top: .36rem; accent-color: var(--accent); }
 .genre-strip { display: flex; flex-wrap: wrap; gap: .48rem; }
 .genre { display: flex; align-items: center; gap: .45rem; background: #141c2c; font-size: .91rem; }
@@ -183,3 +183,12 @@ dialog .actions { margin-top: .4rem; }
   .tile-title { font-size: .85rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+.play-action { display: inline-flex; align-items: center; gap: .45rem; }
+.play-action::before {
+  content: ""; width: 0; height: 0;
+  border-block: .32rem solid transparent;
+  border-left: .5rem solid currentColor;
+}
+.cast-toggle { margin-top: .8rem; }
+.lounge #home-status:empty { display: none; }

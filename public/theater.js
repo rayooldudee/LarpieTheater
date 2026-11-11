@@ -219,7 +219,7 @@ export function theater({ api, play, requireAccount, inRoom }) {
     const resume = mine?.entries.filter(entry => entry.state === 'watching' && entry.position > 0).slice(0, 15) || [];
     if (resume.length) host.append(row('Continue Larping', resume.map(entry => entry.item), { resume: true }));
     if (recommendations?.items.length) host.append(row(recommendations.label, recommendations.items));
-    host.append(genreSection());
+    if (!get('genre-shelf').hasChildNodes()) get('genre-shelf').append(genreSection());
   }
 
   async function loadRecommendations() {
@@ -361,6 +361,7 @@ export function theater({ api, play, requireAccount, inRoom }) {
     if (page === 'profile') return;
     const dynamic = get('dynamic-sections');
     dynamic.replaceChildren();
+    get('genre-shelf').hidden = page !== 'home' || Boolean(query);
     if (page === 'live' && !query) dynamic.append(liveSection());
     else if (page === 'following' && !query) renderFollowing();
     else if (page === 'home' && !query) renderHome();
@@ -483,11 +484,12 @@ export function theater({ api, play, requireAccount, inRoom }) {
     });
   }
 
-  function peopleList(title, people, kind, parent, feedback) {
+  function peopleList(title, people, kind, parent, feedback, expanded = false) {
     if (!people?.length) return;
     parent.append(el('h3', title));
     const list = el('div', null, 'people');
-    for (const person of people) {
+    const visible = title === 'Cast' && !expanded ? people.slice(0, 10) : people;
+    for (const person of visible) {
       const row = el('div', null, 'person');
       const portrait = artwork(person.portrait, 'w185');
       const name = el('span', person.name);
@@ -501,9 +503,17 @@ export function theater({ api, play, requireAccount, inRoom }) {
       list.append(row);
     }
     parent.append(list);
+    if (title === 'Cast' && people.length > 10) {
+      const more = button(expanded ? 'Show less' : 'Show all ' + people.length + ' cast credits', () => {
+        renderTitle(activeDetail, !expanded);
+        get('title-content').querySelector('.cast-toggle')?.focus();
+      }, 'cast-toggle');
+      more.setAttribute('aria-expanded', String(expanded));
+      parent.append(more);
+    }
   }
 
-  function renderTitle(item) {
+  function renderTitle(item, expandedCast = false) {
     const host = get('title-content');
     const hero = el('div', null, 'detail-hero');
     const art = artwork(item.backdrop || item.poster, 'w1280');
@@ -517,12 +527,12 @@ export function theater({ api, play, requireAccount, inRoom }) {
     const saved = entryFor(item);
     const feedback = el('p', '', 'quiet');
     feedback.setAttribute('role', 'status');
-    actions.append(button(saved?.position > 0 && saved.state === 'watching' ? '▶ Continue Larping' : '▶ Watch', () => {
+    actions.append(button(saved?.position > 0 && saved.state === 'watching' ? 'Continue Larping' : 'Watch', () => {
       const opener = detailReturn;
       detailReturn = null;
       get('title-dialog').close();
       start(item, opener, true);
-    }, 'primary'));
+    }, 'primary play-action'));
     const open = openMovies.find(movie => movie.id === item.id);
     if (open) actions.append(link('Download MP4 ↗', open.video));
     copy.append(actions);
@@ -564,7 +574,6 @@ export function theater({ api, play, requireAccount, inRoom }) {
       catch (error) { feedback.textContent = error.message; }
     })));
     body.append(controls, feedback);
-    if (!open) body.append(el('p', 'Download availability depends on the provider.', 'quiet'));
     if (open) {
       const credit = el('p', 'Open film from Blender Studio · ', 'quiet');
       credit.append(link('CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/', 'text-link'));
@@ -596,7 +605,7 @@ export function theater({ api, play, requireAccount, inRoom }) {
       body.append(sources);
     }
     peopleList('Directors & creators', item.directors, 'director', body, feedback);
-    peopleList('Cast', item.cast, 'actor', body, feedback);
+    peopleList('Cast', item.cast, 'actor', body, feedback, expandedCast);
     if (item.recommendations?.length) body.append(row('More like this', item.recommendations.slice(0, 12)));
     host.replaceChildren(hero, body);
   }
