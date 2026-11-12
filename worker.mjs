@@ -319,7 +319,7 @@ export default {
     const headers = new Headers(request.headers);
     headers.delete('Authorization');
     if (url.pathname.startsWith('/api/')) return json({ error: 'Not found.' }, 404);
-    const pageRequest = url.pathname === '/anime' || url.pathname === '/anime/'
+    const pageRequest = /^\/(anime|movies|tv|live-tv|sports|following)\/?$/.test(url.pathname)
       ? new Request(new URL('/', url), { method: request.method, headers })
       : new Request(request, { headers });
     const response = await env.ASSETS.fetch(pageRequest);

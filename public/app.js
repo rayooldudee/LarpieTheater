@@ -1,9 +1,10 @@
 import { Voice } from './voice.js';
-import { theater } from './theater.js?v=anime-calendar-2';
-import { openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=anime-calendar-2';
+import { theater } from './theater.js?v=theater-visual-3';
+import { openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=theater-visual-3';
 
 const get = id => document.getElementById(id);
 const screen = get('screen');
+const watchDialog = get('watch-dialog');
 const providers = [
   { name: 'VidSrc · Primary', origin: 'https://vidsrc.sh', sync: true },
   { name: 'VidSrc · Mirror 1', origin: 'https://vidsrc2.ru', sync: true },
@@ -119,7 +120,7 @@ async function api(path, body) {
 
 function updateAccount(name) {
   user = name;
-  get('account-name').textContent = name || '';
+  get('account-name').title = name ? 'Profile · ' + name : 'Your profile';
   get('account-name').hidden = !name;
   get('account').hidden = Boolean(name);
   get('sign-out').hidden = !name;
@@ -135,7 +136,7 @@ function setAuthMode(mode) {
 }
 
 function requireAccount(action) {
-  if (user) return action();
+  if (user) return action?.();
   afterAuth = action;
   setAuthMode('login');
   if (!get('auth-dialog').open) get('auth-dialog').showModal();
@@ -219,6 +220,8 @@ function showPlayer(item) {
     episode: item.type === 'tv' && !item.episode.length ? [1, 1] : item.episode };
   item = current;
   get('watch').hidden = false;
+  get('player-party').hidden = Boolean(roomId);
+  if (!watchDialog.open) watchDialog.showModal();
   get('source-row').hidden = false;
   get('watch-title').textContent = item.title +
     (item.episode.length ? ' · S' + item.episode[0] + ' E' + item.episode[1] : '');
@@ -306,8 +309,15 @@ function mountFrame() {
     next.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
     next.referrerPolicy = 'strict-origin-when-cross-origin';
   } else if (anime) {
-    next = document.createElement('p');
-    next.textContent = 'Choose an official viewing option below.';
+    next = document.createElement('div');
+    next.className = 'watch-empty';
+    const message = document.createElement('p');
+    message.textContent = 'This episode opens on its provider’s site.';
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.textContent = 'See viewing options';
+    action.onclick = () => get('anime-sources').scrollIntoView({ block: 'start' });
+    next.append(message, action);
   } else {
     const parts = [activeProvider.prefix || (activeProvider.sync ? 'embed' : ''), item.type,
       activeProvider.tmdb ? item.tmdb : item.id,
@@ -564,7 +574,9 @@ function enterRoom(id, invite, media) {
   retryCount = 0;
   updateInvite(invite);
   get('watch').hidden = false;
+  if (!watchDialog.open) watchDialog.showModal();
   get('social').hidden = false;
+  get('player-party').hidden = true;
   get('copy-room').hidden = false;
   get('room-label').textContent = 'WATCH PARTY';
   get('close-player').textContent = 'Leave room';
@@ -596,6 +608,7 @@ function leaveRoom() {
   }
   roomId = roomInvite = ownId = hostId = shared = current = frame = initialMedia = null;
   get('watch').hidden = true;
+  if (watchDialog.open) watchDialog.close();
   get('source-row').hidden = true;
   get('episode-form').hidden = true;
   get('social').hidden = true;
@@ -611,7 +624,9 @@ function leaveRoom() {
   screen.replaceChildren(prompt);
 }
 
-get('create-room').onclick = () => requireAccount(async () => {
+get('player-party').onclick = get('create-room').onclick = () => {
+  get('site-menu').open = false;
+  requireAccount(async () => {
   get('create-room').disabled = true;
   try {
     const { id, invite } = await api('/api/rooms', {});
@@ -619,8 +634,10 @@ get('create-room').onclick = () => requireAccount(async () => {
   }
   catch (error) { get('home-status').textContent = error.message; }
   finally { get('create-room').disabled = false; }
-});
+  });
+};
 get('open-join').onclick = () => {
+  get('site-menu').open = false;
   get('join-status').textContent = '';
   get('join-dialog').showModal();
 };
@@ -647,10 +664,14 @@ get('copy-room').onclick = async () => {
     get('room-status').textContent = 'Copy the invite from your address bar.';
   }
 };
+watchDialog.addEventListener('cancel', event => {
+  event.preventDefault();
+  get('close-player').click();
+});
 get('close-player').onclick = () => {
   leaveRoom();
   if (lastPlayed?.isConnected) lastPlayed.focus();
-  else get('create-room').focus();
+  else get('site-menu').querySelector('summary').focus();
 };
 get('chat-form').onsubmit = event => {
   event.preventDefault();

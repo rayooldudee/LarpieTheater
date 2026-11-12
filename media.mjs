@@ -56,13 +56,21 @@ export async function media(url, token) {
       blended.push(...mixed(backfill.results).filter(item => item.backdrop));
     }
     const seen = new Set();
-    return { items: blended.filter(item => {
+    const picks = blended.filter(item => {
       const key = item.type + item.id;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
-    }).slice(0, 10) };
-
+    }).slice(0, 10);
+    const art = await Promise.all(picks.map(async item => {
+      try {
+        const detail = await get('/' + item.type + '/' + item.id, { append_to_response: 'images', include_image_language: 'en,null' });
+        return { ...item, runtime: detail.runtime, seasons: detail.number_of_seasons,
+          logo: (detail.images?.logos || []).find(image => image.iso_639_1 === 'en')?.file_path || null,
+          portrait: (detail.images?.posters || []).find(image => image.iso_639_1 === null)?.file_path || null };
+      } catch { return item; }
+    }));
+    return { items: art };
   }
 
   if (path[0] === 'anime' && path[1] === 'schedule' && path.length === 2) {

@@ -132,16 +132,24 @@ const crunchyrollTitles = [
 ];
 const gundamUntil = '2027-03-31T23:59:59Z';
 const gundam = [
-  { title: 'Mobile Suit Gundam: The Witch from Mercury', video: '2B_njMCRCvU', playlist: 'PLWjd5-5xOmvw', name: 'The Witch from Mercury · Episode 1' },
-  { title: 'Mobile Suit Gundam Unicorn RE:0096', video: 'a6TYcRGvLGE', playlist: 'PLAKqAsKfNksU', name: 'Departure 0096' }
+  { id: '196400', title: 'Mobile Suit Gundam: The Witch from Mercury', video: '2B_njMCRCvU', playlist: 'PLWjd5-5xOmvw', name: 'The Witch from Mercury · Episode 1' },
+  { id: '67524', title: 'Mobile Suit Gundam Unicorn RE:0096', video: 'a6TYcRGvLGE', playlist: 'PLAKqAsKfNksU', name: 'Departure 0096' }
 ];
 const normalizeTitle = name => (name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const gundamFor = item => new Date() <= new Date(gundamUntil)
-  ? gundam.find(series => normalizeTitle(series.title) === normalizeTitle(item.title))
+  ? gundam.find(series => series.id === (item.tmdb || item.id) || normalizeTitle(series.title) === normalizeTitle(item.title))
   : null;
 export const isAnimeTitle = item => Boolean(item?.officialOnly || (
   item?.language === 'ja' && item?.genres?.includes(16)
 ));
+
+export function officialAnimePrograms() {
+  const gundamPrograms = new Date() <= new Date(gundamUntil) ? gundam.map(series => ({
+    id: series.id, tmdb: series.id, type: 'tv', title: series.title, language: 'ja', genres: [16],
+    episodes: [[series.name, series.video]]
+  })) : [];
+  return [...officialAnime, ...gundamPrograms];
+}
 
 export function officialAnimeEpisode(item) {
   if (item?.type !== 'tv') return null;

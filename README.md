@@ -43,6 +43,8 @@ On managed ChromeOS, microphone policy and network rules can affect WebRTC or em
 - [Discord redesign](https://www.youtube.com/@juxtopposed) informed the separate member, voice, and conversation areas next to playback.
 - [VLC redesign](https://www.youtube.com/watch?v=ERFeOgqk324) informed the compact row of playback and source controls. The layout stacks on narrow screens.
 
+The current layout follows the supplied 1Shows desktop and phone reference for the header, feature artwork, rails, title view, and player. The supplied videos informed hierarchy and image overlays (Kole Jain, 0:56 and 8:29), artwork prominence and visible filter context (uxpeak, 0:49 and 11:46), compact search and playback (Juxtopposed’s Apple Music redesign, 7:36 and 18:40), keeping the main menu centered on content (Toxiquid, 2:28), and media-led title pages and filters beside results (Juxtopposed’s IMDb redesign, 7:51 and 11:23).
+
 ## Anime and episode browsing
 
 Open `/anime` for seasonal discovery, a latest-episode shelf, a TMDB episode calendar, daily and weekly rankings, genre browsing and an A–Z title index. The calendar covers TMDB's listed dates for a selection of popular series and uses UTC. The index uses TMDB search and filters matches by the selected initial.
