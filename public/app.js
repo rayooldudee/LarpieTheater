@@ -1,9 +1,9 @@
 import { initIntro, initSearchTyping } from './intro.js';
 import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
-import { Voice } from './voice.js?v=theater-social-4';
-import { theater } from './theater.js?v=theater-social-4';
-import { openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=theater-social-4';
+import { Voice } from './voice.js?v=theater-playback-1';
+import { theater } from './theater.js?v=theater-playback-1';
+import { openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=theater-playback-1';
 
 const get = id => document.getElementById(id);
 const screen = get('screen');
@@ -35,7 +35,7 @@ let clockOffset = 0;
 let current;
 let frame;
 let activeProvider = providers[0];
-let receivedPosition = 0;
+let receivedPosition;
 let observedAt = 0;
 let observedPlaying = false;
 let suppressUntil = 0;
@@ -44,6 +44,7 @@ let initialMedia;
 let nativeSource = 0;
 let youtubeAPI;
 let releaseYouTube;
+let playbackSnapshot;
 for (const id of ['autoplay', 'auto-next', 'spoiler-mode']) {
   const checkbox = get(id);
   try { checkbox.checked = localStorage.getItem('larpie:' + id) === '1'; } catch {}
@@ -63,10 +64,18 @@ function loadYouTubeAPI() {
   if (!youtubeAPI) youtubeAPI = new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = 'https://www.youtube.com/iframe_api';
-    const timeout = setTimeout(() => reject(new Error('YouTube controls could not load.')), 8000);
-    script.onerror = () => { clearTimeout(timeout); reject(new Error('YouTube controls could not load.')); };
+    const fail = () => {
+      clearTimeout(timeout);
+      script.remove();
+      reject(new Error('YouTube controls could not load.'));
+    };
+    const timeout = setTimeout(fail, 8000);
+    script.onerror = fail;
     window.onYouTubeIframeAPIReady = () => { clearTimeout(timeout); resolve(window.YT); };
     document.head.append(script);
+  }).catch(error => {
+    youtubeAPI = undefined;
+    throw error;
   });
   return youtubeAPI;
 }
@@ -75,25 +84,33 @@ function watchYouTube(element) {
   loadYouTubeAPI().then(YT => {
     if (frame !== element) return;
     let timer;
-    let hadPlayback = false;
+    let started = false;
+    let ended = false;
     const emit = (target, status) => {
-      if (frame !== element || !hadPlayback) return;
+      if (frame !== element || !started) return;
       recordPlayback(status, target.getCurrentTime(), target.getDuration());
     };
     const player = new YT.Player(element, { events: {
       onStateChange({ data, target }) {
         clearInterval(timer);
         if (data === YT.PlayerState.PLAYING) {
-          hadPlayback = true;
+          started = true;
+          ended = false;
           emit(target, 'playing');
           timer = setInterval(() => emit(target, 'playing'), 5000);
         } else if (data === YT.PlayerState.PAUSED) emit(target, 'paused');
-        else if (data === YT.PlayerState.ENDED) emit(target, 'completed');
+        else if (data === YT.PlayerState.ENDED) {
+          ended = true;
+          emit(target, 'completed');
+        }
       },
       onError() {
         if (frame === element) get('play-status').textContent = 'This upload is unavailable in the embedded player. Use the official provider link below.';
       }
     } });
+    playbackSnapshot = () => started && !ended
+      ? { position: player.getCurrentTime(), duration: player.getDuration() }
+      : null;
     releaseYouTube = () => { clearInterval(timer); player.destroy(); };
   }).catch(() => {});
 }
@@ -195,7 +212,7 @@ function syncCommand(action) {
 function syncPlayer(force = false) {
   if (!roomId || !shared?.media || !syncAvailable()) return;
   const position = positionAt();
-  const observed = receivedPosition + (observedPlaying ? (Date.now() - observedAt) / 1000 : 0);
+  const observed = (receivedPosition ?? 0) + (observedPlaying ? (Date.now() - observedAt) / 1000 : 0);
   if (force || Math.abs(position - observed) > 3) {
     suppressUntil = Date.now() + 900;
     syncCommand('seek' + Math.round(position));
@@ -220,7 +237,7 @@ function refreshPlayerControls() {
 }
 
 function showPlayer(item) {
-  catalog.flushPlayback(true);
+  saveCurrentPlayback();
   current = { ...item, officialOnly: isAnimeTitle(item),
     episode: item.type === 'tv' && !item.episode.length ? [1, 1] : item.episode };
   item = current;
@@ -273,6 +290,7 @@ function showPlayer(item) {
 function mountFrame() {
   releaseYouTube?.();
   releaseYouTube = null;
+  playbackSnapshot = null;
   const item = current;
   const source = openFilmSources(item)[nativeSource];
   if (source) get('player-download').href = '/api/download/' + item.id + '/' + nativeSource;
@@ -293,14 +311,20 @@ function mountFrame() {
     next.preload = 'metadata';
     next.autoplay = !roomId && get('autoplay').checked;
     next.setAttribute('aria-label', item.title + ' video');
+    let started = false;
+    playbackSnapshot = () => started && !next.ended
+      ? { position: next.currentTime, duration: next.duration }
+      : null;
     next.addEventListener('loadedmetadata', () => {
       if (frame !== next) return;
       if (roomId) syncPlayer(true);
-      else if (resume > 0) next.currentTime = Math.min(resume, next.duration);
+      else if (resume > 0 && next.duration > 0) next.currentTime = Math.min(resume, next.duration);
     });
     for (const [event, status] of [['playing','playing'], ['pause','paused'], ['seeked','seeked'], ['ended','completed'], ['timeupdate','playing']]) {
       next.addEventListener(event, () => {
         if (frame !== next || (event === 'timeupdate' && next.paused)) return;
+        if (event === 'playing') started = true;
+        if (!started) return;
         recordPlayback(status, next.currentTime, next.duration);
       });
     }
@@ -350,7 +374,7 @@ function mountFrame() {
   frame = next;
   observedAt = Date.now();
   observedPlaying = false;
-  receivedPosition = 0;
+  receivedPosition = undefined;
   screen.replaceChildren(next);
   refreshPlayerControls();
   if (official) watchYouTube(next);
@@ -382,8 +406,7 @@ function control(position, playing) {
 
 get('server').onchange = () => {
   if (!current || isAnimeTitle(current) || officialAnimeEpisode(current)) return;
-  catalog.flushPlayback(true);
-  current.start = receivedPosition || current.start;
+  current.start = saveCurrentPlayback() ?? current.start;
   const selected = Number(get('server').value);
   if (openFilmSources(current).length) nativeSource = selected;
   else activeProvider = providers[selected];
@@ -391,8 +414,7 @@ get('server').onchange = () => {
 };
 get('retry-player').onclick = () => {
   if (!current) return;
-  catalog.flushPlayback(true);
-  current.start = receivedPosition || current.start;
+  current.start = saveCurrentPlayback() ?? current.start;
   mountFrame();
 };
 get('speed').onchange = () => {
@@ -409,6 +431,16 @@ get('sync').onclick = () => syncPlayer(true);
 get('play-toggle').onclick = () => control(positionAt(), !shared?.playing);
 get('rewind').onclick = () => control(Math.max(0, positionAt() - 10), shared?.playing);
 get('forward').onclick = () => control(positionAt() + 10, shared?.playing);
+
+function saveCurrentPlayback(keepalive = false) {
+  const snapshot = playbackSnapshot?.();
+  if (snapshot && Number.isFinite(snapshot.position)) {
+    const duration = Number.isFinite(snapshot.duration) ? snapshot.duration : 0;
+    catalog.progress(current, snapshot.position, duration, 'snapshot');
+  }
+  catalog.flushPlayback(keepalive);
+  return Number.isFinite(snapshot?.position) ? snapshot.position : receivedPosition;
+}
 
 function recordPlayback(status, position, duration) {
   if (!current || !Number.isFinite(position)) return;
@@ -672,9 +704,10 @@ function enterRoom(id, invite, media) {
 }
 
 function leaveRoom() {
-  catalog.flushPlayback(true);
+  saveCurrentPlayback();
   releaseYouTube?.();
   releaseYouTube = null;
+  playbackSnapshot = null;
   for (const id of ['player-episodes', 'anime-sources']) {
     get(id).hidden = true;
     get(id).replaceChildren();
@@ -808,8 +841,8 @@ initSearchTyping();
 const openFriends = friendsDialog(api, requireAccount);
 get('friends-nav').onclick = () => openFriends();
 catalog = theater({ api, play: choose, requireAccount, inRoom: () => Boolean(roomId), openFriends });
-addEventListener('pagehide', () => catalog.flushPlayback(true));
-document.addEventListener('visibilitychange', () => { if (document.hidden) catalog.flushPlayback(true); });
+addEventListener('pagehide', () => saveCurrentPlayback(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveCurrentPlayback(true); });
 get('mobile-search').onclick = () => {
   const expanded = get('search-form').classList.toggle('expanded');
   get('mobile-search').setAttribute('aria-expanded', String(expanded));

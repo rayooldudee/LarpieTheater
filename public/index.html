@@ -8,10 +8,10 @@
 <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
 <link rel="alternate icon" href="/brand/favicon.ico">
 <link rel="apple-touch-icon" href="/brand/app-icon.png">
-<link rel="stylesheet" href="/style.css?v=theater-social-4">
-<link rel="stylesheet" href="/cinema.css?v=theater-social-4">
-<link rel="stylesheet" href="/social.css?v=theater-social-4">
-<script type="module" src="/app.js?v=theater-social-4"></script>
+<link rel="stylesheet" href="/style.css?v=theater-playback-1">
+<link rel="stylesheet" href="/cinema.css?v=theater-playback-1">
+<link rel="stylesheet" href="/social.css?v=theater-playback-1">
+<script type="module" src="/app.js?v=theater-playback-1"></script>
 </head>
 <body>
 <div id="theater-intro" aria-hidden="true">
@@ -69,7 +69,15 @@
 <p id="home-status" role="status" class="quiet wrap"></p>
 <dialog id="watch-dialog" aria-labelledby="watch-title">
 <section id="watch" aria-labelledby="watch-title" hidden>
-  <div class="watch-heading"><div><p class="eyebrow" id="room-label">PLAYER</p><h2 id="watch-title" tabindex="-1">Pick a title</h2></div><div class="actions"><button id="copy-room" hidden>Copy invite</button><button id="minimize-room" hidden>Browse titles</button><button id="rotate-invite" hidden>Reset invite</button><button id="player-party" type="button">Watch party</button><button id="theater-mode" type="button" aria-pressed="false">Theater</button><button id="close-player">Close player</button></div></div>
+  <div class="watch-heading">
+    <div class="watch-title-group"><p class="eyebrow" id="room-label">Player</p><h2 id="watch-title" tabindex="-1">Pick a title</h2></div>
+    <div class="actions watch-actions">
+      <button id="copy-room" hidden>Copy invite</button><button id="minimize-room" hidden>Browse titles</button><button id="rotate-invite" hidden>Reset invite</button>
+      <button id="player-party" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="7" r="3.2"/><path d="M2 20v-2a4.8 4.8 0 0 1 4.8-4.8h4.4A4.8 4.8 0 0 1 16 18v2m2-6.6a4.8 4.8 0 0 1 4 4.6v2M16 4a3.2 3.2 0 0 1 0 6.4"/></svg>Watch party</button>
+      <button id="theater-mode" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>Theater</button>
+      <button id="close-player">Close player</button>
+    </div>
+  </div>
   <div class="watch-layout">
     <aside id="party-members" aria-label="Watch party members" hidden>
       <div class="party-channel"><strong>Screening room</strong><span>Voice &amp; video</span></div>

@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
 import { initProfileCrop, profileCrops } from './crop.js';
-import { genres, liveSources, openMovies, openFilmSources, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=theater-social-4';
+import { genres, liveSources, openMovies, openFilmSources, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=theater-playback-1';
 
 const get = id => document.getElementById(id);
 const paths = { home: '/', movies: '/movies', shows: '/tv', anime: '/anime', live: '/live-tv', sports: '/sports', following: '/following' };
@@ -13,6 +13,8 @@ const sectionIcons = {
   history: 'M11 2a10 10 0 1 1-8.6 15l1.7-1a8 8 0 1 0 .5-8.7H8v2H2V3h2v2.1A10 10 0 0 1 11 2Zm1 5v5h4v2h-6V7Z'
 };
 const keyOf = item => item.type + ':' + (item.tmdb || item.id);
+const openFilm = item => item.type === 'movie' && openMovies.find(movie => movie.id === item.id || movie.catalogId === (item.tmdb || item.id));
+const matchingFilms = term => openMovies.filter(item => term.toLowerCase().split(/\s+/).every(word => item.title.toLowerCase().includes(word)));
 const artwork = (path, size = 'w342') => /^\/[a-zA-Z0-9_.-]+$/.test(path || '') ? 'https://image.tmdb.org/t/p/' + size + path : '';
 const metadata = item => [item.type === 'tv' ? 'TV series' : 'Movie', item.year,
   item.episode?.length ? 'S' + item.episode[0] + ' E' + item.episode[1] : ''].filter(Boolean).join(' · ');
@@ -182,6 +184,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
   }
 
   function tile(item, resume = false, landscape = false, badge = '') {
+    const film = openFilm(item);
+    if (film?.id === item.id) item = { ...item, ...film };
     const wide = resume || landscape;
     const canPlayHere = Boolean(officialAnimeEpisode(item) || openFilmSources(item).length);
     const node = button('', () => resume || (landscape && canPlayHere) ? start(item, node, resume) : openTitle(item, node),
@@ -479,10 +483,12 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
   function renderHome() {
     const host = get('dynamic-sections');
     host.replaceChildren();
-    const resume = mine?.entries.filter(entry => entry.state === 'watching' && (entry.position > 0 || entry.item.episode?.length)).slice(0, 15) || [];
+    const resume = mine?.entries.filter(entry => entry.state === 'watching' && (entry.duration > 0 || entry.position > 0 || entry.item.episode?.length)).slice(0, 15) || [];
     if (resume.length) host.append(row('Continue Larping', resume.map(entry => entry.item), { resume: true }));
-    if (recommendations?.items.length) host.append(row(recommendations.label, recommendations.items));
     const television = page === 'shows';
+    const type = television ? 'tv' : 'movie';
+    const picks = recommendations?.filter(item => page === 'home' || item.type === type).slice(0, 24);
+    if (picks?.length) host.append(row('Picked for you', picks));
     const catalogPage = television ? 'shows' : 'movies';
     const shelf = (heading, endpoint, options = {}) => {
       const slot = el('div');
@@ -498,10 +504,11 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     } else {
       shelf('Recent movies', '/api/titles?feed=movies', { viewAll });
     }
-    if (!recommendations?.items.length) {
+    if (!picks?.length) {
       shelf(television ? 'Popular on TV' : 'Popular movies',
-        '/api/media/browse?type=' + (television ? 'tv' : 'movie'), { viewAll });
+        '/api/media/browse?type=' + type, { viewAll });
     }
+    if (!television) host.append(row('Open films', openMovies, { landscape: true }));
     if (!get('genre-shelf').hasChildNodes()) get('genre-shelf').append(genreSection());
   }
 
@@ -514,12 +521,12 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     const interests = mine.follows.slice(0, 4);
     const excluded = mine.entries.filter(entry => entry.state || entry.rating);
     const nextKey = JSON.stringify([owner, seeds.map(entry => [entry.key, entry.rating]),
-      interests.map(entry => [entry.kind, entry.id]), excluded.map(entry => entry.key).sort()]);
+      interests.map(entry => [entry.kind, entry.id]), excluded.map(entry => [entry.key, reaction(entry.rating)]).sort()]);
     if (recommendationKey === nextKey || pendingRecommendation === nextKey) return;
     pendingRecommendation = nextKey;
     const requests = seeds.map(({ item, rating }) => ({
-      path: '/api/media/detail/' + item.type + '/' + item.tmdb + '?recs=2',
-      field: 'recommendations', weight: reaction(rating) === 10 ? 5 : reaction(rating) === 8 ? 3 : 2
+      path: '/api/media/recommendations/' + item.type + '/' + item.tmdb,
+      field: 'items', weight: reaction(rating) === 10 ? 5 : reaction(rating) === 8 ? 3 : 2
     }));
     for (const entry of interests) {
       if (entry.kind === 'genre') {
@@ -537,21 +544,36 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     if (account !== owner || pendingRecommendation !== nextKey) return;
     pendingRecommendation = null;
     if (requests.length && results.every(result => result.status === 'rejected')) return;
-    const seen = new Set(excluded.map(entry => entry.key));
+    const seen = new Set(excluded.flatMap(entry => {
+      const film = openFilm(entry.item);
+      return film ? [entry.key, 'movie:' + film.catalogId, keyOf(film)] : [entry.key];
+    }));
+    const today = new Date().toISOString().slice(0, 10);
+    const disliked = new Map();
+    for (const { item, rating } of excluded) {
+      if (reaction(rating) !== 2) continue;
+      for (const genre of item.genres || []) {
+        const key = item.type + ':' + genre;
+        disliked.set(key, (disliked.get(key) || 0) + 1);
+      }
+    }
     const scores = new Map();
     for (const result of results) {
       if (result.status !== 'fulfilled') continue;
       const { items, weight } = result.value;
       items.slice(0, 18).forEach((item, index) => {
         const key = keyOf(item);
-        if (seen.has(key) || !item.poster || (item.releaseDate && item.releaseDate > new Date().toISOString().slice(0, 10))) return;
+        if (seen.has(key) || !item.poster || (item.releaseDate && item.releaseDate > today)) return;
         const previous = scores.get(key)?.score || 0;
         scores.set(key, { item, score: previous + weight / (1 + index / 8) });
       });
     }
-    recommendationKey = nextKey;
-    recommendations = { label: 'Picked for you',
-      items: [...scores.values()].sort((a, b) => b.score - a.score).slice(0, 24).map(entry => entry.item) };
+    if (results.every(result => result.status === 'fulfilled')) recommendationKey = nextKey;
+    const rank = ({ item, score }) => {
+      const misses = Math.max(0, ...(item.genres || []).map(genre => disliked.get(item.type + ':' + genre) || 0));
+      return score / (1 + .18 * Math.min(4, misses));
+    };
+    recommendations = [...scores.values()].sort((a, b) => rank(b) - rank(a)).map(entry => entry.item);
     if (['home', 'movies', 'shows'].includes(page) && !get('home-view').hidden) renderHome();
   }
 
@@ -1032,10 +1054,15 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     more.hidden = true;
     more.disabled = true;
     status.textContent = 'Loading titles…';
+    const local = query && !['anime', 'shows'].includes(page) && !Object.keys(browseOptions).length
+      ? matchingFilms(query) : [];
+    const matches = new Set(local.map(item => item.catalogId));
+    if (reset) target.append(...local.map(item => tile(item)));
     try {
       const data = await api(path);
       if (sequence !== generation) return;
-      const nodes = data.items.map(item => tile(page === 'anime' ? { ...item, officialOnly: true } : item));
+      const nodes = data.items.filter(item => item.type !== 'movie' || !matches.has(item.tmdb) || entryFor(item))
+        .map(item => tile(page === 'anime' ? { ...item, officialOnly: true } : item));
       target.append(...nodes);
       status.textContent = !target.childElementCount ? (data.more ? 'No matches on this page. Load more or change the filters.' : 'No titles found.')
         : data.source === 'tmdb' ? 'Recent releases from TMDB. Playback availability varies by title.' : '';
@@ -1045,7 +1072,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
       if (!reset) nodes[0]?.focus();
     } catch (error) {
       if (sequence !== generation) return;
-      status.textContent = error.message;
+      status.textContent = target.childElementCount ? 'Some catalog results are temporarily unavailable.' : error.message;
       more.textContent = 'Retry';
       more.hidden = false;
     } finally { if (sequence === generation) more.disabled = false; }
@@ -1174,9 +1201,12 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
       url = '/api/media/browse?' + params;
     }
     suggestionTimer = setTimeout(() => {
-      api(url).then(data => {
+      const local = ['anime', 'shows'].includes(mode) ? [] : matchingFilms(term);
+      const draw = items => {
         if (searchInput.value.trim() !== term || page !== mode || !get('search-form').contains(document.activeElement)) return;
-        suggestions.replaceChildren(...data.items.slice(0, 6).map(item => {
+        const ids = new Set(local.map(item => item.catalogId));
+        const matches = [...local, ...items.filter(item => item.type !== 'movie' || !ids.has(item.tmdb))];
+        suggestions.replaceChildren(...matches.slice(0, 6).map(item => {
           const result = button('', () => {
             closeSuggestions();
             get('search-form').classList.remove('expanded');
@@ -1185,13 +1215,15 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
           });
           const poster = artwork(item.poster, 'w92');
           const copy = el('span', item.title);
-          copy.append(el('small', metadata(item)));
+          copy.append(el('small', local.includes(item) ? 'Plays on Larpie · ' + item.year : metadata(item)));
           if (poster) result.append(img(poster));
           result.append(copy);
           return result;
         }));
         suggestions.hidden = !suggestions.childElementCount;
-      }).catch(() => {});
+      };
+      if (local.length) draw([]);
+      api(url).then(data => draw(data.items)).catch(() => {});
     }, 320);
   };
   get('search-form').addEventListener('focusout', event => {
@@ -1353,19 +1385,22 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
 
   async function openTitle(item, opener) {
     const sequence = ++detailGeneration;
+    const film = openFilm(item);
+    const localFilm = film?.id === item.id ? film : null;
+    if (localFilm) item = { ...item, ...localFilm };
     activeDetail = item;
     detailReturn = opener;
     renderTitle(item);
     get('title-dialog').scrollTop = 0;
     if (!get('title-dialog').open) get('title-dialog').showModal();
-    if (openMovies.some(movie => movie.id === item.id)) return;
-    let id = item.tmdb || (/^\d+$/.test(item.id) ? item.id : null);
+    let id = localFilm?.catalogId || item.tmdb || (/^\d+$/.test(item.id) ? item.id : null);
     try {
       if (!id) id = (await api('/api/media/find/' + item.type + '/' + item.id)).id;
       if (!id) return;
       const detail = await titleDetails(item.type, id);
       if (detailGeneration !== sequence || !get('title-dialog').open) return;
       activeDetail = { ...item, ...detail, officialOnly: isAnimeTitle({ ...item, ...detail }), episode: item.episode || [] };
+      if (localFilm) activeDetail = { ...activeDetail, ...localFilm, tmdb: null };
       renderTitle(activeDetail);
     } catch {
       if (detailGeneration === sequence && get('title-dialog').open) {
@@ -1757,7 +1792,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
       try { await navigator.clipboard.writeText(share.href); control.textContent = 'Link copied'; }
       catch { control.replaceWith(link('Open title link ↗', share.href)); }
     }));
-    const open = openMovies.find(movie => movie.id === item.id);
+    const open = Boolean(openFilmSources(item).length);
     if (open) actions.append(button('Download', () => {
       const sources = el('div', null, 'download-options');
       openFilmSources(item).forEach((source, index) => {
@@ -1859,16 +1894,24 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     const episodes = episodeBrowser(item);
     if (episodes) { body.append(episodes); jump('Episodes', episodes); }
     if (item.spoken?.length) body.append(el('p', 'Original audio: ' + item.spoken.join(', ') + '. Dub tracks vary by server.', 'quiet'));
-    if (item.providers?.length) {
-      body.append(el('h3','Where to watch'));
+    if (!anime && item.providers?.length) {
+      const section = el('section', null, 'detail-sources');
+      section.append(el('h3', 'Where to watch in the US'));
       const sources = el('div', null, 'watch-providers');
       for (const provider of item.providers) {
         const art = artwork(provider.logo, 'w92');
-        if (art) sources.append(img(art, provider.name));
-        else sources.append(el('span', provider.name));
+        const card = el('div', null, 'watch-provider');
+        if (art) card.append(img(art));
+        const text = el('div');
+        text.append(el('strong', provider.name));
+        if (provider.options?.length) text.append(el('small', provider.options.join(' · '), 'quiet'));
+        card.append(text);
+        sources.append(card);
       }
-      if (item.watchLink && /^https:\/\/www\.themoviedb\.org\//.test(item.watchLink)) sources.append(link('Options ↗', item.watchLink));
-      body.append(sources);
+      section.append(sources);
+      if (item.watchLink && /^https:\/\/www\.themoviedb\.org\//.test(item.watchLink)) section.append(link('See viewing options ↗', item.watchLink, 'text-link'));
+      body.append(section);
+      jump('Where to watch', section);
     }
     if (anime) {
       const sourceSection = el('section', null, 'detail-sources');
@@ -2044,7 +2087,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     else if (page === 'profile') {
       if (name) showProfile(name, false);
       else { page = 'home'; updatePage(); }
-    } else if (page === 'home' && !query) renderHome();
+    } else if (['home', 'movies', 'shows'].includes(page) && !get('home-view').hidden) renderHome();
     else if (page === 'following') renderFollowing();
     else if (page === 'anime' && animeMode === 'popular' && !query) updatePage();
   }
@@ -2078,14 +2121,17 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
   }
 
   function progress(item, position, duration, status) {
-    if (!account || !item || !Number.isFinite(position) || position < 1) return;
+    if (!account || !item || !Number.isFinite(position) || position < 0 ||
+        (position < 1 && status !== 'snapshot' && status !== 'seeked')) return;
     const key = keyOf(item) + ':' + (item.episode || []).join(':');
     if (pendingPlayback && pendingPlayback.key !== key) flushPlayback(true);
-    const complete = status === 'completed' || (duration > 60 && position >= duration * .98);
+    const complete = status === 'completed' || (duration > 60 && position >= duration * .98 &&
+      (item.type !== 'tv' || status !== 'snapshot'));
     if (watchedInPlayer.has(key) && position > 15) return;
     if (position <= 15) watchedInPlayer.delete(key);
     const payload = { owner: account, key, item, position, duration, complete, playback: true, stamp: Date.now() };
     pendingPlayback = payload;
+    if (status === 'snapshot' && !complete) return;
     if (complete) {
       watchedInPlayer.add(key);
       if (item.type === 'tv') {

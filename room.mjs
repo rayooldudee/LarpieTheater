@@ -80,6 +80,21 @@ export class Room {
     return row ? JSON.parse(row.state) : null;
   }
 
+  afterDisconnect(socket) {
+    const members = this.members(socket);
+    if (members.length) {
+      this.presence(members);
+      return;
+    }
+    const state = this.state();
+    if (!state?.playing) return;
+    const now = Date.now();
+    const position = Math.min(86400, state.position + Math.max(0, now - state.at) / 1000);
+    this.sql.exec('UPDATE room SET state = ? WHERE id = 1', JSON.stringify({
+      ...state, position, playing: false, at: now
+    }));
+  }
+
   async activeSessions(ids) {
     const response = await this.env.ACCOUNTS.getByName('accounts').fetch('https://accounts/active', {
       method: 'POST', body: JSON.stringify(ids)
@@ -106,7 +121,7 @@ export class Room {
       if (!keep.has(socket)) this.endSession(socket);
     }
     if (this.members().length) await this.ctx.storage.setAlarm(Date.now() + sessionCheckInterval);
-    if (sockets.length !== keep.size) this.presence();
+    if (sockets.length !== keep.size) this.afterDisconnect();
   }
 
   async fetch(request) {
@@ -127,7 +142,7 @@ export class Room {
           this.endSession(socket);
         }
       }
-      this.presence();
+      this.afterDisconnect();
       return new Response(null, { status: 204 });
     }
     if (path === '/voice' && request.method === 'GET') {
@@ -258,11 +273,11 @@ export class Room {
 
   webSocketClose(socket, code) {
     try { socket.close(code === 1005 || code === 1006 ? 1000 : code); } catch {}
-    this.presence(this.members(socket));
+    this.afterDisconnect(socket);
   }
 
   webSocketError(socket) {
     try { socket.close(1011, 'Room connection error'); } catch {}
-    this.presence(this.members(socket));
+    this.afterDisconnect(socket);
   }
 }

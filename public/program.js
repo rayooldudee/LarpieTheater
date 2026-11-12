@@ -1,17 +1,20 @@
 export const openMovies = [
   {
-    id: 'tt1254207', title: 'Big Buck Bunny', year: '2008',
+    id: 'tt1254207', catalogId: '10378', title: 'Big Buck Bunny', year: '2008',
     overview: 'A gentle giant rabbit has had enough of three woodland troublemakers.',
+    poster: '/i9jJzvoXET4D9pOkoEwncSdNNER.jpg', backdrop: '/xtdybjRRZ15mCrPOvEld305myys.jpg',
     video: 'https://video.blender.org/download/web-videos/bf1f3fb5-b119-4f9f-9930-8e20e892b898-720.mp4'
   },
   {
-    id: 'tt1727587', title: 'Sintel', year: '2010',
+    id: 'tt1727587', catalogId: '45745', title: 'Sintel', year: '2010',
     overview: 'A young traveler searches for a dragon she once rescued.',
+    poster: '/l98Zns4oQe1BSvbF4hJ8oL6VSf0.jpg', backdrop: '/msqeiEyIRpPAtrCeRGFNZQ9tkJL.jpg',
     video: 'https://video.blender.org/download/web-videos/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-720.mp4'
   },
   {
-    id: 'tt2284560', title: 'Tears of Steel', year: '2012',
+    id: 'tt2284560', catalogId: '133701', title: 'Tears of Steel', year: '2012',
     overview: 'A group of warriors and scientists tries to save Amsterdam from robots.',
+    poster: '/8qy3jRmaHR7f8VZh3iXCqCWfFsH.jpg', backdrop: '/fOy6SL5Zs2PFcNXwqEPIDPrLB1q.jpg',
     video: 'https://video.blender.org/download/web-videos/8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4'
   }
 ].map(movie => ({ ...movie, type: 'movie', episode: [], genres: [] }));

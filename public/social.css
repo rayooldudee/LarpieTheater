@@ -33,8 +33,16 @@ img { -webkit-user-drag: none; }
 #watch-dialog:has(#party-members:not([hidden])) { width: min(1540px, calc(100% - 18px)); }
 #watch-dialog:has(.theater-mode) { width: min(1720px, 100%); }
 #watch { background: #151b26; }
-.watch-heading { min-height: 66px; padding: .72rem clamp(12px, 2vw, 26px); background: #1a2230; }
-.watch-heading .actions button { border-radius: 22px; }
+.watch-heading { min-height: 66px; padding: .75rem clamp(12px, 2vw, 26px); background: #181e29; }
+.watch-title-group { flex: 1 1 220px; min-width: 0; }
+.watch-title-group h2 { overflow-wrap: anywhere; }
+.watch-heading .eyebrow { color: #f8c781; letter-spacing: .1em; }
+.watch-heading .actions button { border-radius: 8px; }
+.watch-actions button { min-height: 38px; }
+.watch-actions svg { width: 17px; height: 17px; flex: none; }
+#player-party:not([hidden]), #theater-mode { display: inline-flex; align-items: center; gap: .45rem; }
+#player-party { color: #171821; background: #f5be74; border-color: #ffd096; }
+#theater-mode[aria-pressed="true"] { background: #e7edf6; color: #172031; }
 #copy-room { background: #2361a2; border-color: #3674b8; }
 #close-player { background: #341f2a; border-color: #754456; }
 .watch-layout { align-items: start; gap: 10px; padding: 10px; }
@@ -89,6 +97,10 @@ img { -webkit-user-drag: none; }
 #source-row label { color: #b7c7db; font-size: .8rem; }
 #playback-options .check { color: #c5d0df; padding-inline: .2rem; }
 #play-status:empty { display: none; }
+.watch-providers { align-items: stretch; margin: .5rem 0 .7rem; }
+.watch-provider { display: flex; align-items: center; gap: .55rem; min-width: 0; padding: .45rem .65rem; background: var(--panel); border-radius: 8px; }
+.watch-provider img { flex: none; }
+.watch-provider strong, .watch-provider small { display: block; }
 
 .profile-banner { height: auto; aspect-ratio: 4 / 1; object-fit: cover; }
 .profile-heading {
@@ -248,6 +260,9 @@ img { -webkit-user-drag: none; }
   .watch-layout:has(#party-members:not([hidden])) #social, .watch-layout:has(#party-members:not([hidden])) #party-members { grid-column: 1; grid-row: auto; }
   .watch-layout #party-members { order: 2; }
   .watch-layout #social { order: 3; }
+  .watch-title-group { flex-basis: 100%; }
+  .watch-actions { gap: .35rem; }
+  .watch-actions button { min-height: 42px; padding-inline: .52rem; }
   #members { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
   #social { min-height: 230px; }
   .holiday.seasonal-panel { grid-template-columns: minmax(0,1fr); min-height: 0; gap: .4rem; }
