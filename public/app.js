@@ -2,13 +2,15 @@ import { initIntro, initSearchTyping } from './intro.js';
 import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
 import { Voice } from './voice.js?v=theater-social-4';
-import { theater } from './theater.js?v=theater-social-4';
+import { theater } from './theater.js?v=railway-1';
 import { openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=theater-social-4';
 
 const get = id => document.getElementById(id);
 const screen = get('screen');
 const watchDialog = get('watch-dialog');
-const providers = [
+const { licensedOnly } = await fetch('/api/config').then(response => response.json()).catch(() => ({ licensedOnly: true }));
+if (licensedOnly) document.documentElement.setAttribute('data-licensed-playback', '');
+const providers = licensedOnly ? [] : [
   { name: 'VidSrc · Primary', origin: 'https://vidsrc.sh', sync: true },
   { name: 'VidSrc · Mirror 1', origin: 'https://vidsrc2.ru', sync: true },
   { name: 'VidSrc · Mirror 2', origin: 'https://vidsrc.ir', sync: true },
@@ -97,7 +99,7 @@ function watchYouTube(element) {
     releaseYouTube = () => { clearInterval(timer); player.destroy(); };
   }).catch(() => {});
 }
-const syncAvailable = () => Boolean(current && (openFilmSources(current).length || (!isAnimeTitle(current) && !officialAnimeEpisode(current) && activeProvider.sync)));
+const syncAvailable = () => Boolean(current && (openFilmSources(current).length || (!isAnimeTitle(current) && !officialAnimeEpisode(current) && activeProvider?.sync)));
 let catalog;
 
 function send(message) {
@@ -241,9 +243,10 @@ function showPlayer(item) {
   else download.removeAttribute('href');
   const official = officialAnimeEpisode(item);
   const anime = isAnimeTitle(item) || Boolean(official);
-  select.disabled = anime;
-  select.hidden = anime;
-  document.querySelector('[for="server"]').hidden = anime;
+  const hasServers = !anime && (sources.length || providers.length);
+  select.disabled = !hasServers;
+  select.hidden = !hasServers;
+  document.querySelector('[for="server"]').hidden = !hasServers;
   select.replaceChildren(...(anime ? []
     : sources.length ? sources.map((source, index) => new Option(source.label, index))
     : providers.map((provider, index) => {
@@ -251,7 +254,7 @@ function showPlayer(item) {
     option.disabled = Boolean(provider.tmdb && !item.tmdb);
     return option;
   })));
-  if (activeProvider.tmdb && !item.tmdb) activeProvider = providers[0];
+  if (activeProvider?.tmdb && !item.tmdb) activeProvider = providers[0];
   if (!sources.length && !anime) select.value = providers.indexOf(activeProvider);
   const canChoose = !roomId || isHost();
   const nextButton = get('next-episode');
@@ -279,7 +282,7 @@ function mountFrame() {
   const official = officialAnimeEpisode(item);
   get('native-speed').hidden = !source || Boolean(roomId);
   const anime = isAnimeTitle(item) || Boolean(official);
-  get('player-help').hidden = Boolean(source || anime);
+  get('player-help').hidden = Boolean(source || anime || !activeProvider);
   get('retry-player').hidden = anime && !official;
   catalog.renderAnimeSources(item);
   const resume = roomId && shared?.media ? positionAt() : item.start || 0;
@@ -328,6 +331,10 @@ function mountFrame() {
     action.textContent = 'See viewing options';
     action.onclick = () => get('anime-sources').scrollIntoView({ block: 'start' });
     next.append(message, action);
+  } else if (!activeProvider) {
+    next = document.createElement('p');
+    next.className = 'watch-empty';
+    next.textContent = 'See the title details for licensed viewing options.';
   } else {
     const parts = [activeProvider.prefix || (activeProvider.sync ? 'embed' : ''), item.type,
       activeProvider.tmdb ? item.tmdb : item.id,
@@ -445,7 +452,7 @@ function recordPlayback(status, position, duration) {
 }
 
 window.addEventListener('message', event => {
-  if (!frame || !current || isAnimeTitle(current) || officialAnimeEpisode(current) || event.source !== frame.contentWindow || event.origin !== activeProvider.origin) return;
+  if (!frame || !current || isAnimeTitle(current) || officialAnimeEpisode(current) || event.source !== frame.contentWindow || event.origin !== activeProvider?.origin) return;
   let payload = event.data;
   if (typeof payload === 'string') {
     try { payload = JSON.parse(payload); } catch { return; }
@@ -453,7 +460,7 @@ window.addEventListener('message', event => {
   const data = payload?.type === 'PLAYER_EVENT' ? payload.data : null;
   if (!data) return;
   if (activeProvider.sync) recordPlayback(data.player_status, data.player_progress, data.player_duration);
-  else if (activeProvider.events === 'vidlink') {
+  else if (activeProvider?.events === 'vidlink') {
     const statuses = { play: 'playing', pause: 'paused', ended: 'completed', seeked: 'seeked', timeupdate: 'playing' };
     if (Object.hasOwn(statuses, data.event)) recordPlayback(statuses[data.event], data.currentTime, data.duration);
   }

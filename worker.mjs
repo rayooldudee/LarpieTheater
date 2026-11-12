@@ -1,3 +1,4 @@
+import { openMovies, officialAnimePrograms } from './public/program.js';
 import { download } from './downloads.mjs';
 import { oauth } from './oauth.mjs';
 import { media, tmdbTitle } from './media.mjs';
@@ -102,6 +103,8 @@ const privateHeaders = {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const licensedOnly = env.LICENSED_PLAYBACK_ONLY === '1';
+    const fallbackCatalog = feed => feed === 'movies' ? openMovies : officialAnimePrograms();
     const json = (body, status = 200) => Response.json(body, { status, headers: privateHeaders });
     const account = env.ACCOUNTS.getByName('accounts');
     const address = request.headers.get('CF-Connecting-IP') || 'unknown';
@@ -299,10 +302,18 @@ export default {
       return download(filmDownload[1], Number(filmDownload[2]));
     }
 
+    if (url.pathname === '/api/config' && request.method === 'GET') return json({ licensedOnly });
     if (url.pathname.startsWith('/api/media/')) {
       if (request.method !== 'GET') return json({}, 405);
       if (!await allowed(env.CATALOG_LIMIT)) return rateError();
-      if (!env.TMDB_READ_TOKEN) return json({ error: 'The media catalog is not configured.' }, 503);
+      if (!env.TMDB_READ_TOKEN) {
+        const path = url.pathname.slice('/api/media/'.length);
+        if (licensedOnly && ['spotlight', 'browse', 'top', 'upcoming', 'genre'].includes(path)) {
+          const feed = url.searchParams.get('type') === 'tv' || url.searchParams.get('section') === 'anime' ? 'shows' : 'movies';
+          return json({ items: fallbackCatalog(feed), more: false });
+        }
+        return json({ error: 'The media catalog is not configured.' }, 503);
+      }
       try {
         const key = new Request(url.origin + url.pathname + url.search);
         const cache = globalThis.caches?.default;
@@ -328,6 +339,10 @@ export default {
       if (!Object.hasOwn(feeds, feed) || !Number.isInteger(page) || page < 1 || page > (query ? 500 : 2500)) {
         return json({ error: 'Invalid catalog request.' }, 400);
       }
+      if (licensedOnly && !env.TMDB_READ_TOKEN) {
+        const items = page === 1 ? fallbackCatalog(feed).filter(item => item.title.toLowerCase().includes(query.toLowerCase())) : [];
+        return json({ items, more: false });
+      }
       if (query && !env.TMDB_READ_TOKEN) return json({ error: 'Search requires a TMDB token.' }, 503);
       try {
         if (query) return json(await search(query, page, env.TMDB_READ_TOKEN));
@@ -335,7 +350,7 @@ export default {
         const cache = globalThis.caches?.default;
         const cached = await cache?.match(cacheKey);
         if (cached) return json(await cached.json());
-        const data = await latest(feed, page).catch(error => {
+        const data = licensedOnly ? await latestFromTmdb(feed, page, env.TMDB_READ_TOKEN) : await latest(feed, page).catch(error => {
           if (!env.TMDB_READ_TOKEN) throw error;
           return latestFromTmdb(feed, page, env.TMDB_READ_TOKEN);
         });
@@ -358,7 +373,7 @@ export default {
     const secured = new Response(response.body, response);
     for (const [name, value] of Object.entries(privateHeaders)) secured.headers.set(name, value);
     secured.headers.set('Content-Security-Policy',
-      `default-src 'self'; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; style-src 'self'; img-src 'self' https://image.tmdb.org; frame-src https://www.youtube-nocookie.com https://vidsrc.sh https://vidsrc2.ru https://vidsrc.ir https://vidlink.pro https://vidfast.to https://watch.embed-api.stream; media-src 'self' https://video.blender.org https://upload.wikimedia.org; connect-src 'self' ${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`);
+      `default-src 'self'; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; style-src 'self'; img-src 'self' https://image.tmdb.org; frame-src https://www.youtube-nocookie.com${licensedOnly ? '' : ' https://vidsrc.sh https://vidsrc2.ru https://vidsrc.ir https://vidlink.pro https://vidfast.to https://watch.embed-api.stream'}; media-src 'self' https://video.blender.org https://upload.wikimedia.org; connect-src 'self' ${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`);
     if (url.protocol === 'https:') secured.headers.set('Strict-Transport-Security', 'max-age=31536000');
     secured.headers.set('Permissions-Policy', 'microphone=(self), camera=()');
     return secured;

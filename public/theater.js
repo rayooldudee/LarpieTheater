@@ -1721,13 +1721,15 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     feedback.setAttribute('role', 'status');
     const official = officialAnimeEpisode(item);
     const anime = isAnimeTitle(item);
-    const localWatch = !anime || Boolean(official);
+    const localWatch = Boolean(official || openFilmSources(item).length || (!anime && !document.documentElement.hasAttribute('data-licensed-playback')));
     if (anime) copy.append(el('p', localWatch ? 'Plays on Larpie' : 'Provider playback', 'playback-location'));
     actions.append(button(
-      saved?.state === 'watching' ? 'Continue Larping' : official ? 'Play official episode' : anime ? 'Viewing options' : 'Watch',
+      saved?.state === 'watching' ? 'Continue Larping' : official ? 'Play official episode' : localWatch ? 'Watch' : 'Viewing options',
       () => {
         if (localWatch) watchFromDetail(item, true);
-        else showExtra(item.title + ' · Where to watch', sourceGroups(item));
+        else if (anime) showExtra(item.title + ' · Where to watch', sourceGroups(item));
+        else if (item.watchLink && /^https:\/\/www\.themoviedb\.org\//.test(item.watchLink)) window.open(item.watchLink, '_blank', 'noopener,noreferrer');
+        else showExtra(item.title + ' · Where to watch', el('p', 'A licensed source is unavailable for this title.'));
       }, 'primary play-action'));
     if (item.trailer) actions.append(button('Trailer', () => {
       const trailer = el('iframe');
