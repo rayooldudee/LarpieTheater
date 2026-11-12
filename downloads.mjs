@@ -12,12 +12,16 @@ export async function download(request, id, index) {
     (index === 2 ? '480p' : '720p') + '.' + type.slice(6);
   const range = request.headers.get('Range');
   if (range && !/^bytes=(?:\d{1,14}-\d{0,14}|-\d{1,14})$/.test(range)) return new Response(null, { status: 416 });
+  const upstreamHeaders = new Headers({
+    'User-Agent': 'LarpieTheater/1.0 (https://github.com/rayooldudee/LarpieTheater)'
+  });
+  if (range) upstreamHeaders.set('Range', range);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   try {
     const upstream = await fetch(source.url, {
       method: request.method, redirect: 'error', signal: controller.signal,
-      headers: range ? { Range: range } : {}
+      headers: upstreamHeaders
     });
     if (upstream.status === 416) {
       const size = upstream.headers.get('Content-Range');
