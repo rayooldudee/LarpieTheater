@@ -8,9 +8,10 @@
 <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
 <link rel="alternate icon" href="/brand/favicon.ico">
 <link rel="apple-touch-icon" href="/brand/app-icon.png">
-<link rel="stylesheet" href="/style.css?v=theater-visual-3">
-<link rel="stylesheet" href="/cinema.css?v=theater-visual-3">
-<script type="module" src="/app.js?v=theater-visual-3"></script>
+<link rel="stylesheet" href="/style.css?v=theater-social-4">
+<link rel="stylesheet" href="/cinema.css?v=theater-social-4">
+<link rel="stylesheet" href="/social.css?v=theater-social-4">
+<script type="module" src="/app.js?v=theater-social-4"></script>
 </head>
 <body>
 <div id="theater-intro" aria-hidden="true">
@@ -24,20 +25,21 @@
     <button id="mobile-search" class="icon-control" type="button" aria-expanded="false" aria-controls="search-form" aria-label="Search titles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button>
     <form id="search-form" role="search">
       <button class="search-submit icon-control" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button>
-      <input id="query" type="search" aria-label="Search movies and shows" placeholder="Search titles" maxlength="120">
+      <input id="query" type="search" aria-label="Search movies and shows" placeholder="Search titles" maxlength="120"><span id="search-type" aria-hidden="true"></span>
       <button id="header-filters" class="icon-control" type="button" aria-label="Browse with filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16M9 5v4m6 1v4m-6 1v4"/></svg></button>
       <div id="search-suggestions" aria-label="Title suggestions" hidden></div>
     </form>
     <nav class="primary-nav" aria-label="Browse"><button data-page="movies" aria-label="Movies" title="Movies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg><span>Movies</span></button><button data-page="shows" aria-label="TV" title="TV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg><span>TV</span></button><button data-page="anime" aria-label="Anime" title="Anime"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6L12 2Zm7 14v5m-2.5-2.5h5"/></svg><span>Anime</span></button><button data-page="live" aria-label="Live TV" title="Live TV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h2m2 0v-5h2v5m3 0V9h2v9m3 0V5h2v13"/></svg><span>Live TV</span></button><button data-page="sports" aria-label="Sports" title="Sports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 8 3.8 2.8-1.5 4.5H9.7l-1.5-4.5L12 8Zm0 0V3m3.8 7.8 4.8-1.6m-6.3 6.1 3 4.1m-7.6-4.1-3 4.1m1.5-8.6L3.4 9.2"/></svg><span>Sports</span></button></nav>
     <div class="account-bar">
+      <button id="party-nav" class="header-party" type="button" aria-label="Watch party" title="Watch party"><span>Watch party</span></button>
       <button id="account-name" class="icon-control" aria-label="Open your profile" title="Your profile" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="2.8"/><path d="M6.6 18a5.7 5.7 0 0 1 10.8 0"/></svg></button>
       <button id="account" class="icon-control" aria-label="Sign in" title="Sign in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="2.8"/><path d="M6.6 18a5.7 5.7 0 0 1 10.8 0"/></svg></button>
       <details id="site-menu">
         <summary class="icon-control" aria-label="More options" title="More options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></summary>
         <div class="menu-popover">
           <button data-page="following">Following</button>
-          <button id="create-room">Start a watch party</button>
-          <button id="open-join">Join a watch party</button>
+          <button id="friends-nav">Friends</button>
+          <button id="replay-intro">Replay intro with sound</button>
           <button id="sign-out" hidden>Sign out</button>
         </div>
       </details>
@@ -67,14 +69,20 @@
 <p id="home-status" role="status" class="quiet wrap"></p>
 <dialog id="watch-dialog" aria-labelledby="watch-title">
 <section id="watch" aria-labelledby="watch-title" hidden>
-  <div class="watch-heading"><div><p class="eyebrow" id="room-label">PLAYER</p><h2 id="watch-title" tabindex="-1">Pick a title</h2></div><div class="actions"><button id="copy-room" hidden>Copy invite</button><button id="rotate-invite" hidden>Reset invite</button><button id="player-party" type="button">Watch party</button><button id="theater-mode" type="button" aria-pressed="false">Theater</button><button id="close-player">Close player</button></div></div>
+  <div class="watch-heading"><div><p class="eyebrow" id="room-label">PLAYER</p><h2 id="watch-title" tabindex="-1">Pick a title</h2></div><div class="actions"><button id="copy-room" hidden>Copy invite</button><button id="minimize-room" hidden>Browse titles</button><button id="rotate-invite" hidden>Reset invite</button><button id="player-party" type="button">Watch party</button><button id="theater-mode" type="button" aria-pressed="false">Theater</button><button id="close-player">Close player</button></div></div>
   <div class="watch-layout">
+    <aside id="party-members" aria-label="Watch party members" hidden>
+      <div class="party-channel"><strong>Screening room</strong><span>Voice &amp; video</span></div>
+      <p class="member-label">IN THE ROOM</p><ul id="members" aria-label="People in this room"></ul>
+      <div class="voice-controls"><button id="voice-join">Join voice</button><button id="mute" hidden>Mute</button><button id="deafen" hidden>Deafen</button><button id="enable-audio" hidden>Enable audio</button></div>
+      <p id="voice-status" role="status" class="quiet">Voice off</p><div id="voice-audio" hidden></div>
+    </aside>
     <div class="watch-main">
       <div id="screen"><p>Pick a title below to get started.</p></div>
       <form id="episode-form" class="player-controls" hidden><label>Season <input id="season" type="number" min="0" max="10000" value="1" required></label><label>Episode <input id="episode" type="number" min="1" max="10000" value="1" required></label><button>Open episode</button></form>
       <div id="source-row" class="player-controls" hidden>
         <label for="server">Server</label><select id="server"></select><button id="player-help" type="button">Audio &amp; dubs</button>
-        <button id="retry-player" type="button">Reload player</button>
+        <button id="retry-player" type="button">Reload</button><a id="player-download" class="button" hidden>Download</a>
         <label id="native-speed" hidden>Speed <select id="speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
         <button id="previous-episode" type="button" hidden>Previous episode</button>
         <button id="next-episode" type="button" hidden>Next episode</button>
@@ -94,10 +102,7 @@
       
     </div>
     <aside id="social" aria-label="Watch party chat" hidden>
-      <div class="social-head"><h3># room-chat</h3><span id="room-status" role="status" class="quiet"></span></div>
-      <p class="member-label">IN THE ROOM</p><ul id="members" aria-label="People in this room"></ul>
-      <div class="voice-controls"><button id="voice-join">Join voice</button><button id="mute" hidden>Mute</button><button id="deafen" hidden>Deafen</button><button id="enable-audio" hidden>Enable audio</button></div>
-      <p id="voice-status" role="status" class="quiet">Voice off</p><div id="voice-audio" hidden></div>
+      <div class="social-head"><h3><span aria-hidden="true">#</span> Party chat</h3><span id="room-status" role="status" class="quiet"></span></div>
       <div id="messages" role="log" aria-label="Messages" tabindex="0"></div>
       <form id="chat-form"><input id="chat" aria-label="Message" placeholder="Message the room" maxlength="500" required><button>Send</button></form>
     </aside>
@@ -150,12 +155,20 @@
     <label for="display">Display name</label><input id="display" maxlength="40">
     <label for="bio">Bio</label><textarea id="bio" maxlength="300" rows="3"></textarea>
     <div class="edit-images">
-      <div><label for="avatar-upload">Profile picture</label><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp"><label class="check"><input id="avatar-remove" type="checkbox"> Remove picture</label></div>
-      <div><label for="banner-upload">Banner</label><input id="banner-upload" type="file" accept="image/png,image/jpeg,image/webp"><label class="check"><input id="banner-remove" type="checkbox"> Remove banner</label></div>
+      <div><label for="avatar-upload">Profile picture</label><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp"><label class="check"><input id="avatar-remove" type="checkbox"> Remove picture</label><button id="avatar-reposition" type="button" hidden>Reposition current image</button><div id="avatar-crop" class="crop-editor" hidden>
+        <canvas tabindex="0" aria-label="Position profile picture with arrow keys"></canvas>
+        <label>Zoom <input type="range" min="100" max="300" value="100"></label>
+        <button type="button" data-fit aria-pressed="false">Fit whole image</button>
+      </div></div>
+      <div><label for="banner-upload">Banner</label><input id="banner-upload" type="file" accept="image/png,image/jpeg,image/webp"><label class="check"><input id="banner-remove" type="checkbox"> Remove banner</label><button id="banner-reposition" type="button" hidden>Reposition current image</button><div id="banner-crop" class="crop-editor" hidden>
+        <canvas tabindex="0" aria-label="Position banner with arrow keys"></canvas>
+        <label>Zoom <input type="range" min="100" max="300" value="100"></label>
+        <button type="button" data-fit aria-pressed="false">Fit whole image</button>
+      </div></div>
     </div>
     <label for="subtitles">Preferred subtitles</label><select id="subtitles"><option value="">Player default</option><option value="en">English</option><option value="es">Spanish</option><option value="ja">Japanese</option><option value="fr">French</option><option value="de">German</option><option value="pt">Portuguese</option></select>
     <div id="linked-signin" class="social-signin" hidden></div>
-    <label class="check"><input id="public-profile" type="checkbox"> Make my profile and lists public</label>
+    <label id="publish-legacy" class="check" hidden><input id="publish-profile" type="checkbox"> Publish my profile and lists</label>
     <p id="profile-status" class="quiet" role="status"></p><button class="primary">Save profile</button>
   </form>
 </dialog>
@@ -168,6 +181,16 @@
     <p id="auth-status" role="status" class="quiet"></p>
     <div class="actions"><button id="auth-submit" class="primary">Sign in</button><button id="auth-mode" type="button">Create an account</button></div>
   </form>
+</dialog>
+<dialog id="party-lobby" aria-labelledby="party-lobby-title">
+  <header class="dialog-heading"><h2 id="party-lobby-title">Watch party</h2><button type="button" data-close="party-lobby" aria-label="Close watch party options">×</button></header>
+  <div class="party-lobby-actions"><button id="create-room" class="primary">Start a party</button><button id="open-join">Join with a link</button></div>
+</dialog>
+<dialog id="friends-dialog" aria-labelledby="friends-heading">
+  <header class="dialog-heading"><h2 id="friends-heading">Friends</h2><button type="button" data-close="friends-dialog" aria-label="Close Friends">×</button></header>
+  <form id="friend-form"><label for="friend-name">Add by Larpie username</label><div><input id="friend-name" maxlength="25" placeholder="@username" required><button class="primary">Send request</button></div></form>
+  <p id="friends-status" role="status" class="quiet"></p>
+  <div id="friends-list"></div>
 </dialog>
 <dialog id="join-dialog">
   <form id="join-form">

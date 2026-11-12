@@ -71,7 +71,7 @@ export class Room {
   presence(members = this.members()) {
     this.broadcast({
       type: 'presence', host: members[0]?.id, owner: this.access()?.owner,
-      members: members.map(({ id, name, voice, muted }) => ({ id, name, voice, muted }))
+      members: members.map(({ id, name, voice, muted, deaf }) => ({ id, name, voice, muted, deaf: Boolean(deaf) }))
     }, members);
   }
 
@@ -163,7 +163,7 @@ export class Room {
     const [client, server] = Object.values(new WebSocketPair());
     const member = {
       id: crypto.randomUUID(), name: user, session, expires: Number(request.headers.get('X-Larpie-Expires')),
-      joined: Math.max(Date.now(), (members.at(-1)?.joined || 0) + 1), voice: false, muted: false, chatAt: 0, controlAt: 0, windowAt: 0, frames: 0
+      joined: Math.max(Date.now(), (members.at(-1)?.joined || 0) + 1), voice: false, muted: false, deaf: false, chatAt: 0, controlAt: 0, windowAt: 0, frames: 0
     };
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(member);
@@ -224,9 +224,10 @@ export class Room {
       this.broadcast({ type: 'chat', name: latest.name, text, at: now }, members);
     } else if (message.type === 'voice') {
       const voice = message.active === true;
-      const muted = voice && message.muted === true;
-      if (voice === latest.voice && muted === latest.muted) return;
-      socket.serializeAttachment({ ...latest, voice, muted });
+      const deaf = voice && message.deaf === true;
+      const muted = voice && (deaf || message.muted === true);
+      if (voice === latest.voice && muted === latest.muted && deaf === Boolean(latest.deaf)) return;
+      socket.serializeAttachment({ ...latest, voice, muted, deaf });
       this.presence();
     } else if (message.type === 'signal' && latest.voice) {
       const target = members.find(peer => peer.id === message.to && peer.voice && peer.id !== latest.id);

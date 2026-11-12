@@ -1,4 +1,5 @@
 import { profileSchema, profiles } from './profile.mjs';
+import { friendsSchema, friends } from './friends.mjs';
 import { discussionSchema, discussion } from './discussion.mjs';
 import { scryptSync, timingSafeEqual } from 'node:crypto';
 
@@ -44,6 +45,7 @@ export class Accounts {
       CREATE INDEX IF NOT EXISTS limits_expiry ON limits(until);
     `);
     this.sql.exec(profileSchema);
+    this.sql.exec(friendsSchema);
     this.sql.exec(discussionSchema);
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS oauth_flows (state TEXT PRIMARY KEY, proof TEXT NOT NULL, provider TEXT NOT NULL, redirect TEXT NOT NULL, nonce TEXT NOT NULL, verifier TEXT NOT NULL, session TEXT, expires INTEGER NOT NULL);
@@ -114,9 +116,10 @@ export class Accounts {
       return reply({ user: name }, 200, { 'Set-Cookie': cookie(fresh, sessionAge) });
     }
 
-    if (action.startsWith('profile/') || action.startsWith('discussion/')) {
+    if (action.startsWith('profile/') || action.startsWith('discussion/') || action.startsWith('friends/')) {
       const viewer = token && this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?',
         await digest(token), now).toArray()[0]?.name;
+      if (action.startsWith('friends/')) return friends(this.storage, request, viewer);
       return action.startsWith('discussion/') ? discussion(this.sql, request, viewer) : profiles(this.sql, request, viewer);
     }
 

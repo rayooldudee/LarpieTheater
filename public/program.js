@@ -117,13 +117,24 @@ export const animeServices = [
 
 export const officialAnime = [{
   id: '60572', tmdb: '60572', title: 'Pokémon', type: 'tv', language: 'ja', genres: [16], year: '1997',
-  episode: [1, 1], overview: 'Ash and Pikachu begin their journey through Kanto.',
+  episode: [1, 1], provider: 'Pokémon TV', audio: 'Dub', overview: 'Ash and Pikachu begin their journey through Kanto.',
   episodes: [
     ['Pokémon, I Choose You!', 'z3hMX65Khtg'],
     ['Pokémon Emergency!', 'h6LFdBPjbf4'],
     ['Ash Catches a Pokémon', 'ObtS79k2NM4']
   ]
+}, {
+  id: '35442', tmdb: '35442', title: 'Cardfight!! Vanguard', type: 'tv', language: 'ja', genres: [16], year: '2011',
+  provider: 'Bushiroad · CARDFIGHT Vanguard', audio: 'Dub', episodes: [
+    ['Episode 1', 'W-UQsVW4-MU']
+  ]
 }];
+
+const tmsPlaylists = {
+  '10926': 'PLj2Ugc-vxcWGJbICmPjp8DADICabaURqC',
+  '22310': 'PLj2Ugc-vxcWGDWFMIlD5i-gz3u2s4tMa-',
+  '80448': 'PLj2Ugc-vxcWHnPJDXLZMmBqVm37XnI06x'
+};
 
 const crunchyrollTitles = [
   ['The Apothecary Diaries', 'G3KHEVDJ7/the-apothecary-diaries', ['Sub', 'Dub']],
@@ -156,8 +167,8 @@ export function officialAnimeEpisode(item) {
   const series = officialAnime.find(entry => entry.id === (item.tmdb || item.id));
   const [season, episode] = item.episode?.length ? item.episode : [1, 1];
   if (season !== 1) return null;
-  const pokemon = series?.episodes[episode - 1];
-  if (pokemon) return { title: pokemon[0], id: pokemon[1], provider: 'Pokémon TV', audio: 'Dub' };
+  const officialEpisode = series?.episodes[episode - 1];
+  if (officialEpisode) return { title: officialEpisode[0], id: officialEpisode[1], provider: series.provider, audio: series.audio };
   const official = episode === 1 && gundamFor(item);
   return official ? { title: official.name, id: official.video, provider: 'Gundam Channel INTL', audio: 'Sub' } : null;
 }
@@ -169,6 +180,8 @@ export function animeViewingOptions(item) {
     url: 'https://www.youtube.com/watch?v=' + embedded.id, embedded: true });
   const release = crunchyrollTitles.find(([name]) => normalizeTitle(name) === normalizeTitle(item.title));
   if (release) options.push({ label: 'Crunchyroll', audio: release[2], url: 'https://www.crunchyroll.com/series/' + release[1] });
+  const playlist = tmsPlaylists[item.tmdb || item.id];
+  if (playlist) options.push({ label: 'Anime! On TMS · Official playlist', audio: [], url: 'https://www.youtube.com/playlist?list=' + playlist });
   const official = gundamFor(item);
   if (official) options.push({ label: 'Gundam Channel INTL · Full season', audio: ['Sub'],
     url: 'https://www.youtube.com/playlist?list=' + official.playlist });

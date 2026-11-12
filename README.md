@@ -29,9 +29,11 @@ The VidSrc options share a provider and support room controls. VidLink, VidFast,
 
 ## Profiles and libraries
 
-Sign in and select your username to edit your profile picture, banner, display name, and bio. New accounts start with public profiles, ratings, and watch lists. Turn sharing off in Edit profile. The exact resume position and your follows stay private. Follow a genre, franchise, actor, or director from the genre and title pages to see their work in Following. Continue Larping appears once a supported player reports progress .
+Sign in and select your username to edit your profile picture, banner, display name, and bio. New accounts start with public profiles, ratings, and watch lists. Previously private profiles keep that setting until their owners choose to publish. Use Edit profile to drag, fit, or zoom the picture and banner. The exact resume position and follows stay private. Find people by username in Friends to send and accept requests. Follow a genre, franchise, actor, or director from the genre and title pages to see their work in Following. Continue Larping shows the season, episode, and progress bar once a supported player reports progress. The title menu can remove an item or mark it complete. Ratings show Disliked, Liked, or Loved.
 
 The new profile tables initialize in the existing Accounts Durable Object when it starts. Update the existing Worker to keep the accounts and rooms you already have.
+
+Open Watch party from the main navigation. The participant list shows avatars and mute or deafen status. Browse titles without leaving the room and reopen it from the same button. Menu → Replay intro with sound plays the opening animation and cue.
 
 On managed ChromeOS, microphone policy and network rules can affect WebRTC or embedded video independently of the site. Text chat works when the room's WebSocket is reachable.
 
@@ -43,13 +45,13 @@ On managed ChromeOS, microphone policy and network rules can affect WebRTC or em
 - [Discord redesign](https://www.youtube.com/@juxtopposed) informed the separate member, voice, and conversation areas next to playback.
 - [VLC redesign](https://www.youtube.com/watch?v=ERFeOgqk324) informed the compact row of playback and source controls. The layout stacks on narrow screens.
 
-The current layout follows the supplied 1Shows desktop and phone reference for the header, feature artwork, rails, title view, and player. The supplied videos informed hierarchy and image overlays (Kole Jain, 0:56 and 8:29), artwork prominence and visible filter context (uxpeak, 0:49 and 11:46), compact search and playback (Juxtopposed’s Apple Music redesign, 7:36 and 18:40), keeping the main menu centered on content (Toxiquid, 2:28), and media-led title pages and filters beside results (Juxtopposed’s IMDb redesign, 7:51 and 11:23).
+The current layout follows the supplied 1Shows desktop and phone reference for the header, feature artwork, rails, title view, and player. Use the five supplied videos as the design reference for future updates. They informed hierarchy and image overlays (Kole Jain, 0:56 and 8:29), artwork prominence and visible filter context (uxpeak, 0:49 and 11:46), compact search and playback (Juxtopposed’s Apple Music redesign, 7:36 and 18:40), keeping the main menu centered on content (Toxiquid, 2:28), and media-led title pages and filters beside results (Juxtopposed’s IMDb redesign, 7:51 and 11:23).
 
 ## Anime and episode browsing
 
 Open `/anime` for seasonal discovery, a latest-episode shelf, a TMDB episode calendar, daily and weekly rankings, genre browsing and an A–Z title index. The calendar covers TMDB's listed dates for a selection of popular series and uses UTC. The index uses TMDB search and filters matches by the selected initial.
 
-Anime playback uses a dedicated source list. It embeds select uploads from Pokémon TV and Gundam Channel INTL and links to the rest of Gundam's official program while the promotion runs. Recent shows use verified provider links where available, including Crunchyroll for The Apothecary Diaries, Overgeared, and A Tale of the Secret Saint. Regional availability listings come from JustWatch via TMDB. Movie and TV servers never appear on anime playback screens. Episodes from external streaming services play on those services, where availability, subscriptions, and playback controls are managed by the provider.
+Anime playback uses a dedicated source list. It embeds select uploads from Pokémon TV, Gundam Channel INTL, and the official Cardfight!! Vanguard channel. Select series link to official TMS playlists when available. Recent shows use verified provider links where available, including Crunchyroll for The Apothecary Diaries, Overgeared, and A Tale of the Secret Saint. Regional availability listings come from JustWatch via TMDB. Movie and TV servers never appear on anime playback screens. Episodes from external streaming services play on those services, where availability, subscriptions, and playback controls are managed by the provider.
 
 Movies and TV have release windows, US streaming providers, studio search, multi-genre matching and media-specific filters. Series details include season art, a searchable episode list, dates, stills, and runtime where available. The player has theater mode, previous and next episodes, spoiler controls, and automatic advance when a supported source reports completion. Anime in-page progress uses the YouTube IFrame Player API. Intro skipping requires source-specific timing data, which the current providers do not supply.
 

@@ -38,6 +38,10 @@ export const profileSchema = `
     position REAL NOT NULL, duration REAL NOT NULL, complete INTEGER NOT NULL, stamp INTEGER NOT NULL,
     PRIMARY KEY (name, title_key, season, episode)
   );
+  CREATE TABLE IF NOT EXISTS larp_library_action (
+    name TEXT NOT NULL, title_key TEXT NOT NULL, stamp INTEGER NOT NULL,
+    PRIMARY KEY (name, title_key)
+  );
   CREATE TABLE IF NOT EXISTS larp_follow (
     name TEXT NOT NULL,
     kind TEXT NOT NULL,
@@ -77,7 +81,7 @@ function picture(value, maxSize) {
 
 function getProfile(sql, name) {
   return sql.exec('SELECT * FROM profiles WHERE name = ?', name).toArray()[0] || {
-    display: '', bio: '', public: 0, avatar: null, banner: null, subtitles: '', changed: 0
+    display: '', bio: '', public: 1, avatar: null, banner: null, subtitles: '', changed: 0
   };
 }
 
@@ -131,7 +135,7 @@ export async function profiles(sql, request, viewer) {
     const bio = trimmed(data.bio, 300);
     const subtitles = /^[a-z]{2}$/.test(data.subtitles || '') ? data.subtitles : '';
     sql.exec('INSERT OR REPLACE INTO profiles VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      viewer, display, bio, data.public === true ? 1 : 0, avatar, banner, subtitles, now);
+      viewer, display, bio, row.public || data.publish === true ? 1 : 0, avatar, banner, subtitles, now);
   } else if (action === 'follow') {
     const id = Number(data.id);
     if (!kinds.includes(data.kind) || !Number.isSafeInteger(id) || id <= 0) return error('Invalid follow.');
@@ -152,10 +156,12 @@ export async function profiles(sql, request, viewer) {
     if (data.wantOnly === true && previous?.state && previous.state !== 'want') return view(sql, viewer, viewer);
     if (data.playback === true) {
       if (item.type === 'tv' && item.episode.length !== 2) return error('Choose an episode first.');
-      if (!previous && sql.exec('SELECT count(*) AS total FROM larp_log WHERE name = ?', viewer).toArray()[0].total >= 500) {
+      if (!previous && sql.exec('SELECT count(*) AS total FROM larp_log WHERE name = ? AND (state IS NOT NULL OR rating IS NOT NULL)', viewer).toArray()[0].total >= 500) {
         return error('Your library is full.', 409);
       }
       const stamp = Math.min(now, Math.trunc(number(data.stamp))) || now;
+      const manual = sql.exec('SELECT stamp FROM larp_library_action WHERE name = ? AND title_key = ?', viewer, key).toArray()[0];
+      if (manual && stamp <= manual.stamp) return data.quiet ? json({ ok: true }) : view(sql, viewer, viewer);
       const duration = Math.min(86400, Math.max(0, number(data.duration)));
       const position = Math.min(duration || 86400, Math.max(0, number(data.position)));
       const complete = data.complete === true;
@@ -168,7 +174,7 @@ export async function profiles(sql, request, viewer) {
           complete = max(larp_playback.complete, excluded.complete), stamp = excluded.stamp
         WHERE excluded.stamp >= larp_playback.stamp RETURNING stamp
       `, viewer, key, season, episode, position, duration, Number(complete), stamp).toArray()[0];
-      if (!saved || (recent && recent > stamp)) return json({ ok: true });
+      if (!saved || (recent && recent > stamp)) return data.quiet ? json({ ok: true }) : view(sql, viewer, viewer);
       const total = Math.trunc(number(data.endedTotal));
       const completed = total > 0 && item.type === 'tv' ? sql.exec(
         'SELECT count(*) AS total FROM larp_playback WHERE name = ? AND title_key = ? AND season > 0 AND complete = 1', viewer, key
@@ -187,7 +193,7 @@ export async function profiles(sql, request, viewer) {
     if (data.remove === true) {
       sql.exec('DELETE FROM larp_log WHERE name = ? AND title_key = ?', viewer, key);
     } else {
-      if (!previous && sql.exec('SELECT count(*) AS total FROM larp_log WHERE name = ?', viewer).toArray()[0].total >= 500) {
+      if (!previous && sql.exec('SELECT count(*) AS total FROM larp_log WHERE name = ? AND (state IS NOT NULL OR rating IS NOT NULL)', viewer).toArray()[0].total >= 500) {
         return error('Remove a title before adding another.', 409);
       }
       if (Object.hasOwn(data, 'state') && data.state !== null && !states.includes(data.state)) return error('Invalid list.');
@@ -204,8 +210,15 @@ export async function profiles(sql, request, viewer) {
         officialOnly: item.officialOnly || savedItem?.officialOnly === true,
         episode: !Object.hasOwn(data, 'position') && !item.episode.length ? savedItem?.episode || [] : item.episode
       };
-      sql.exec('INSERT OR REPLACE INTO larp_log VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        viewer, key, JSON.stringify(stored), state, rating, position, duration, now);
+      if (Object.hasOwn(data, 'state')) {
+        sql.exec('INSERT OR REPLACE INTO larp_library_action VALUES (?, ?, ?)', viewer, key, now);
+        sql.exec('DELETE FROM larp_library_action WHERE name = ? AND stamp < ?', viewer, now - 86400000);
+      }
+      if (state === null && rating === null) sql.exec('DELETE FROM larp_log WHERE name = ? AND title_key = ?', viewer, key);
+      else {
+        sql.exec('INSERT OR REPLACE INTO larp_log VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          viewer, key, JSON.stringify(stored), state, rating, position, duration, now);
+      }
     }
   } else return error('Profile action not found.', 404);
   return view(sql, viewer, viewer);

@@ -1,6 +1,9 @@
-import { Voice } from './voice.js';
-import { theater } from './theater.js?v=theater-visual-3';
-import { openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=theater-visual-3';
+import { initIntro, initSearchTyping } from './intro.js';
+import { icon } from './icons.js';
+import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
+import { Voice } from './voice.js?v=theater-social-4';
+import { theater } from './theater.js?v=theater-social-4';
+import { openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=theater-social-4';
 
 const get = id => document.getElementById(id);
 const screen = get('screen');
@@ -18,6 +21,8 @@ let user;
 let authMode = 'login';
 let afterAuth;
 let roomId;
+let roomMinimized = false;
+const roomPeople = new Map();
 let roomInvite;
 const invitePattern = /^[a-f0-9]{32}\.[a-f0-9]{32}$/;
 let socket;
@@ -221,7 +226,7 @@ function showPlayer(item) {
   item = current;
   get('watch').hidden = false;
   get('player-party').hidden = Boolean(roomId);
-  if (!watchDialog.open) watchDialog.showModal();
+  if (!watchDialog.open && !roomMinimized) watchDialog.showModal();
   get('source-row').hidden = false;
   get('watch-title').textContent = item.title +
     (item.episode.length ? ' · S' + item.episode[0] + ' E' + item.episode[1] : '');
@@ -230,6 +235,10 @@ function showPlayer(item) {
   const select = get('server');
   nativeSource = 0;
   const sources = openFilmSources(item);
+  const download = get('player-download');
+  download.hidden = !sources.length;
+  if (sources.length) download.href = '/api/download/' + item.id + '/0';
+  else download.removeAttribute('href');
   const official = officialAnimeEpisode(item);
   const anime = isAnimeTitle(item) || Boolean(official);
   select.disabled = anime;
@@ -266,6 +275,7 @@ function mountFrame() {
   releaseYouTube = null;
   const item = current;
   const source = openFilmSources(item)[nativeSource];
+  if (source) get('player-download').href = '/api/download/' + item.id + '/' + nativeSource;
   const official = officialAnimeEpisode(item);
   get('native-speed').hidden = !source || Boolean(roomId);
   const anime = isAnimeTitle(item) || Boolean(official);
@@ -349,14 +359,19 @@ function mountFrame() {
 function choose(item, button) {
   if (isAnimeTitle(item)) item = { ...item, officialOnly: true };
   if (roomId && !isHost()) {
-    get('play-status').textContent = 'The room host chooses what plays.';
+    if (roomMinimized) get('home-status').textContent = 'The room host chooses what plays.';
+    else get('play-status').textContent = 'The room host chooses what plays.';
     get('watch-title').focus();
     return;
   }
   lastPlayed = button;
   if (roomId) {
     const media = item.type === 'tv' && !item.episode.length ? { ...item, episode: [1, 1] } : item;
-    send({ type: 'playback', media, position: 0, playing: false });
+    if (!send({ type: 'playback', media, position: 0, playing: false })) {
+      get(roomMinimized ? 'home-status' : 'play-status').textContent = 'Wait for the party to reconnect.';
+      return;
+    }
+    returnToParty();
   } else showPlayer(item);
   get('watch-title').focus();
 }
@@ -444,12 +459,53 @@ window.addEventListener('message', event => {
   }
 });
 
+function roomIdentityNodes() {
+  return [...watchDialog.querySelectorAll('.person-avatar[data-user], .person-label[data-user]')];
+}
+function paintRoomPeople() {
+  for (const node of roomIdentityNodes()) {
+    const person = roomPeople.get(node.dataset.user);
+    if (node.classList.contains('person-avatar')) paintAvatar(node, person?.avatar);
+    else node.textContent = person?.display || node.dataset.user;
+  }
+}
+function loadRoomPeople() {
+  const room = roomId;
+  const names = [...new Set(roomIdentityNodes().map(node => node.dataset.user))]
+    .filter(name => /^[a-z0-9_]{3,24}$/.test(name) && !roomPeople.has(name));
+  for (let i = 0; i < names.length; i += 20) {
+    const batch = names.slice(i, i + 20);
+    for (const name of batch) roomPeople.set(name, null);
+    api('/api/people?' + new URLSearchParams({ names: batch.join(',') })).then(data => {
+      if (roomId !== room) return;
+      for (const person of data.people) roomPeople.set(person.name, person);
+      paintRoomPeople();
+    }).catch(() => {});
+  }
+}
+function personName(name) {
+  const label = document.createElement('strong');
+  label.className = 'person-label';
+  label.dataset.user = name;
+  label.textContent = roomPeople.get(name)?.display || name;
+  return label;
+}
 function appendMessage(message) {
-  const line = document.createElement('p');
-  const name = document.createElement('span');
-  name.className = 'chat-name';
-  name.textContent = message.name;
-  line.append(name, document.createTextNode(message.text));
+  const line = document.createElement('article');
+  line.className = 'party-message';
+  const body = document.createElement('div');
+  const meta = document.createElement('div');
+  const time = document.createElement('time');
+  if (Number.isFinite(message.at)) {
+    const date = new Date(message.at);
+    time.dateTime = date.toISOString();
+    time.textContent = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date);
+  }
+  meta.append(personName(message.name), time);
+  const text = document.createElement('p');
+  text.textContent = message.text;
+  body.append(meta, text);
+  line.append(avatar(message.name, roomPeople.get(message.name)?.avatar), body);
   const log = get('messages');
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 50;
   log.append(line);
@@ -457,12 +513,20 @@ function appendMessage(message) {
   if (atBottom) log.scrollTop = log.scrollHeight;
 }
 
+function iconButton(control, glyph, label) {
+  control.replaceChildren(icon(glyph));
+  control.title = label;
+  control.setAttribute('aria-label', label);
+}
 function updateVoiceButtons() {
-  get('voice-join').textContent = voice.active ? 'Leave voice' : 'Join voice';
+  get('voice-join').textContent = voice.active ? 'Disconnect voice' : 'Join voice';
   get('mute').hidden = !voice.stream;
-  get('mute').textContent = voice.muted ? 'Unmute' : 'Mute';
+  iconButton(get('mute'), voice.muted || voice.deaf ? 'mute' : 'mic', voice.muted ? 'Unmute microphone' : 'Mute microphone');
+  get('mute').setAttribute('aria-pressed', String(voice.muted || voice.deaf));
+  get('mute').disabled = voice.deaf;
   get('deafen').hidden = !voice.active;
-  get('deafen').textContent = voice.deaf ? 'Undeafen' : 'Deafen';
+  iconButton(get('deafen'), voice.deaf ? 'deaf' : 'headphones', voice.deaf ? 'Undeafen' : 'Deafen');
+  get('deafen').setAttribute('aria-pressed', String(voice.deaf));
   get('enable-audio').hidden = !voice.active;
 }
 
@@ -494,6 +558,7 @@ function receive(event) {
     get('room-status').textContent = 'Connected';
     get('messages').replaceChildren();
     for (const line of message.history) appendMessage(line);
+    loadRoomPeople();
     applyRoomState(message);
   } else if (message.type === 'presence') {
     hostId = message.host;
@@ -502,8 +567,20 @@ function receive(event) {
     get('room-status').textContent = message.members.length + ' online';
     get('members').replaceChildren(...message.members.map(member => {
       const line = document.createElement('li');
-      line.textContent = member.name + (member.id === hostId ? ' · host' : '') +
-        (member.voice ? (member.muted ? ' · muted' : ' · mic on') : '');
+      const identity = document.createElement('div');
+      identity.append(personName(member.name));
+      const state = document.createElement('small');
+      state.textContent = member.id === hostId ? 'Host' : member.id === ownId ? 'You' : '';
+      if (state.textContent) identity.append(state);
+      const voiceBadge = document.createElement('span');
+      voiceBadge.className = member.muted || member.deaf ? 'member-voice muted' : 'member-voice';
+      const status = member.deaf ? 'Deafened' : member.muted ? 'Muted' : member.voice ? 'Voice connected' : 'Voice off';
+      voiceBadge.title = status;
+      voiceBadge.setAttribute('role', 'img');
+      voiceBadge.setAttribute('aria-label', status);
+      if (member.voice) voiceBadge.append(icon(member.deaf ? 'deaf' : member.muted ? 'mute' : 'mic'));
+      if (member.deaf) voiceBadge.append(icon('mute'));
+      line.append(avatar(member.name, roomPeople.get(member.name)?.avatar), identity, voiceBadge);
       if (owner && member.name !== user) {
         const kick = document.createElement('button');
         kick.type = 'button';
@@ -519,6 +596,7 @@ function receive(event) {
       }
       return line;
     }));
+    loadRoomPeople();
     if (isHost() && initialMedia && !shared?.media) {
       const media = initialMedia;
       initialMedia = null;
@@ -533,7 +611,7 @@ function receive(event) {
   } else if (message.type === 'invite') {
     updateInvite(message.invite);
     get('room-status').textContent = 'Invite updated';
-  } else if (message.type === 'chat') appendMessage(message);
+  } else if (message.type === 'chat') { appendMessage(message); loadRoomPeople(); }
   else if (message.type === 'signal') voice.signal(message.from, message.signal);
   else if (message.type === 'state') applyRoomState(message);
 }
@@ -574,12 +652,21 @@ function enterRoom(id, invite, media) {
   retryCount = 0;
   updateInvite(invite);
   get('watch').hidden = false;
-  if (!watchDialog.open) watchDialog.showModal();
+  if (!watchDialog.open && !roomMinimized) watchDialog.showModal();
   get('social').hidden = false;
+  get('party-members').hidden = false;
+  get('minimize-room').hidden = false;
+  get('party-nav').classList.add('party-active');
+  const pick = document.createElement('button');
+  pick.type = 'button';
+  pick.className = 'primary';
+  pick.textContent = 'Browse titles';
+  pick.onclick = () => get('minimize-room').click();
+  screen.replaceChildren(pick);
   get('player-party').hidden = true;
   get('copy-room').hidden = false;
   get('room-label').textContent = 'WATCH PARTY';
-  get('close-player').textContent = 'Leave room';
+  get('close-player').textContent = 'Leave party';
   get('watch-title').focus();
   connect(id);
 }
@@ -606,6 +693,11 @@ function leaveRoom() {
     if (url.hash.startsWith('#room=')) url.hash = '';
     history.replaceState(null, '', url);
   }
+  roomMinimized = false;
+  roomPeople.clear();
+  get('party-nav').classList.remove('party-active');
+  get('party-members').hidden = true;
+  get('minimize-room').hidden = true;
   roomId = roomInvite = ownId = hostId = shared = current = frame = initialMedia = null;
   get('watch').hidden = true;
   if (watchDialog.open) watchDialog.close();
@@ -624,8 +716,23 @@ function leaveRoom() {
   screen.replaceChildren(prompt);
 }
 
+function returnToParty() {
+  if (!roomId) return;
+  roomMinimized = false;
+  if (!watchDialog.open) watchDialog.showModal();
+  get('watch-title').focus();
+}
+get('minimize-room').onclick = () => {
+  if (!roomId) return;
+  roomMinimized = true;
+  watchDialog.close();
+  get('party-nav').focus();
+};
+get('party-nav').prepend(icon('users'));
+get('party-nav').onclick = () => roomId ? returnToParty() : get('party-lobby').showModal();
 get('player-party').onclick = get('create-room').onclick = () => {
   get('site-menu').open = false;
+  if (get('party-lobby').open) get('party-lobby').close();
   requireAccount(async () => {
   get('create-room').disabled = true;
   try {
@@ -638,6 +745,7 @@ get('player-party').onclick = get('create-room').onclick = () => {
 };
 get('open-join').onclick = () => {
   get('site-menu').open = false;
+  if (get('party-lobby').open) get('party-lobby').close();
   get('join-status').textContent = '';
   get('join-dialog').showModal();
 };
@@ -671,7 +779,7 @@ watchDialog.addEventListener('cancel', event => {
 get('close-player').onclick = () => {
   leaveRoom();
   if (lastPlayed?.isConnected) lastPlayed.focus();
-  else get('site-menu').querySelector('summary').focus();
+  else get('party-nav').focus();
 };
 get('chat-form').onsubmit = event => {
   event.preventDefault();
@@ -692,7 +800,14 @@ get('mute').onclick = () => { voice.mute(); updateVoiceButtons(); };
 get('deafen').onclick = () => { voice.deafen(); updateVoiceButtons(); };
 get('enable-audio').onclick = () => voice.enableAudio();
 
-catalog = theater({ api, play: choose, requireAccount, inRoom: () => Boolean(roomId) });
+document.addEventListener('dragstart', event => {
+  if (event.target instanceof HTMLImageElement) event.preventDefault();
+});
+initIntro();
+initSearchTyping();
+const openFriends = friendsDialog(api, requireAccount);
+get('friends-nav').onclick = () => openFriends();
+catalog = theater({ api, play: choose, requireAccount, inRoom: () => Boolean(roomId), openFriends });
 addEventListener('pagehide', () => catalog.flushPlayback(true));
 document.addEventListener('visibilitychange', () => { if (document.hidden) catalog.flushPlayback(true); });
 get('mobile-search').onclick = () => {

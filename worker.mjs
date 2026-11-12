@@ -1,3 +1,4 @@
+import { download } from './downloads.mjs';
 import { oauth } from './oauth.mjs';
 import { media, tmdbTitle } from './media.mjs';
 export { Accounts } from './accounts.mjs';
@@ -204,6 +205,30 @@ export default {
       return json({ iceServers, relay: false });
     }
 
+    if (url.pathname === '/api/friends' || url.pathname === '/api/people') {
+      const write = request.method === 'POST' && url.pathname === '/api/friends';
+      if (request.method !== 'GET' && !write) return json({}, 405);
+      if (!await allowed(write ? env.ACCOUNT_LIMIT : env.CATALOG_LIMIT)) return rateError();
+      const headers = { Cookie: request.headers.get('Cookie') || '', 'Content-Type': 'application/json' };
+      const init = { method: request.method, headers };
+      if (write) {
+        const reader = request.body?.getReader();
+        if (!reader) return json({ error: 'Missing friend action.' }, 400);
+        const chunks = [];
+        let size = 0;
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          size += value.byteLength;
+          if (size > 2048) { await reader.cancel(); return json({ error: 'Invalid friend action.' }, 413); }
+          chunks.push(value);
+        }
+        init.body = new Blob(chunks);
+      }
+      const result = await account.fetch('https://accounts/friends/' + (url.pathname === '/api/people' ? 'people' : 'list') + url.search, init);
+      return json(await result.json(), result.status);
+    }
+
     const comments = url.pathname.match(/^\/api\/discussion\/((?:movie|tv):\d{1,12})$/);
     if (comments) {
       if (!['GET', 'POST'].includes(request.method)) return json({}, 405);
@@ -265,6 +290,13 @@ export default {
         body: new Blob(chunks)
       });
       return json(await result.json(), result.status);
+    }
+
+    const filmDownload = url.pathname.match(/^\/api\/download\/(tt\d{1,12})\/([0-2])$/);
+    if (filmDownload) {
+      if (!['GET','HEAD'].includes(request.method)) return json({}, 405);
+      if (!await allowed(env.CATALOG_LIMIT)) return rateError();
+      return download(request, filmDownload[1], Number(filmDownload[2]));
     }
 
     if (url.pathname.startsWith('/api/media/')) {

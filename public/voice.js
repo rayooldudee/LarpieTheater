@@ -30,21 +30,29 @@ export class Voice {
     this.stream = stream;
     this.active = true;
     this.muted = !stream;
-    this.send({ type: 'voice', active: true, muted: this.muted });
+    this.announce();
     this.status(stream ? (ice.relay ? 'Mic on · relay available' : 'Mic on · direct connection') : 'Listening only · microphone unavailable');
   }
 
   mute() {
     if (!this.stream) return;
     this.muted = !this.muted;
-    for (const track of this.stream.getTracks()) track.enabled = !this.muted;
-    this.send({ type: 'voice', active: true, muted: this.muted });
+    for (const track of this.stream.getTracks()) track.enabled = !this.muted && !this.deaf;
+    this.announce();
     this.status(this.muted ? 'Microphone muted' : 'Microphone on');
   }
 
+  announce() {
+    this.send({ type: 'voice', active: this.active, muted: this.muted || this.deaf, deaf: this.deaf });
+  }
+
   deafen() {
+    if (!this.active) return;
     this.deaf = !this.deaf;
     for (const { audio } of this.peers.values()) audio.muted = this.deaf;
+    for (const track of this.stream?.getAudioTracks() || []) track.enabled = !this.muted && !this.deaf;
+    this.announce();
+    this.status(this.deaf ? 'Deafened' : this.muted ? 'Microphone muted' : 'Microphone on');
   }
 
   drop(id) {
