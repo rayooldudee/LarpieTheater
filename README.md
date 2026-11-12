@@ -45,9 +45,13 @@ On managed ChromeOS, microphone policy and network rules can affect WebRTC or em
 
 ## Anime and episode browsing
 
-Open `/anime` for Japanese-animation browsing, including airing, upcoming, completed, top-rated and film views. Its search stays within anime. The featured Pokémon episodes are embedded from the official Pokémon TV channel. Where-to-watch results show regional provider listings, with JustWatch attribution. In-page rights and availability vary by title.
+Open `/anime` for seasonal discovery, a latest-episode shelf, a TMDB episode calendar, daily and weekly rankings, genre browsing and an A–Z title index. The calendar covers TMDB's listed dates for a selection of popular series and uses UTC. The index uses TMDB search and filters matches by the selected initial.
 
-Movie and TV catalog tabs offer genre, year, language, sort and rating filters. TV title details include the TMDB season and episode list, with dates, stills and runtime when available. Watch Next, reload, and source switching are available in the player. The three existing open films now include the credited Wikimedia Commons 720p and 480p variants from the reconstruction alongside the Blender Studio source.
+Anime playback uses a dedicated source list. It embeds select uploads from Pokémon TV and Gundam Channel INTL and links to the rest of Gundam's official program while the promotion runs. Recent shows use verified provider links where available, including Crunchyroll for The Apothecary Diaries, Overgeared, and A Tale of the Secret Saint. Regional availability listings come from JustWatch via TMDB. Movie and TV servers never appear on anime playback screens. Episodes from external streaming services play on those services, where availability, subscriptions, and playback controls are managed by the provider.
+
+Movies and TV have release windows, US streaming providers, studio search, multi-genre matching and media-specific filters. Series details include season art, a searchable episode list, dates, stills, and runtime where available. The player has theater mode, previous and next episodes, spoiler controls, and automatic advance when a supported source reports completion. Anime in-page progress uses the YouTube IFrame Player API. Intro skipping requires source-specific timing data, which the current providers do not supply.
+
+Movie and TV details include trailers, still galleries, cast and voice credits, person biographies, and TMDB reviews where available. Open films have a download menu with the credited Blender Studio and Wikimedia Commons variants. Accounts can post, reply, vote, and delete their own posts in title discussions. Guest visitors can read discussions.
 
 ## Social sign-in setup
 

@@ -106,10 +106,12 @@ export const openFilmSources = item => {
 };
 
 export const animeServices = [
-  ['Crunchyroll', 'Seasonal simulcasts and dubs', 'https://www.crunchyroll.com/videos/popular'],
+  ['Crunchyroll', 'Current simulcasts and English dubs', 'https://www.crunchyroll.com/simulcasts'],
   ['HIDIVE', 'Seasonal series and exclusive anime', 'https://www.hidive.com/'],
   ['Tubi', 'Free, ad-supported anime', 'https://tubitv.com/category/anime'],
   ['RetroCrush', 'Classic anime', 'https://www.retrocrush.tv/'],
+  ['Gundam Channel INTL', 'Official full seasons with subtitles', 'https://en.gundam-official.com/feature/gwoy/'],
+  ['TMS Entertainment', 'Official weekly episodes and films', 'https://tmsanime.com/anime-on-tms-official-channel'],
   ['Pokémon TV', 'Official full episodes', 'https://www.youtube.com/@OfficialPokemonTV']
 ];
 
@@ -123,8 +125,47 @@ export const officialAnime = [{
   ]
 }];
 
+const crunchyrollTitles = [
+  ['The Apothecary Diaries', 'G3KHEVDJ7/the-apothecary-diaries', ['Sub', 'Dub']],
+  ['Overgeared', 'GT00384004/overgeared', ['Sub', 'Dub']],
+  ['A Tale of the Secret Saint', 'GT00371633/a-tale-of-the-secret-saint', ['Sub']]
+];
+const gundamUntil = '2027-03-31T23:59:59Z';
+const gundam = [
+  { title: 'Mobile Suit Gundam: The Witch from Mercury', video: '2B_njMCRCvU', playlist: 'PLWjd5-5xOmvw', name: 'The Witch from Mercury · Episode 1' },
+  { title: 'Mobile Suit Gundam Unicorn RE:0096', video: 'a6TYcRGvLGE', playlist: 'PLAKqAsKfNksU', name: 'Departure 0096' }
+];
+const normalizeTitle = name => (name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const gundamFor = item => new Date() <= new Date(gundamUntil)
+  ? gundam.find(series => normalizeTitle(series.title) === normalizeTitle(item.title))
+  : null;
+export const isAnimeTitle = item => Boolean(item?.officialOnly || (
+  item?.language === 'ja' && item?.genres?.includes(16)
+));
+
 export function officialAnimeEpisode(item) {
+  if (item?.type !== 'tv') return null;
   const series = officialAnime.find(entry => entry.id === (item.tmdb || item.id));
   const [season, episode] = item.episode?.length ? item.episode : [1, 1];
-  return season === 1 ? series?.episodes[episode - 1] : null;
+  if (season !== 1) return null;
+  const pokemon = series?.episodes[episode - 1];
+  if (pokemon) return { title: pokemon[0], id: pokemon[1], provider: 'Pokémon TV', audio: 'Dub' };
+  const official = episode === 1 && gundamFor(item);
+  return official ? { title: official.name, id: official.video, provider: 'Gundam Channel INTL', audio: 'Sub' } : null;
+}
+
+export function animeViewingOptions(item) {
+  const options = [];
+  const embedded = officialAnimeEpisode(item);
+  if (embedded) options.push({ label: embedded.provider, audio: [embedded.audio],
+    url: 'https://www.youtube.com/watch?v=' + embedded.id, embedded: true });
+  const release = crunchyrollTitles.find(([name]) => normalizeTitle(name) === normalizeTitle(item.title));
+  if (release) options.push({ label: 'Crunchyroll', audio: release[2], url: 'https://www.crunchyroll.com/series/' + release[1] });
+  const official = gundamFor(item);
+  if (official) options.push({ label: 'Gundam Channel INTL · Full season', audio: ['Sub'],
+    url: 'https://www.youtube.com/playlist?list=' + official.playlist });
+  if (item.watchLink && /^https:\/\/www\.themoviedb\.org\//.test(item.watchLink)) {
+    options.push({ label: 'US streaming availability', audio: [], url: item.watchLink });
+  }
+  return options;
 }

@@ -14,7 +14,7 @@ function validMedia(value) {
       (value.type === 'movie' && value.episode.length) ||
       value.episode.some(n => !Number.isInteger(n) || n < 0 || n > 10000)) return null;
   return {
-    type: value.type, id: value.id, title: value.title.slice(0, 160), episode: value.episode,
+    type: value.type, id: value.id, title: value.title.slice(0, 160), episode: value.episode, officialOnly: value.officialOnly === true,
     tmdb: typeof value.tmdb === 'string' && /^\d{1,12}$/.test(value.tmdb) ? value.tmdb : null
   };
 }

@@ -204,6 +204,30 @@ export default {
       return json({ iceServers, relay: false });
     }
 
+    const comments = url.pathname.match(/^\/api\/discussion\/((?:movie|tv):\d{1,12})$/);
+    if (comments) {
+      if (!['GET', 'POST'].includes(request.method)) return json({}, 405);
+      if (!await allowed(request.method === 'POST' ? env.ACCOUNT_LIMIT : env.CATALOG_LIMIT)) return rateError();
+      const headers = { Cookie: request.headers.get('Cookie') || '', 'Content-Type': 'application/json' };
+      const init = { method: request.method, headers };
+      if (request.method === 'POST') {
+        const reader = request.body?.getReader();
+        if (!reader) return json({ error: 'Missing comment data.' }, 400);
+        const chunks = [];
+        let size = 0;
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          size += value.byteLength;
+          if (size > 8192) { await reader.cancel(); return json({ error: 'Comment data is too large.' }, 413); }
+          chunks.push(value);
+        }
+        init.body = new Blob(chunks);
+      }
+      const result = await account.fetch('https://accounts/discussion/' + comments[1] + url.search, init);
+      return json(await result.json(), result.status);
+    }
+
     const profile = url.pathname.match(/^\/api\/profile\/(me|[a-z0-9_]{3,24})(?:\/(avatar|banner))?$/);
     if (profile) {
       if (request.method !== 'GET') return json({}, 405);
@@ -302,7 +326,7 @@ export default {
     const secured = new Response(response.body, response);
     for (const [name, value] of Object.entries(privateHeaders)) secured.headers.set(name, value);
     secured.headers.set('Content-Security-Policy',
-      `default-src 'self'; style-src 'self'; img-src 'self' https://image.tmdb.org; frame-src https://www.youtube-nocookie.com https://vidsrc.sh https://vidsrc2.ru https://vidsrc.ir https://vidlink.pro https://vidfast.to https://watch.embed-api.stream; media-src 'self' https://video.blender.org https://upload.wikimedia.org; connect-src 'self' ${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`);
+      `default-src 'self'; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; style-src 'self'; img-src 'self' https://image.tmdb.org; frame-src https://www.youtube-nocookie.com https://vidsrc.sh https://vidsrc2.ru https://vidsrc.ir https://vidlink.pro https://vidfast.to https://watch.embed-api.stream; media-src 'self' https://video.blender.org https://upload.wikimedia.org; connect-src 'self' ${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`);
     if (url.protocol === 'https:') secured.headers.set('Strict-Transport-Security', 'max-age=31536000');
     secured.headers.set('Permissions-Policy', 'microphone=(self), camera=()');
     return secured;

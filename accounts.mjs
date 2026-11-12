@@ -1,4 +1,5 @@
 import { profileSchema, profiles } from './profile.mjs';
+import { discussionSchema, discussion } from './discussion.mjs';
 import { scryptSync, timingSafeEqual } from 'node:crypto';
 
 const sessionAge = 7 * 86400;
@@ -43,6 +44,7 @@ export class Accounts {
       CREATE INDEX IF NOT EXISTS limits_expiry ON limits(until);
     `);
     this.sql.exec(profileSchema);
+    this.sql.exec(discussionSchema);
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS oauth_flows (state TEXT PRIMARY KEY, proof TEXT NOT NULL, provider TEXT NOT NULL, redirect TEXT NOT NULL, nonce TEXT NOT NULL, verifier TEXT NOT NULL, session TEXT, expires INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS oauth_identities (provider TEXT NOT NULL, subject TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (provider, subject));
@@ -112,10 +114,10 @@ export class Accounts {
       return reply({ user: name }, 200, { 'Set-Cookie': cookie(fresh, sessionAge) });
     }
 
-    if (action.startsWith('profile/')) {
+    if (action.startsWith('profile/') || action.startsWith('discussion/')) {
       const viewer = token && this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?',
         await digest(token), now).toArray()[0]?.name;
-      return profiles(this.sql, request, viewer);
+      return action.startsWith('discussion/') ? discussion(this.sql, request, viewer) : profiles(this.sql, request, viewer);
     }
 
     if (action === 'register-room') {

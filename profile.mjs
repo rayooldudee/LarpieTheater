@@ -58,7 +58,7 @@ function safeMedia(value) {
   const episode = Array.isArray(value.episode) && value.episode.length === 2 && value.type === 'tv' &&
     value.episode.every(n => Number.isInteger(n) && n >= 0 && n <= 10000) ? value.episode : [];
   return {
-    id, tmdb: tmdb || null, type: value.type, title, episode,
+    id, tmdb: tmdb || null, type: value.type, title, episode, officialOnly: value.officialOnly === true,
     year: /^\d{4}$/.test(value.year || '') ? String(value.year) : '',
     poster: image(value.poster), backdrop: image(value.backdrop),
     genres: Array.isArray(value.genres) ? value.genres.filter(n => Number.isInteger(n) && n > 0 && n < 100000).slice(0, 12) : []
@@ -179,7 +179,7 @@ export async function profiles(sql, request, viewer) {
         next.every(value => Number.isInteger(value) && value >= 1 && value <= 10000);
       const before = previous && JSON.parse(previous.item);
       const stored = { ...item, poster: item.poster || before?.poster || null, backdrop: item.backdrop || before?.backdrop || null,
-        genres: item.genres.length ? item.genres : before?.genres || [], episode: hasNext ? next : item.episode };
+        genres: item.genres.length ? item.genres : before?.genres || [], officialOnly: item.officialOnly || before?.officialOnly === true, episode: hasNext ? next : item.episode };
       sql.exec('INSERT OR REPLACE INTO larp_log VALUES (?, ?, ?, ?, ?, ?, ?, ?)', viewer, key, JSON.stringify(stored),
         finished ? 'watched' : 'watching', previous?.rating ?? null, hasNext ? 0 : position, hasNext ? 0 : duration, now);
       return data.quiet === true ? json({ ok: true }) : view(sql, viewer, viewer);
@@ -201,6 +201,7 @@ export async function profiles(sql, request, viewer) {
       const stored = { ...item,
         poster: item.poster || savedItem?.poster || null, backdrop: item.backdrop || savedItem?.backdrop || null,
         genres: item.genres.length ? item.genres : savedItem?.genres || [],
+        officialOnly: item.officialOnly || savedItem?.officialOnly === true,
         episode: !Object.hasOwn(data, 'position') && !item.episode.length ? savedItem?.episode || [] : item.episode
       };
       sql.exec('INSERT OR REPLACE INTO larp_log VALUES (?, ?, ?, ?, ?, ?, ?, ?)',

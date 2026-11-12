@@ -8,8 +8,8 @@
 <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
 <link rel="alternate icon" href="/brand/favicon.ico">
 <link rel="apple-touch-icon" href="/brand/app-icon.png">
-<link rel="stylesheet" href="/style.css?v=anime-discovery-1">
-<script type="module" src="/app.js?v=anime-discovery-1"></script>
+<link rel="stylesheet" href="/style.css?v=anime-calendar-2">
+<script type="module" src="/app.js?v=anime-calendar-2"></script>
 </head>
 <body>
 <div id="theater-intro" aria-hidden="true">
@@ -30,7 +30,7 @@
       <button data-page="following">Following</button>
     </nav>
     <button id="mobile-search" type="button" aria-expanded="false" aria-controls="search-form" aria-label="Search titles">⌕</button>
-    <form id="search-form" role="search"><input id="query" type="search" aria-label="Search movies and shows" placeholder="Search titles" maxlength="120"><button class="icon-button" aria-label="Search">⌕</button></form>
+    <form id="search-form" role="search"><input id="query" type="search" aria-label="Search movies and shows" placeholder="Search titles" maxlength="120"><button class="icon-button" aria-label="Search">⌕</button><div id="search-suggestions" aria-label="Title suggestions" hidden></div></form>
     <div class="account-bar"><button id="account-name" hidden></button><button id="account">Sign in</button><button id="sign-out" hidden>Sign out</button></div>
   </div>
 </header>
@@ -61,7 +61,7 @@
 </div>
 <div class="wrap content">
 <section id="watch" aria-labelledby="watch-title" hidden>
-  <div class="watch-heading"><div><p class="eyebrow" id="room-label">PLAYER</p><h2 id="watch-title" tabindex="-1">Pick a title</h2></div><div class="actions"><button id="copy-room" hidden>Copy invite</button><button id="rotate-invite" hidden>Reset invite</button><button id="close-player">Close player</button></div></div>
+  <div class="watch-heading"><div><p class="eyebrow" id="room-label">PLAYER</p><h2 id="watch-title" tabindex="-1">Pick a title</h2></div><div class="actions"><button id="copy-room" hidden>Copy invite</button><button id="rotate-invite" hidden>Reset invite</button><button id="theater-mode" type="button" aria-pressed="false">Theater</button><button id="close-player">Close player</button></div></div>
   <div class="watch-layout">
     <div class="watch-main">
       <div id="screen"><p>Pick a title below to get started.</p></div>
@@ -70,12 +70,20 @@
         <label for="server">Server</label><select id="server"></select><button id="player-help" type="button">Audio &amp; dubs</button>
         <button id="retry-player" type="button">Reload player</button>
         <label id="native-speed" hidden>Speed <select id="speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+        <button id="previous-episode" type="button" hidden>Previous episode</button>
         <button id="next-episode" type="button" hidden>Next episode</button>
         <button id="sync" hidden>Sync to host</button>
         <button id="play-toggle" hidden>Play together</button>
         <button id="rewind" hidden>−10s</button>
         <button id="forward" hidden>+10s</button>
       </div>
+      <div id="playback-options" class="player-controls" hidden>
+        <label class="check"><input id="autoplay" type="checkbox"> Autoplay</label>
+        <label class="check"><input id="auto-next" type="checkbox"> Auto-next</label>
+        <label class="check"><input id="spoiler-mode" type="checkbox"> Hide episode spoilers</label>
+      </div>
+      <div id="anime-sources" hidden></div>
+      <div id="player-episodes" hidden></div>
       <p id="play-status" class="quiet" role="status"></p>
     </div>
     <aside id="social" aria-label="Watch party chat" hidden>
@@ -119,6 +127,10 @@
 <dialog id="title-dialog" class="title-dialog" aria-label="Title details">
   <button class="close-float" type="button" data-close="title-dialog" aria-label="Close title details">×</button>
   <div id="title-content"></div>
+</dialog>
+<dialog id="media-extra-dialog" class="media-extra-dialog" aria-labelledby="media-extra-title">
+  <header class="dialog-heading"><h2 id="media-extra-title"></h2><button type="button" data-close="media-extra-dialog" aria-label="Close details">×</button></header>
+  <div id="media-extra-content"></div>
 </dialog>
 <dialog id="profile-dialog" aria-labelledby="edit-heading">
   <form id="profile-form">

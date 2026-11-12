@@ -1,6 +1,6 @@
 import { Voice } from './voice.js';
-import { theater } from './theater.js?v=anime-discovery-1';
-import { openFilmSources, officialAnimeEpisode } from './program.js?v=anime-discovery-1';
+import { theater } from './theater.js?v=anime-calendar-2';
+import { openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=anime-calendar-2';
 
 const get = id => document.getElementById(id);
 const screen = get('screen');
@@ -36,7 +36,62 @@ let suppressUntil = 0;
 let lastHostUpdate = 0;
 let initialMedia;
 let nativeSource = 0;
-const syncAvailable = () => Boolean(current && (openFilmSources(current).length || (!officialAnimeEpisode(current) && activeProvider.sync)));
+let youtubeAPI;
+let releaseYouTube;
+for (const id of ['autoplay', 'auto-next', 'spoiler-mode']) {
+  const checkbox = get(id);
+  try { checkbox.checked = localStorage.getItem('larpie:' + id) === '1'; } catch {}
+  checkbox.onchange = () => {
+    try { localStorage.setItem('larpie:' + id, checkbox.checked ? '1' : '0'); } catch {}
+    if (id === 'spoiler-mode') get('watch').classList.toggle('hide-spoilers', checkbox.checked);
+  };
+}
+get('watch').classList.toggle('hide-spoilers', get('spoiler-mode').checked);
+get('theater-mode').onclick = () => {
+  const enabled = get('watch').classList.toggle('theater-mode');
+  get('theater-mode').setAttribute('aria-pressed', String(enabled));
+};
+
+function loadYouTubeAPI() {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (!youtubeAPI) youtubeAPI = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://www.youtube.com/iframe_api';
+    const timeout = setTimeout(() => reject(new Error('YouTube controls could not load.')), 8000);
+    script.onerror = () => { clearTimeout(timeout); reject(new Error('YouTube controls could not load.')); };
+    window.onYouTubeIframeAPIReady = () => { clearTimeout(timeout); resolve(window.YT); };
+    document.head.append(script);
+  });
+  return youtubeAPI;
+}
+
+function watchYouTube(element) {
+  loadYouTubeAPI().then(YT => {
+    if (frame !== element) return;
+    let timer;
+    let hadPlayback = false;
+    const emit = (target, status) => {
+      if (frame !== element || !hadPlayback) return;
+      recordPlayback(status, target.getCurrentTime(), target.getDuration());
+    };
+    const player = new YT.Player(element, { events: {
+      onStateChange({ data, target }) {
+        clearInterval(timer);
+        if (data === YT.PlayerState.PLAYING) {
+          hadPlayback = true;
+          emit(target, 'playing');
+          timer = setInterval(() => emit(target, 'playing'), 5000);
+        } else if (data === YT.PlayerState.PAUSED) emit(target, 'paused');
+        else if (data === YT.PlayerState.ENDED) emit(target, 'completed');
+      },
+      onError() {
+        if (frame === element) get('play-status').textContent = 'This upload is unavailable in the embedded player. Use the official provider link below.';
+      }
+    } });
+    releaseYouTube = () => { clearInterval(timer); player.destroy(); };
+  }).catch(() => {});
+}
+const syncAvailable = () => Boolean(current && (openFilmSources(current).length || (!isAnimeTitle(current) && !officialAnimeEpisode(current) && activeProvider.sync)));
 let catalog;
 
 function send(message) {
@@ -50,7 +105,8 @@ function send(message) {
 const voice = new Voice(send, message => { get('voice-status').textContent = message; });
 const isHost = () => Boolean(ownId && ownId === hostId);
 const positionAt = () => shared ? shared.position + (shared.playing ? Math.max(0, Date.now() + clockOffset - shared.at) / 1000 : 0) : 0;
-const sameMedia = (a, b) => a?.type === b?.type && a?.id === b?.id && a?.episode.join('/') === b?.episode.join('/');
+const sameMedia = (a, b) => a?.type === b?.type && a?.id === b?.id &&
+  a?.episode.join('/') === b?.episode.join('/') && isAnimeTitle(a) === isAnimeTitle(b);
 
 async function api(path, body) {
   const response = await fetch(path, body === undefined ? {} : {
@@ -147,18 +203,20 @@ function syncPlayer(force = false) {
 function refreshPlayerControls() {
   const host = isHost();
   const sync = syncAvailable();
-  get('episode-form').hidden = current?.type !== 'tv' || Boolean(officialAnimeEpisode(current) || (roomId && !host));
+  get('episode-form').hidden = current?.type !== 'tv' || Boolean(isAnimeTitle(current) || officialAnimeEpisode(current) || (roomId && !host));
   get('sync').hidden = !roomId || !sync;
   for (const id of ['play-toggle', 'rewind', 'forward']) get(id).hidden = !roomId || !host || !sync;
   get('play-toggle').textContent = shared?.playing ? 'Pause together' : 'Play together';
+  get('playback-options').hidden = !current || current.type !== 'tv' || Boolean(roomId);
   get('play-status').textContent = roomId && current
-    ? (sync ? 'Start playback once, then use the room controls.' : 'This server plays independently. Choose a VidSrc server for room sync.')
+    ? (sync ? 'Start playback once, then use the room controls.' : 'This source plays independently in each browser.')
     : '';
 }
 
 function showPlayer(item) {
   catalog.flushPlayback(true);
-  current = item.type === 'tv' && !item.episode.length ? { ...item, episode: [1, 1] } : item;
+  current = { ...item, officialOnly: isAnimeTitle(item),
+    episode: item.type === 'tv' && !item.episode.length ? [1, 1] : item.episode };
   item = current;
   get('watch').hidden = false;
   get('source-row').hidden = false;
@@ -170,8 +228,11 @@ function showPlayer(item) {
   nativeSource = 0;
   const sources = openFilmSources(item);
   const official = officialAnimeEpisode(item);
-  select.disabled = Boolean(official);
-  select.replaceChildren(...(official ? [new Option('Pokémon TV · English dub', 'official')]
+  const anime = isAnimeTitle(item) || Boolean(official);
+  select.disabled = anime;
+  select.hidden = anime;
+  document.querySelector('[for="server"]').hidden = anime;
+  select.replaceChildren(...(anime ? []
     : sources.length ? sources.map((source, index) => new Option(source.label, index))
     : providers.map((provider, index) => {
     const option = new Option(provider.name, index);
@@ -179,24 +240,35 @@ function showPlayer(item) {
     return option;
   })));
   if (activeProvider.tmdb && !item.tmdb) activeProvider = providers[0];
-  if (!sources.length && !official) select.value = providers.indexOf(activeProvider);
+  if (!sources.length && !anime) select.value = providers.indexOf(activeProvider);
+  const canChoose = !roomId || isHost();
   const nextButton = get('next-episode');
-  nextButton.hidden = true;
-  nextButton.onclick = null;
+  const previous = get('previous-episode');
+  nextButton.hidden = previous.hidden = true;
+  nextButton.onclick = previous.onclick = null;
+  catalog.renderPlayerEpisodes(item, entry => choose(entry, lastPlayed), canChoose);
   catalog.prepareEpisode(item)?.then(details => {
-    if (current !== item || !details.next || (official && !officialAnimeEpisode({ ...item, episode: details.next }))) return;
-    nextButton.hidden = Boolean(roomId && !isHost());
-    nextButton.onclick = () => choose({ ...item, episode: details.next, start: 0 }, lastPlayed);
+    if (current !== item || !canChoose) return;
+    for (const [control, episode] of [[previous, details.previous], [nextButton, details.next]]) {
+      if (!episode) continue;
+      control.hidden = false;
+      control.onclick = () => choose({ ...item, episode, start: 0 }, lastPlayed);
+    }
   });
   mountFrame();
 }
 
 function mountFrame() {
+  releaseYouTube?.();
+  releaseYouTube = null;
   const item = current;
   const source = openFilmSources(item)[nativeSource];
   const official = officialAnimeEpisode(item);
   get('native-speed').hidden = !source || Boolean(roomId);
-  get('player-help').hidden = Boolean(source || official);
+  const anime = isAnimeTitle(item) || Boolean(official);
+  get('player-help').hidden = Boolean(source || anime);
+  get('retry-player').hidden = anime && !official;
+  catalog.renderAnimeSources(item);
   const resume = roomId && shared?.media ? positionAt() : item.start || 0;
   let next;
   if (source) {
@@ -206,6 +278,7 @@ function mountFrame() {
     next.controls = true;
     next.playsInline = true;
     next.preload = 'metadata';
+    next.autoplay = !roomId && get('autoplay').checked;
     next.setAttribute('aria-label', item.title + ' video');
     next.addEventListener('loadedmetadata', () => {
       if (frame !== next) return;
@@ -223,10 +296,18 @@ function mountFrame() {
     });
   } else if (official) {
     next = document.createElement('iframe');
-    next.src = 'https://www.youtube-nocookie.com/embed/' + official[1];
-    next.title = official[0] + ' · Pokémon TV';
-    next.allow = 'encrypted-media; fullscreen; picture-in-picture';
+    const url = new URL('https://www.youtube-nocookie.com/embed/' + official.id);
+    url.searchParams.set('enablejsapi', '1');
+    url.searchParams.set('origin', location.origin);
+    if (resume > 0) url.searchParams.set('start', Math.floor(resume));
+    if (!roomId && get('autoplay').checked) url.searchParams.set('autoplay', '1');
+    next.src = url.href;
+    next.title = official.title + ' · ' + official.provider;
+    next.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
     next.referrerPolicy = 'strict-origin-when-cross-origin';
+  } else if (anime) {
+    next = document.createElement('p');
+    next.textContent = 'Choose an official viewing option below.';
   } else {
     const parts = [activeProvider.prefix || (activeProvider.sync ? 'embed' : ''), item.type,
       activeProvider.tmdb ? item.tmdb : item.id,
@@ -235,6 +316,7 @@ function mountFrame() {
     if (activeProvider.sync) {
       if (resume > 0) url.searchParams.set('startAt', Math.round(resume));
       url.searchParams.set('autonext', '0');
+      if (!roomId && get('autoplay').checked) url.searchParams.set('autoplay', '1');
       const language = catalog.subtitles();
       if (language) url.searchParams.set('ds_lang', language);
     }
@@ -251,10 +333,11 @@ function mountFrame() {
   receivedPosition = 0;
   screen.replaceChildren(next);
   refreshPlayerControls();
+  if (official) watchYouTube(next);
 }
 
 function choose(item, button) {
-  if (item.officialOnly && !officialAnimeEpisode(item)) return;
+  if (isAnimeTitle(item)) item = { ...item, officialOnly: true };
   if (roomId && !isHost()) {
     get('play-status').textContent = 'The room host chooses what plays.';
     get('watch-title').focus();
@@ -273,7 +356,7 @@ function control(position, playing) {
 }
 
 get('server').onchange = () => {
-  if (!current || officialAnimeEpisode(current)) return;
+  if (!current || isAnimeTitle(current) || officialAnimeEpisode(current)) return;
   catalog.flushPlayback(true);
   current.start = receivedPosition || current.start;
   const selected = Number(get('server').value);
@@ -307,7 +390,17 @@ function recordPlayback(status, position, duration) {
   if (['playing', 'paused', 'seeked', 'completed'].includes(status)) {
     catalog.progress(current, position, Number.isFinite(duration) ? duration : 0, status);
   }
-  if (!syncAvailable()) return;
+  if (status === 'completed' && !roomId && get('auto-next').checked && !get('next-episode').hidden) {
+    const item = current;
+    Promise.resolve(catalog.prepareEpisode(item)).then(() => {
+      if (current === item) get('next-episode').click();
+    });
+    return;
+  }
+  if (!syncAvailable()) {
+    receivedPosition = position;
+    return;
+  }
   const previous = observedPlaying;
   const previousAt = observedAt;
   observedAt = Date.now();
@@ -327,7 +420,7 @@ function recordPlayback(status, position, duration) {
 }
 
 window.addEventListener('message', event => {
-  if (!frame || !current || event.source !== frame.contentWindow || event.origin !== activeProvider.origin) return;
+  if (!frame || !current || isAnimeTitle(current) || officialAnimeEpisode(current) || event.source !== frame.contentWindow || event.origin !== activeProvider.origin) return;
   let payload = event.data;
   if (typeof payload === 'string') {
     try { payload = JSON.parse(payload); } catch { return; }
@@ -481,6 +574,14 @@ function enterRoom(id, invite, media) {
 
 function leaveRoom() {
   catalog.flushPlayback(true);
+  releaseYouTube?.();
+  releaseYouTube = null;
+  for (const id of ['player-episodes', 'anime-sources']) {
+    get(id).hidden = true;
+    get(id).replaceChildren();
+  }
+  get('watch').classList.remove('theater-mode');
+  get('theater-mode').setAttribute('aria-pressed', 'false');
   voice.leave();
   updateVoiceButtons();
   clearTimeout(reconnectTimer);

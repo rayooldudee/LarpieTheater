@@ -7,13 +7,21 @@ export function tmdbTitle(entry, type, episode = []) {
   return {
     title: entry.title || entry.name, type, id: String(entry.id), tmdb: String(entry.id),
     year: date(entry), poster: entry.poster_path, backdrop: entry.backdrop_path, overview: entry.overview,
-    score: entry.vote_average, language: entry.original_language,
+    score: entry.vote_average, language: entry.original_language, originalTitle: entry.original_title || entry.original_name,
     genres: entry.genre_ids || entry.genres?.map(genre => genre.id) || [], episode,
     releaseDate: entry.release_date || entry.first_air_date || null
   };
 }
 
-const isoDate = (days = 0) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+const isoDate = (days = 0) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+const isAnime = item => item.original_language === 'ja' && item.genre_ids?.includes(16);
+const datePattern = /^20\d{2}-\d{2}-\d{2}$/;
+const animeParams = { with_original_language: 'ja', with_genres: '16', include_adult: 'false' };
+const animeTitle = (item, episode = []) => ({ ...tmdbTitle(item, 'tv', episode), officialOnly: true });
+const episodeItem = ep => ep?.air_date && Number.isInteger(ep.season_number) && Number.isInteger(ep.episode_number) ? {
+  season: ep.season_number, number: ep.episode_number, date: ep.air_date, title: ep.name, still: ep.still_path
+} : null;
+const filterIds = value => /^\d{1,12}(?:[|,]\d{1,12}){0,4}$/.test(value || '') ? value : '';
 const movies = entries => clean(entries).map(item => tmdbTitle(item, 'movie'));
 const mixed = entries => clean(entries).filter(item => ['movie', 'tv'].includes(item.media_type)).map(item => tmdbTitle(item, item.media_type));
 
@@ -57,6 +65,84 @@ export async function media(url, token) {
 
   }
 
+  if (path[0] === 'anime' && path[1] === 'schedule' && path.length === 2) {
+    const today = isoDate();
+    const from = isoDate(-6);
+    const to = isoDate(6);
+    const baseParams = { ...animeParams, sort_by: 'popularity.desc', 'first_air_date.lte': to };
+    const batches = await Promise.allSettled([
+      get('/discover/tv', { ...baseParams, 'air_date.gte': from, 'air_date.lte': today }),
+      get('/discover/tv', { ...baseParams, 'air_date.gte': today, 'air_date.lte': to })
+    ]);
+    if (batches.every(batch => batch.status === 'rejected')) throw new Error('Episode listings are unavailable.');
+    const candidates = [...new Map(batches.flatMap(batch => batch.status === 'fulfilled'
+      ? clean(batch.value.results).slice(0, 12).map(item => [item.id, item]) : [])).values()];
+    const details = await Promise.allSettled(candidates.map(item => get('/tv/' + item.id)));
+    const entries = details.flatMap(result => {
+      if (result.status !== 'fulfilled') return [];
+      const item = result.value;
+      return [item.last_episode_to_air, item.next_episode_to_air].map(episodeItem)
+        .filter(ep => ep && ep.season > 0 && ep.date >= from && ep.date <= to)
+        .map(ep => ({ ...animeTitle(item, [ep.season, ep.number]), episodeInfo: ep }));
+    });
+    const key = item => [item.id, ...item.episode].join(':');
+    const unique = [...new Map(entries.map(item => [key(item), item])).values()];
+    return { from, to, items: unique.sort((a, b) => a.episodeInfo.date.localeCompare(b.episodeInfo.date) || a.title.localeCompare(b.title)) };
+  }
+
+  if (path[0] === 'anime' && path[1] === 'holiday' && path.length === 2) {
+    const christmas = url.searchParams.get('season') === 'christmas';
+    const titles = christmas
+      ? ['Tokyo Godfathers', 'The Disappearance of Haruhi Suzumiya', 'The Boy and the Heron', 'Wolf Children', 'The Tunnel to Summer, the Exit of Goodbyes']
+      : ['A Silent Voice', 'Wolf Children', 'Only Yesterday', 'Kiki’s Delivery Service', 'From Up on Poppy Hill', 'My Neighbor Totoro'];
+    const normalize = value => value?.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+    const results = await Promise.allSettled(titles.map(async title => {
+      const data = await get('/search/movie', { query: title.replace('’', "'"), include_adult: 'false' });
+      const entry = clean(data.results).find(item => item.genre_ids?.includes(16) && normalize(item.title) === normalize(title));
+      return entry ? { ...tmdbTitle(entry, 'movie'), officialOnly: true } : null;
+    }));
+    return { items: results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []) };
+  }
+
+  if (path[0] === 'anime' && path[1] === 'ranked' && path.length === 2) {
+    const period = url.searchParams.get('period');
+    if (period === 'season') {
+      const result = await get('/discover/tv', { ...animeParams, sort_by: 'popularity.desc',
+        'air_date.gte': isoDate(-90), 'air_date.lte': isoDate(), 'first_air_date.lte': isoDate() });
+      return { items: clean(result.results).slice(0, 10).map(item => animeTitle(item)) };
+    }
+    const time = period === 'day' ? 'day' : 'week';
+    const results = await Promise.allSettled([1, 2, 3, 4].map(page => get('/trending/tv/' + time, { page })));
+    if (results.every(result => result.status === 'rejected')) throw new Error('Anime trends are unavailable.');
+    const items = results.flatMap(result => result.status === 'fulfilled' ? clean(result.value.results).filter(isAnime) : []);
+    return { items: [...new Map(items.map(item => [item.id, item])).values()].slice(0, 10).map(item => animeTitle(item)) };
+  }
+
+  if (path[0] === 'providers' && path.length === 2 && ['movie', 'tv'].includes(path[1])) {
+    const data = await get('/watch/providers/' + path[1], { watch_region: 'US' });
+    return { items: (data.results || []).filter(item => Number.isInteger(item.provider_id) && item.provider_name)
+      .sort((a, b) => (a.display_priorities?.US ?? a.display_priority) - (b.display_priorities?.US ?? b.display_priority))
+      .slice(0, 80).map(item => ({ id: item.provider_id, name: item.provider_name })) };
+  }
+
+  if (path[0] === 'lookup' && path.length === 2 && ['person', 'company'].includes(path[1])) {
+    const query = (url.searchParams.get('q') || '').trim().slice(0, 80);
+    if (query.length < 2) return { items: [] };
+    const data = await get('/search/' + path[1], { query, include_adult: 'false' });
+    return { items: clean(data.results).slice(0, 8).map(item => ({ id: item.id, name: item.name })) };
+  }
+
+  if (path[0] === 'person' && path.length === 2 && idPattern.test(path[1])) {
+    const person = await get('/person/' + path[1], { append_to_response: 'combined_credits,images' });
+    const credits = mixed(person.combined_credits?.cast).filter(item => item.poster);
+    return {
+      name: person.name, biography: person.biography, portrait: person.profile_path, knownFor: person.known_for_department,
+      birthday: person.birthday, birthplace: person.place_of_birth,
+      images: (person.images?.profiles || []).slice(0, 12).map(image => image.file_path),
+      items: [...new Map(credits.map(item => [item.type + ':' + item.id, item])).values()].slice(0, 30)
+    };
+  }
+
   if (path.length === 1 && path[0] === 'browse') {
     const p = url.searchParams;
     const type = p.get('type') === 'movie' ? 'movie' : 'tv';
@@ -64,26 +150,55 @@ export async function media(url, token) {
     const mode = p.get('mode') || 'popular';
     const q = (p.get('q') || '').trim().slice(0, 120);
     const year = /^(19|20)\d{2}$/.test(p.get('year') || '') ? p.get('year') : '';
-    const genre = idPattern.test(p.get('genre') || '') ? p.get('genre') : '';
+    const genre = filterIds(p.get('genre'));
     const language = anime ? 'ja' : /^[a-z]{2}$/.test(p.get('language') || '') ? p.get('language') : '';
     const minimum = /^[1-9]$/.test(p.get('rating') || '') ? Number(p.get('rating')) : 0;
-    const genreIds = [...new Set([...(anime ? ['16'] : []), ...(genre ? [genre] : [])])];
+    const genreIds = genre.split(/[,|]/).filter(Boolean);
+    const anyGenre = genre.includes('|');
+    const letter = anime && /^[A-Z#]$/.test(p.get('letter') || '') ? p.get('letter') : '';
+    const start = datePattern.test(p.get('from') || '') ? p.get('from') : '';
+    const end = datePattern.test(p.get('to') || '') ? p.get('to') : '';
+    const cast = filterIds(p.get('cast'));
+    const crew = filterIds(p.get('crew'));
+    const company = filterIds(p.get('company'));
+    const provider = filterIds(p.get('provider'));
+    const status = /^[0-5]$/.test(p.get('status') || '') ? p.get('status') : '';
+    const kind = /^[0-6]$/.test(p.get('kind') || '') ? p.get('kind') : '';
+    const titleName = item => item.title || item.name || '';
+    const startsWith = item => {
+      const title = titleName(item).trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+      return !letter || (letter === '#' ? /^\d/.test(title) : title.startsWith(letter));
+    };
     const releaseField = type === 'movie' ? 'primary_release_date' : 'first_air_date';
-    const sorts = { newest: releaseField + '.desc', rated: 'vote_average.desc', popular: 'popularity.desc' };
+    const sorts = { newest: releaseField + '.desc', oldest: releaseField + '.asc', rated: 'vote_average.desc',
+      popular: 'popularity.desc', alpha: (type === 'tv' ? 'name' : 'title') + '.asc', votes: 'vote_count.desc' };
     const order = p.get('sort');
     const sort = Object.hasOwn(sorts, order) ? sorts[order] : sorts.popular;
     const params = { page, include_adult: 'false' };
-    if (q) {
-      const data = await get('/search/' + type, { ...params, query: q,
+    if (q || (letter && letter !== '#')) {
+      const data = await get('/search/' + type, { ...params, query: q || letter,
         ...(year ? { [type === 'movie' ? 'primary_release_year' : 'first_air_date_year']: year } : {}) });
+      const matchesGenre = item => !genreIds.length || genreIds[anyGenre ? 'some' : 'every'](id => item.genre_ids?.includes(Number(id)));
       const list = clean(data.results).filter(item => (!language || item.original_language === language) &&
-        genreIds.every(id => item.genre_ids?.includes(Number(id))) && (item.vote_average || 0) >= minimum);
+        (!anime || isAnime(item)) && startsWith(item) && matchesGenre(item) && (item.vote_average || 0) >= minimum &&
+        (!start || (item.release_date || item.first_air_date) >= start) && (!end || (item.release_date || item.first_air_date) <= end));
       if (p.get('sort') === 'rated') list.sort((a, b) => b.vote_average - a.vote_average);
       if (p.get('sort') === 'newest') list.sort((a, b) =>
         (b.release_date || b.first_air_date || '').localeCompare(a.release_date || a.first_air_date || ''));
+      if (letter || order === 'alpha') list.sort((a, b) => titleName(a).localeCompare(titleName(b)));
       return { items: list.map(item => tmdbTitle(item, type)), more: page < Math.min(500, Number(data.total_pages)) };
     }
-    if (genreIds.length) params.with_genres = genreIds.join(',');
+    if (anime) params.with_genres = '16';
+    if (genre) params.with_genres = anime && !anyGenre ? '16,' + genre : genre;
+    if (company) params.with_companies = company;
+    if (provider) Object.assign(params, { with_watch_providers: provider, watch_region: 'US' });
+    if (type === 'movie') {
+      if (cast) params.with_cast = cast;
+      if (crew) params.with_crew = crew;
+    } else {
+      if (status) params.with_status = status;
+      if (kind) params.with_type = kind;
+    }
     if (language) params.with_original_language = language;
     if (minimum) params['vote_average.gte'] = minimum;
     if (sort === 'vote_average.desc') params['vote_count.gte'] = anime ? 30 : 100;
@@ -91,6 +206,8 @@ export async function media(url, token) {
       params[releaseField + '.gte'] = year + '-01-01';
       params[releaseField + '.lte'] = year + '-12-31';
     }
+    if (start) params[releaseField + '.gte'] = [params[releaseField + '.gte'], start].filter(Boolean).sort().at(-1);
+    if (end) params[releaseField + '.lte'] = [params[releaseField + '.lte'], end].filter(Boolean).sort()[0];
     if (anime && mode === 'upcoming') {
       params[releaseField + '.gte'] = [params[releaseField + '.gte'], isoDate(1)].filter(Boolean).sort().at(-1);
       params.sort_by = releaseField + '.asc';
@@ -103,8 +220,10 @@ export async function media(url, token) {
       params['air_date.lte'] = isoDate();
     }
     if (anime && type === 'tv' && mode === 'completed') params.with_status = '3|4';
+    if (anime && mode === 'new') params[releaseField + '.gte'] = [params[releaseField + '.gte'], isoDate(-90)].filter(Boolean).sort().at(-1);
+    if (anime && mode === 'az') params.sort_by = sorts.alpha;
     const data = await get('/discover/' + type, params);
-    return { items: clean(data.results).map(item => tmdbTitle(item, type)), more: page < Math.min(500, Number(data.total_pages)) };
+    return { items: clean(data.results).filter(item => (!anime || isAnime(item)) && startsWith(item)).map(item => tmdbTitle(item, type)), more: page < Math.min(500, Number(data.total_pages)) };
   }
 
   if (path[0] === 'season' && path.length === 3 && path.slice(1).every(value => idPattern.test(value))) {
@@ -175,7 +294,10 @@ export async function media(url, token) {
     const [show, details] = await Promise.all([get('/tv/' + id), get('/tv/' + id + '/season/' + season)]);
     const following = details.episodes?.find(item => item.episode_number === Number(episode) + 1 && item.air_date && item.air_date <= isoDate());
     const nextSeason = show.seasons?.find(item => item.season_number === Number(season) + 1 && item.air_date && item.air_date <= isoDate());
-    return { next: following ? [Number(season), following.episode_number] : nextSeason ? [nextSeason.season_number, 1] : null,
+    const preceding = details.episodes?.find(item => item.episode_number === Number(episode) - 1);
+    const previousSeason = show.seasons?.find(item => item.season_number === Number(season) - 1 && item.season_number > 0 && item.episode_count > 0);
+    return { previous: preceding ? [Number(season), preceding.episode_number] :
+      previousSeason ? [previousSeason.season_number, previousSeason.episode_count] : null, next: following ? [Number(season), following.episode_number] : nextSeason ? [nextSeason.season_number, 1] : null,
       endedTotal: ['Ended', 'Canceled'].includes(show.status) && !show.next_episode_to_air ? show.number_of_episodes : 0 };
   }
 
@@ -186,7 +308,7 @@ export async function media(url, token) {
 
   if (path[0] === 'detail' && path.length === 3 && ['movie', 'tv'].includes(path[1]) && idPattern.test(path[2])) {
     const [, type, id] = path;
-    const details = await get('/' + type + '/' + id, { append_to_response: 'credits,recommendations,similar,watch/providers,videos' });
+    const details = await get('/' + type + '/' + id, { append_to_response: 'credits,recommendations,similar,watch/providers,videos,reviews,images', include_image_language: 'en,ja,null' });
     const people = (people, cap) => clean(people).slice(0, cap).map(person => ({
       id: person.id, name: person.name, portrait: person.profile_path,
       role: person.character || person.job || 'Creator'
@@ -198,12 +320,15 @@ export async function media(url, token) {
       ...tmdbTitle(details, type), tagline: details.tagline, runtime: details.runtime || details.episode_run_time?.[0],
       seasons: details.number_of_seasons,
       seasonList: (details.seasons || []).filter(season => Number.isInteger(season.season_number)).map(season => ({
-        number: season.season_number, title: season.name, count: season.episode_count, date: season.air_date
+        number: season.season_number, title: season.name, count: season.episode_count, date: season.air_date,
+        poster: season.poster_path, overview: season.overview
       })),
-      nextEpisode: details.next_episode_to_air?.air_date ? {
-        season: details.next_episode_to_air.season_number, number: details.next_episode_to_air.episode_number,
-        date: details.next_episode_to_air.air_date
-      } : null,
+      nextEpisode: episodeItem(details.next_episode_to_air), lastEpisode: episodeItem(details.last_episode_to_air),
+      logo: (details.images?.logos || []).find(image => image.iso_639_1 === 'en')?.file_path || null,
+      photos: (details.images?.backdrops || []).slice(0, 8).map(image => image.file_path),
+      reviews: (details.reviews?.results || []).slice(0, 5).map(review => ({
+        author: review.author, rating: review.author_details?.rating, content: (review.content || '').slice(0, 1800), url: review.url
+      })),
       trailer: (details.videos?.results || []).find(video => video.official && video.type === 'Trailer' &&
         video.site === 'YouTube' && /^[a-zA-Z0-9_-]{11}$/.test(video.key))?.key || null,
       studios: (details.production_companies || []).slice(0, 4).map(company => company.name).filter(Boolean),
