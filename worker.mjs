@@ -296,7 +296,7 @@ export default {
     if (filmDownload) {
       if (!['GET','HEAD'].includes(request.method)) return json({}, 405);
       if (!await allowed(env.CATALOG_LIMIT)) return rateError();
-      return download(request, filmDownload[1], Number(filmDownload[2]));
+      return download(filmDownload[1], Number(filmDownload[2]));
     }
 
     if (url.pathname.startsWith('/api/media/')) {
