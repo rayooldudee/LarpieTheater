@@ -1,0 +1,9 @@
+.railway-preview-note {
+  padding: .65rem var(--gutter);
+  background: #242a37;
+  color: #eef1f7;
+  font-size: .9rem;
+}
+#party-nav, #account, #friends-nav, [data-page="following"] {
+  display: none;
+}
