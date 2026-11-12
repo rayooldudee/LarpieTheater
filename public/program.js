@@ -66,3 +66,65 @@ liveSources.push(
   ['Live TV', 'NASA • International Space Station', 'Live views from the International Space Station', 'https://www.youtube.com/watch?v=0P41gTF-Nl4', 'Science', 'United States', '0P41gTF-Nl4'],
   ['Sports', 'Red Bull Rampage', 'Official full-event replay from Red Bull Bike', 'https://www.youtube.com/watch?v=cyB9p2hs-JY', 'Action sports', 'United States', 'cyB9p2hs-JY']
 );
+
+const openFilmVariants = [
+  [
+    {
+      "label": "Wikimedia Commons · 720p",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c0/Big_Buck_Bunny_4K.webm/Big_Buck_Bunny_4K.webm.720p.vp9.webm"
+    },
+    {
+      "label": "Wikimedia Commons · 480p",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c0/Big_Buck_Bunny_4K.webm/Big_Buck_Bunny_4K.webm.480p.vp9.webm"
+    }
+  ],
+  [
+    {
+      "label": "Wikimedia Commons · 720p",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/f/f1/Sintel_movie_4K.webm/Sintel_movie_4K.webm.720p.vp9.webm"
+    },
+    {
+      "label": "Wikimedia Commons · 480p",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/f/f1/Sintel_movie_4K.webm/Sintel_movie_4K.webm.480p.vp9.webm"
+    }
+  ],
+  [
+    {
+      "label": "Wikimedia Commons · 720p",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/10/Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm/Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm.720p.vp9.webm"
+    },
+    {
+      "label": "Wikimedia Commons · 480p",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/10/Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm/Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm.480p.vp9.webm"
+    }
+  ]
+];
+export const openFilmSources = item => {
+  const index = openMovies.findIndex(movie => movie.id === item?.id);
+  if (index === -1) return [];
+  return [{ label: 'Blender Studio · 720p', url: openMovies[index].video }, ...openFilmVariants[index]];
+};
+
+export const animeServices = [
+  ['Crunchyroll', 'Seasonal simulcasts and dubs', 'https://www.crunchyroll.com/videos/popular'],
+  ['HIDIVE', 'Seasonal series and exclusive anime', 'https://www.hidive.com/'],
+  ['Tubi', 'Free, ad-supported anime', 'https://tubitv.com/category/anime'],
+  ['RetroCrush', 'Classic anime', 'https://www.retrocrush.tv/'],
+  ['Pokémon TV', 'Official full episodes', 'https://www.youtube.com/@OfficialPokemonTV']
+];
+
+export const officialAnime = [{
+  id: '60572', tmdb: '60572', title: 'Pokémon', type: 'tv', language: 'ja', genres: [16], year: '1997',
+  episode: [1, 1], overview: 'Ash and Pikachu begin their journey through Kanto.',
+  episodes: [
+    ['Pokémon, I Choose You!', 'z3hMX65Khtg'],
+    ['Pokémon Emergency!', 'h6LFdBPjbf4'],
+    ['Ash Catches a Pokémon', 'ObtS79k2NM4']
+  ]
+}];
+
+export function officialAnimeEpisode(item) {
+  const series = officialAnime.find(entry => entry.id === (item.tmdb || item.id));
+  const [season, episode] = item.episode?.length ? item.episode : [1, 1];
+  return season === 1 ? series?.episodes[episode - 1] : null;
+}

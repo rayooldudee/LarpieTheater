@@ -1,6 +1,6 @@
 import { Voice } from './voice.js';
-import { theater } from './theater.js?v=holiday-card-1';
-import { openMovies } from './program.js';
+import { theater } from './theater.js?v=anime-discovery-1';
+import { openFilmSources, officialAnimeEpisode } from './program.js?v=anime-discovery-1';
 
 const get = id => document.getElementById(id);
 const screen = get('screen');
@@ -35,8 +35,8 @@ let observedPlaying = false;
 let suppressUntil = 0;
 let lastHostUpdate = 0;
 let initialMedia;
-const openMovieFor = item => openMovies.find(movie => movie.id === item?.id);
-const syncAvailable = () => Boolean(openMovieFor(current) || activeProvider.sync);
+let nativeSource = 0;
+const syncAvailable = () => Boolean(current && (openFilmSources(current).length || (!officialAnimeEpisode(current) && activeProvider.sync)));
 let catalog;
 
 function send(message) {
@@ -147,7 +147,7 @@ function syncPlayer(force = false) {
 function refreshPlayerControls() {
   const host = isHost();
   const sync = syncAvailable();
-  get('episode-form').hidden = current?.type !== 'tv' || (roomId && !host);
+  get('episode-form').hidden = current?.type !== 'tv' || Boolean(officialAnimeEpisode(current) || (roomId && !host));
   get('sync').hidden = !roomId || !sync;
   for (const id of ['play-toggle', 'rewind', 'forward']) get(id).hidden = !roomId || !host || !sync;
   get('play-toggle').textContent = shared?.playing ? 'Pause together' : 'Play together';
@@ -160,7 +160,6 @@ function showPlayer(item) {
   catalog.flushPlayback(true);
   current = item.type === 'tv' && !item.episode.length ? { ...item, episode: [1, 1] } : item;
   item = current;
-  catalog.prepareEpisode(item);
   get('watch').hidden = false;
   get('source-row').hidden = false;
   get('watch-title').textContent = item.title +
@@ -168,26 +167,42 @@ function showPlayer(item) {
   get('season').value = item.episode[0] ?? 1;
   get('episode').value = item.episode[1] ?? 1;
   const select = get('server');
-  const open = openMovieFor(item);
-  select.disabled = Boolean(open);
-  select.replaceChildren(...(open ? [new Option('Blender Studio', 'open')] : providers.map((provider, index) => {
+  nativeSource = 0;
+  const sources = openFilmSources(item);
+  const official = officialAnimeEpisode(item);
+  select.disabled = Boolean(official);
+  select.replaceChildren(...(official ? [new Option('Pokémon TV · English dub', 'official')]
+    : sources.length ? sources.map((source, index) => new Option(source.label, index))
+    : providers.map((provider, index) => {
     const option = new Option(provider.name, index);
     option.disabled = Boolean(provider.tmdb && !item.tmdb);
     return option;
   })));
   if (activeProvider.tmdb && !item.tmdb) activeProvider = providers[0];
-  if (!open) select.value = providers.indexOf(activeProvider);
+  if (!sources.length && !official) select.value = providers.indexOf(activeProvider);
+  const nextButton = get('next-episode');
+  nextButton.hidden = true;
+  nextButton.onclick = null;
+  catalog.prepareEpisode(item)?.then(details => {
+    if (current !== item || !details.next || (official && !officialAnimeEpisode({ ...item, episode: details.next }))) return;
+    nextButton.hidden = Boolean(roomId && !isHost());
+    nextButton.onclick = () => choose({ ...item, episode: details.next, start: 0 }, lastPlayed);
+  });
   mountFrame();
 }
 
 function mountFrame() {
   const item = current;
-  const open = openMovieFor(item);
+  const source = openFilmSources(item)[nativeSource];
+  const official = officialAnimeEpisode(item);
+  get('native-speed').hidden = !source || Boolean(roomId);
+  get('player-help').hidden = Boolean(source || official);
   const resume = roomId && shared?.media ? positionAt() : item.start || 0;
   let next;
-  if (open) {
+  if (source) {
     next = document.createElement('video');
-    next.src = open.video;
+    next.src = source.url;
+    if (!roomId) next.playbackRate = Number(get('speed').value);
     next.controls = true;
     next.playsInline = true;
     next.preload = 'metadata';
@@ -204,8 +219,14 @@ function mountFrame() {
       });
     }
     next.addEventListener('error', () => {
-      if (frame === next) get('play-status').textContent = 'The film could not load. Open its download from Title details.';
+      if (frame === next) get('play-status').textContent = 'This source could not load. Choose another source or reload the player.';
     });
+  } else if (official) {
+    next = document.createElement('iframe');
+    next.src = 'https://www.youtube-nocookie.com/embed/' + official[1];
+    next.title = official[0] + ' · Pokémon TV';
+    next.allow = 'encrypted-media; fullscreen; picture-in-picture';
+    next.referrerPolicy = 'strict-origin-when-cross-origin';
   } else {
     const parts = [activeProvider.prefix || (activeProvider.sync ? 'embed' : ''), item.type,
       activeProvider.tmdb ? item.tmdb : item.id,
@@ -233,6 +254,7 @@ function mountFrame() {
 }
 
 function choose(item, button) {
+  if (item.officialOnly && !officialAnimeEpisode(item)) return;
   if (roomId && !isHost()) {
     get('play-status').textContent = 'The room host chooses what plays.';
     get('watch-title').focus();
@@ -251,11 +273,22 @@ function control(position, playing) {
 }
 
 get('server').onchange = () => {
-  if (!current || openMovieFor(current)) return;
+  if (!current || officialAnimeEpisode(current)) return;
   catalog.flushPlayback(true);
   current.start = receivedPosition || current.start;
-  activeProvider = providers[Number(get('server').value)];
+  const selected = Number(get('server').value);
+  if (openFilmSources(current).length) nativeSource = selected;
+  else activeProvider = providers[selected];
   mountFrame();
+};
+get('retry-player').onclick = () => {
+  if (!current) return;
+  catalog.flushPlayback(true);
+  current.start = receivedPosition || current.start;
+  mountFrame();
+};
+get('speed').onchange = () => {
+  if (frame instanceof HTMLVideoElement && !roomId) frame.playbackRate = Number(get('speed').value);
 };
 get('player-help').onclick = () => {
   get('play-status').textContent = 'Open the player’s settings and choose Audio if it offers a dub. Audio tracks vary by title and server.';

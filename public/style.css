@@ -361,3 +361,39 @@ dialog[open] { animation: dialog-in .18s ease-out; }
   .holiday-mini img:nth-child(1) { left: 14px; }
   .holiday-mini img:nth-child(2) { left: 7px; }
 }
+
+.anime-hero {
+  --anime-violet: #bdadfc; min-height: clamp(220px, 42vw, 400px); display: flex; align-items: end;
+  position: relative; isolation: isolate; overflow: hidden; border-radius: 18px; padding: clamp(20px, 5vw, 60px);
+  background: #251d3d; border: 1px solid #57426c;
+}
+.anime-hero > img, .anime-hero::after { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; object-fit: cover; }
+.anime-hero::after { content: ''; z-index: -1; background: linear-gradient(80deg, #171327f2 0%, #17132796 47%, #19132b12 100%), linear-gradient(0deg, #171327 0%, transparent 70%); }
+.anime-hero h1 { font: 700 clamp(2.8rem, 7vw, 6rem)/.95 "Barlow Condensed", sans-serif; color: #f1eaff; margin: 0 0 .55rem; }
+.anime-hero p { color: #e3dbf5; max-width: 35ch; }
+.anime-hero button { margin-top: 1.1rem; border-color: #9182bd; }
+.anime-modes { margin: 1rem 0 1.25rem; flex-wrap: wrap; }
+.anime-modes button { border-radius: 40px; }
+.anime-modes button[aria-pressed=true] { background: #ddd1ff; color: #211834; border-color: #ddd1ff; }
+.anime-episode-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr)); gap: .7rem; margin-top: .8rem; }
+.anime-episode { text-align: left; display: grid; align-content: start; gap: .25rem; min-height: 95px; background: #251e37; border-color: #57456b; }
+.anime-episode small { color: #d6bfff; }
+.anime-episode span { color: var(--muted); font-size: .85rem; }
+#catalog-filters { margin: 0 0 1.3rem; scroll-margin-top: 140px; }
+.catalog-filter-form { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; padding: .8rem; background: var(--surface); border-radius: 12px; border: 1px solid var(--line); }
+.catalog-filter-form label { display: grid; gap: .25rem; flex: 1 1 112px; min-width: 0; font-size: .83rem; color: var(--muted); }
+.catalog-filter-form :is(input, select, button) { min-height: 42px; max-width: 100%; color: var(--text); }
+.episode-browser { margin-block: 1.4rem; }
+.episode-list { display: grid; gap: .55rem; margin-top: .6rem; }
+.episode-row { display: grid; grid-template-columns: 122px minmax(0, 1fr) auto; gap: .75rem; align-items: center; padding: .55rem; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; }
+.episode-row img, .episode-still { width: 100%; aspect-ratio: 16 / 9; border-radius: 5px; object-fit: cover; }
+.episode-still { display: grid; place-items: center; background: var(--panel); font-weight: 700; }
+.episode-row small { display: block; color: var(--muted); }
+.episode-row p { margin-top: .3rem; color: var(--muted); font-size: .83rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#native-speed { display: inline-flex; align-items: center; gap: .4rem; }
+@media (max-width: 600px) {
+  .episode-row { grid-template-columns: 76px minmax(0, 1fr); gap: .5rem; }
+  .episode-row button { grid-column: 2; justify-self: start; }
+  .anime-hero { min-height: 255px; }
+  .catalog-filter-form label { flex-basis: calc(50% - .55rem); }
+}

@@ -8,8 +8,8 @@
 <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
 <link rel="alternate icon" href="/brand/favicon.ico">
 <link rel="apple-touch-icon" href="/brand/app-icon.png">
-<link rel="stylesheet" href="/style.css?v=holiday-card-1">
-<script type="module" src="/app.js?v=holiday-card-1"></script>
+<link rel="stylesheet" href="/style.css?v=anime-discovery-1">
+<script type="module" src="/app.js?v=anime-discovery-1"></script>
 </head>
 <body>
 <div id="theater-intro" aria-hidden="true">
@@ -68,6 +68,9 @@
       <form id="episode-form" class="player-controls" hidden><label>Season <input id="season" type="number" min="0" max="10000" value="1" required></label><label>Episode <input id="episode" type="number" min="1" max="10000" value="1" required></label><button>Open episode</button></form>
       <div id="source-row" class="player-controls" hidden>
         <label for="server">Server</label><select id="server"></select><button id="player-help" type="button">Audio &amp; dubs</button>
+        <button id="retry-player" type="button">Reload player</button>
+        <label id="native-speed" hidden>Speed <select id="speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+        <button id="next-episode" type="button" hidden>Next episode</button>
         <button id="sync" hidden>Sync to host</button>
         <button id="play-toggle" hidden>Play together</button>
         <button id="rewind" hidden>−10s</button>
@@ -87,6 +90,7 @@
 </section>
 <div id="browse-view">
   <div id="dynamic-sections"></div>
+  <div id="catalog-filters" hidden></div>
   <section id="discover-section" aria-labelledby="shelf-heading">
     <div class="section-head"><h2 id="shelf-heading">Recent movies</h2>
       <nav id="feed-switch" aria-label="Recent additions">

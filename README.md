@@ -43,6 +43,12 @@ On managed ChromeOS, microphone policy and network rules can affect WebRTC or em
 - [Discord redesign](https://www.youtube.com/@juxtopposed) informed the separate member, voice, and conversation areas next to playback.
 - [VLC redesign](https://www.youtube.com/watch?v=ERFeOgqk324) informed the compact row of playback and source controls. The layout stacks on narrow screens.
 
+## Anime and episode browsing
+
+Open `/anime` for Japanese-animation browsing, including airing, upcoming, completed, top-rated and film views. Its search stays within anime. The featured Pokémon episodes are embedded from the official Pokémon TV channel. Where-to-watch results show regional provider listings, with JustWatch attribution. In-page rights and availability vary by title.
+
+Movie and TV catalog tabs offer genre, year, language, sort and rating filters. TV title details include the TMDB season and episode list, with dates, stills and runtime when available. Watch Next, reload, and source switching are available in the player. The three existing open films now include the credited Wikimedia Commons 720p and 480p variants from the reconstruction alongside the Blender Studio source.
+
 ## Social sign-in setup
 
 Register a web client with each provider, using the Worker origin you actually serve. Each configured client appears in the sign-in dialog and in the profile editor. Store the client IDs and secrets as Worker runtime variables and encrypted secrets. Never place secrets in the GitHub repository.

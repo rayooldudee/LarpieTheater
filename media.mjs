@@ -57,6 +57,65 @@ export async function media(url, token) {
 
   }
 
+  if (path.length === 1 && path[0] === 'browse') {
+    const p = url.searchParams;
+    const type = p.get('type') === 'movie' ? 'movie' : 'tv';
+    const anime = p.get('section') === 'anime';
+    const mode = p.get('mode') || 'popular';
+    const q = (p.get('q') || '').trim().slice(0, 120);
+    const year = /^(19|20)\d{2}$/.test(p.get('year') || '') ? p.get('year') : '';
+    const genre = idPattern.test(p.get('genre') || '') ? p.get('genre') : '';
+    const language = anime ? 'ja' : /^[a-z]{2}$/.test(p.get('language') || '') ? p.get('language') : '';
+    const minimum = /^[1-9]$/.test(p.get('rating') || '') ? Number(p.get('rating')) : 0;
+    const genreIds = [...new Set([...(anime ? ['16'] : []), ...(genre ? [genre] : [])])];
+    const releaseField = type === 'movie' ? 'primary_release_date' : 'first_air_date';
+    const sorts = { newest: releaseField + '.desc', rated: 'vote_average.desc', popular: 'popularity.desc' };
+    const order = p.get('sort');
+    const sort = Object.hasOwn(sorts, order) ? sorts[order] : sorts.popular;
+    const params = { page, include_adult: 'false' };
+    if (q) {
+      const data = await get('/search/' + type, { ...params, query: q,
+        ...(year ? { [type === 'movie' ? 'primary_release_year' : 'first_air_date_year']: year } : {}) });
+      const list = clean(data.results).filter(item => (!language || item.original_language === language) &&
+        genreIds.every(id => item.genre_ids?.includes(Number(id))) && (item.vote_average || 0) >= minimum);
+      if (p.get('sort') === 'rated') list.sort((a, b) => b.vote_average - a.vote_average);
+      if (p.get('sort') === 'newest') list.sort((a, b) =>
+        (b.release_date || b.first_air_date || '').localeCompare(a.release_date || a.first_air_date || ''));
+      return { items: list.map(item => tmdbTitle(item, type)), more: page < Math.min(500, Number(data.total_pages)) };
+    }
+    if (genreIds.length) params.with_genres = genreIds.join(',');
+    if (language) params.with_original_language = language;
+    if (minimum) params['vote_average.gte'] = minimum;
+    if (sort === 'vote_average.desc') params['vote_count.gte'] = anime ? 30 : 100;
+    if (year) {
+      params[releaseField + '.gte'] = year + '-01-01';
+      params[releaseField + '.lte'] = year + '-12-31';
+    }
+    if (anime && mode === 'upcoming') {
+      params[releaseField + '.gte'] = [params[releaseField + '.gte'], isoDate(1)].filter(Boolean).sort().at(-1);
+      params.sort_by = releaseField + '.asc';
+    } else {
+      params[releaseField + '.lte'] = [params[releaseField + '.lte'], isoDate()].filter(Boolean).sort()[0];
+      params.sort_by = sort;
+    }
+    if (anime && type === 'tv' && mode === 'airing') {
+      params['air_date.gte'] = isoDate(-8);
+      params['air_date.lte'] = isoDate();
+    }
+    if (anime && type === 'tv' && mode === 'completed') params.with_status = '3|4';
+    const data = await get('/discover/' + type, params);
+    return { items: clean(data.results).map(item => tmdbTitle(item, type)), more: page < Math.min(500, Number(data.total_pages)) };
+  }
+
+  if (path[0] === 'season' && path.length === 3 && path.slice(1).every(value => idPattern.test(value))) {
+    const [, id, season] = path;
+    const details = await get('/tv/' + id + '/season/' + season);
+    return { name: details.name, episodes: (details.episodes || []).map(item => ({
+      number: item.episode_number, title: item.name, overview: item.overview, still: item.still_path,
+      runtime: item.runtime, date: item.air_date, aired: Boolean(item.air_date && item.air_date <= isoDate())
+    })).filter(item => Number.isInteger(item.number) && item.number > 0) };
+  }
+
   if (path.length === 1 && ['anime', 'genre'].includes(path[0])) {
     const genre = url.searchParams.get('id') || '';
     const type = url.searchParams.get('type') === 'tv' || path[0] === 'anime' ? 'tv' : 'movie';
@@ -127,7 +186,7 @@ export async function media(url, token) {
 
   if (path[0] === 'detail' && path.length === 3 && ['movie', 'tv'].includes(path[1]) && idPattern.test(path[2])) {
     const [, type, id] = path;
-    const details = await get('/' + type + '/' + id, { append_to_response: 'credits,recommendations,similar,watch/providers' });
+    const details = await get('/' + type + '/' + id, { append_to_response: 'credits,recommendations,similar,watch/providers,videos' });
     const people = (people, cap) => clean(people).slice(0, cap).map(person => ({
       id: person.id, name: person.name, portrait: person.profile_path,
       role: person.character || person.job || 'Creator'
@@ -137,7 +196,18 @@ export async function media(url, token) {
       ...(providers?.rent || []), ...(providers?.buy || [])];
     return {
       ...tmdbTitle(details, type), tagline: details.tagline, runtime: details.runtime || details.episode_run_time?.[0],
-      seasons: details.number_of_seasons, date: details.release_date || details.first_air_date,
+      seasons: details.number_of_seasons,
+      seasonList: (details.seasons || []).filter(season => Number.isInteger(season.season_number)).map(season => ({
+        number: season.season_number, title: season.name, count: season.episode_count, date: season.air_date
+      })),
+      nextEpisode: details.next_episode_to_air?.air_date ? {
+        season: details.next_episode_to_air.season_number, number: details.next_episode_to_air.episode_number,
+        date: details.next_episode_to_air.air_date
+      } : null,
+      trailer: (details.videos?.results || []).find(video => video.official && video.type === 'Trailer' &&
+        video.site === 'YouTube' && /^[a-zA-Z0-9_-]{11}$/.test(video.key))?.key || null,
+      studios: (details.production_companies || []).slice(0, 4).map(company => company.name).filter(Boolean),
+      date: details.release_date || details.first_air_date,
       genreLabels: details.genres || [], collection: details.belongs_to_collection || null,
       cast: people(details.credits?.cast, 30),
       directors: people([...(details.credits?.crew || []).filter(person => person.job === 'Director'), ...(details.created_by || [])], 8),
