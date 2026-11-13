@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
 import { initProfileCrop, profileCrops } from './crop.js';
-import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=theater-experience-2';
+import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=theater-watch-3';
 
 const get = id => document.getElementById(id);
 const paths = { home: '/', movies: '/movies', shows: '/tv', anime: '/anime', live: '/live-tv', sports: '/sports', following: '/following' };
@@ -31,8 +31,9 @@ function playbackStatus(item) {
     const date = new Date(release + 'T12:00:00Z');
     if (Number.isFinite(+date)) return { kind: 'upcoming', label: 'Upcoming', date: dateFormat.format(date) };
   }
-  const provider = isAnimeTitle(item) && animeViewingOptions(item).find(source => source.label === 'Crunchyroll');
-  return provider ? { kind: 'provider', label: provider.label + ' listing' } : { kind: 'options', label: 'Viewing options' };
+  if (!isAnimeTitle(item)) return { kind: 'player', label: 'Watch' };
+  const provider = animeViewingOptions(item).find(source => source.label === 'Crunchyroll');
+  return { kind: 'provider', label: provider ? provider.label + ' listing' : 'Viewing options' };
 }
 const reaction = rating => rating >= 9 ? 10 : rating >= 6 ? 8 : rating >= 1 ? 2 : 0;
 const reactionLabels = { 10: 'Loved', 8: 'Liked', 2: 'Disliked' };
@@ -206,7 +207,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     if (film?.id === item.id) item = { ...item, ...film };
     const wide = resume || landscape;
     const status = playbackStatus(item);
-    const plays = (resume && status.kind !== 'upcoming') || (landscape && status.kind === 'direct');
+    const canWatch = status.kind === 'direct' || status.kind === 'player';
+    const plays = (resume && canWatch) || (landscape && status.kind === 'direct');
     const node = button('', () => plays ? start(item, node, resume) : openTitle(item, node),
       'media-tile' + (wide ? ' landscape-tile' : ' poster-tile'));
     const info = item.episodeInfo;
@@ -233,7 +235,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     const episode = item.episode || [];
     const subtitle = resume && episode.length ? 'Season ' + episode[0] + ' · Episode ' + episode[1] : details;
     if (subtitle) caption.append(el('small', subtitle));
-    if (!resume && status.kind !== 'options' && !badge) {
+    if (!resume && status.kind !== 'player' && !badge) {
       const badge = el('span', status.label, 'playable-badge');
       badge.dataset.kind = status.kind;
       box.append(badge);
@@ -256,7 +258,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     box.append(caption);
     node.append(box);
     node.setAttribute('aria-label', [resume ? 'Continue ' + item.title : item.title, subtitle, badge,
-      status.kind !== 'options' && status.label, item.score > 0 ? item.score.toFixed(1) + ' out of 10' : ''].filter(Boolean).join(' · '));
+      status.kind !== 'player' && status.label, item.score > 0 ? item.score.toFixed(1) + ' out of 10' : ''].filter(Boolean).join(' · '));
     return node;
   }
 
@@ -338,11 +340,12 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     get('hero-meta').replaceChildren(...[score, length && el('span', length), genre && el('span', genre)].filter(Boolean));
     const status = playbackStatus(item);
     const play = get('hero-play');
-    const direct = status.kind === 'direct';
+    const canWatch = status.kind === 'direct' || status.kind === 'player';
+    const watchLabel = canWatch ? 'Watch' : 'Viewing options';
     play.classList.remove('round-play');
     play.classList.add('hero-watch');
-    play.setAttribute('aria-label', direct ? 'Play on Larpie' : 'Where to watch');
-    play.replaceChildren(mark(direct ? sectionIcons.play : sectionIcons.details), document.createTextNode(direct ? 'Play on Larpie' : 'Where to watch'));
+    play.setAttribute('aria-label', watchLabel);
+    play.replaceChildren(mark(canWatch ? sectionIcons.play : sectionIcons.details), document.createTextNode(watchLabel));
     play.hidden = status.kind === 'upcoming';
     get('hero-details').replaceChildren(mark(sectionIcons.details), document.createTextNode(status.kind === 'upcoming' ? 'Release details' : 'More details'));
     get('hero-overview').textContent = item.overview || '';
@@ -415,8 +418,9 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
   get('hero-play').onclick = () => {
     if (!selectedHero) return;
     const opener = get('hero-play');
-    if (playbackStatus(selectedHero).kind === 'direct') start(selectedHero, opener, true);
-    else openTitle(selectedHero, opener, { sources: true });
+    const { kind } = playbackStatus(selectedHero);
+    if (kind === 'direct' || kind === 'player') start(selectedHero, opener, true);
+    else if (kind === 'provider') openTitle(selectedHero, opener, { sources: true });
   };
   get('hero-details').onclick = () => { if (selectedHero) openTitle(selectedHero, get('hero-details')); };
 
@@ -1161,6 +1165,9 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     dynamic.replaceChildren();
     get('genre-shelf').hidden = page !== 'home' || Boolean(query);
     get('home-collections').hidden = page !== 'home' || Boolean(query);
+    const showHoliday = landing && page !== 'shows' && Boolean(holidayInfo);
+    get('holiday-feature').hidden = !showHoliday;
+    get('seasonal-jump').hidden = !showHoliday;
     if ((page === 'live' || page === 'sports') && !query) dynamic.append(liveSection(page === 'sports' ? 'Sports' : 'Live TV'));
     else if (page === 'anime') animeHub(dynamic);
     else if (page === 'following' && !query) renderFollowing();
@@ -1452,7 +1459,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
       section?.focus({ preventScroll: true });
       section?.scrollIntoView({ block: 'start' });
     };
-    renderTitle(item, false, true);
+    renderTitle(item);
     dialog.scrollTop = 0;
     if (!dialog.open) dialog.showModal();
     let id = localFilm?.catalogId || item.tmdb || (/^\d+$/.test(item.id) ? item.id : null);
@@ -1781,7 +1788,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     return section;
   }
 
-  function renderTitle(item, expandedCast = false, loading = false) {
+  function renderTitle(item, expandedCast = false) {
     const host = get('title-content');
     const hero = el('div', null, 'detail-hero');
     const art = artwork(item.backdrop || item.poster, 'w1280');
@@ -1834,9 +1841,9 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
       sourceSection.scrollIntoView({ block: 'start' });
     };
     if (playback.kind === 'upcoming') copy.append(el('p', 'Upcoming · ' + playback.date, 'playback-location'));
-    if (playback.kind === 'direct') {
-      copy.append(el('p', playback.label, 'playback-location'));
-      const play = button(saved?.state === 'watching' ? 'Continue Larping' : 'Play on Larpie',
+    if (playback.kind === 'direct' || playback.kind === 'player') {
+      if (playback.kind === 'direct') copy.append(el('p', playback.label, 'playback-location'));
+      const play = button(saved?.state === 'watching' ? 'Continue Larping' : 'Watch',
         () => watchFromDetail(item, true), 'primary play-action');
       actions.append(play);
     } else if (playback.kind !== 'upcoming') {
@@ -1978,8 +1985,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     const episodes = episodeBrowser(item);
     if (episodes) { body.append(episodes); jump('Episodes', episodes); }
     if (item.spoken?.length) body.append(el('p', 'Original audio: ' + item.spoken.join(', ') + '. Dub tracks vary by server.', 'quiet'));
-    if (!anime && (playback.kind === 'options' || item.providers?.length)) {
-      sourceSection.append(el('h3', 'Where to watch in the US'));
+    if (!anime && item.providers?.length) {
+      sourceSection.append(el('h3', 'Streaming listings in the US'));
       const sources = el('div', null, 'watch-providers');
       for (const provider of item.providers || []) {
         const art = artwork(provider.logo, 'w92');
@@ -1994,17 +2001,6 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
       if (sources.childElementCount) sourceSection.append(sources);
       if (item.watchLink && /^https:\/\/www\.themoviedb\.org\//.test(item.watchLink)) {
         sourceSection.append(link('See streaming listings ↗', item.watchLink, 'text-link'));
-      } else if (!sources.childElementCount) {
-        const status = el('p', loading ? 'Loading streaming listings…' : 'No US streaming listings are available for this title.', 'quiet');
-        status.setAttribute('role', 'status');
-        sourceSection.append(status);
-      }
-      if (playback.kind === 'options') {
-        const more = el('div', null, 'detail-external-player');
-        more.append(button(saved?.state === 'watching' ? 'Resume in external player' : 'Open external source picker',
-          () => watchFromDetail(item, true)));
-        more.append(el('small', 'Source availability and playback controls vary.', 'quiet'));
-        sourceSection.append(more);
       }
     }
     if (anime) {
@@ -2012,7 +2008,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     }
     if (sourceSection.childElementCount) {
       body.append(sourceSection);
-      jump('Where to watch', sourceSection);
+      jump(anime ? 'Viewing options' : 'Streaming listings', sourceSection);
     }
     if (item.collection?.id) {
       const contents = el('div');
@@ -2272,8 +2268,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     if (featuredItems.length) panel.append(previews);
   }
 
-  function seasonalDecor(christmas, header = false) {
-    const art = el('div', null, header ? 'seasonal-header' : 'seasonal-scene');
+  function seasonalDecor(christmas, placement = 'scene') {
+    const art = el('div', null, 'seasonal-' + placement);
     art.setAttribute('aria-hidden', 'true');
     const stream = el('div', null, christmas ? 'holiday-lights' : 'fall-leaves');
     const leaf = 'M12 23 11 17 6 19 7 15 2 13 6 10 4 5 10 7 12 1 15 7 20 5 18 10 22 13 17 15 18 19 13 17 13 23Z';
@@ -2282,7 +2278,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
       if (!christmas) part.append(mark(leaf));
       stream.append(part);
     }
-    if (!header) {
+    if (placement === 'scene') {
       art.append(el('div', null, 'seasonal-moon'), el('div', null, 'seasonal-ridge'));
       if (christmas) {
         const trees = el('div', null, 'seasonal-trees');
@@ -2336,8 +2332,16 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
       const until = Math.round(((christmas ? new Date(Date.UTC(year, 11, 25, 12)) : thanksgiving) - today) / 86400000);
       holidayInfo = { season, christmas, until, seasonName: christmas ? 'Christmas' : 'Thanksgiving' };
       document.body.dataset.season = season;
-      document.querySelector('.masthead').prepend(seasonalDecor(christmas, true));
-      holidayCollection(host);
+      get('seasonal-jump').textContent = seasonName + ' picks';
+      get('seasonal-jump').onclick = event => {
+        event.preventDefault();
+        const feature = get('holiday-feature');
+        feature.focus({ preventScroll: true });
+        feature.scrollIntoView({ block: 'start' });
+      };
+      document.querySelector('.masthead').prepend(seasonalDecor(christmas, 'header'));
+      if (!christmas) document.querySelector('.hero-shade').after(seasonalDecor(false, 'hero'));
+      holidayCollection(get('holiday-feature'));
     }
     for (const [kind, title] of [['upcoming','Upcoming'],['top','Top rated']]) {
       const slot = el('div');

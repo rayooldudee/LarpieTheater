@@ -248,7 +248,6 @@ dialog::backdrop { background: #080c14c9; backdrop-filter: blur(5px); }
 .detail-body .poster-rail { margin-inline: 0; padding-inline: 2px; }
 .detail-body :is(.episode-browser, .media-section, .title-discussion, .detail-sources) { scroll-margin-top: 18px; }
 .detail-sources { margin-block: 1.25rem; }
-.detail-external-player { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-top: .75rem; }
 .episode-row { border: 0; border-bottom: 1px solid #30394a; border-radius: 9px; background: #1b2432; }
 .episode-row[data-selected="true"] { background: #213a59; }
 .season-card { background: #202a38; }

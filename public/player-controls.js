@@ -10,7 +10,7 @@ function trackName(track, index, fallback) {
   return track.label || name || language || fallback + ' ' + (index + 1);
 }
 
-export function mountNativeControls(video, screen, dialog, { party, preferredLanguage, report, credit }) {
+export function mountNativeControls(video, screen, dialog, { party, preferredLanguage, report, credit, settings }) {
   const panel = document.createElement('div');
   panel.className = 'player-controls native-player-controls';
   panel.setAttribute('role', 'group');
@@ -237,8 +237,11 @@ export function mountNativeControls(video, screen, dialog, { party, preferredLan
       link.rel = 'noopener noreferrer';
     }
     attribution.append(creator, ' · ', license);
-    screen.after(panel, attribution);
-  } else screen.after(panel);
+    if (settings) settings.after(attribution);
+    else screen.after(attribution);
+  }
+  if (settings) settings.append(panel);
+  else screen.after(panel);
   return () => {
     lifetime.abort();
     panel.remove();

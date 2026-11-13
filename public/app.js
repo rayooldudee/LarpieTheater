@@ -1,11 +1,11 @@
 import { initIntro, initSearchTyping } from './intro.js';
 import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
-import { Voice } from './voice.js?v=theater-experience-2';
-import { theater } from './theater.js?v=theater-experience-2';
-import { openFilmCredit, openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=theater-experience-2';
-import { mountNativeControls } from './player-controls.js?v=theater-experience-2';
-import { initAccountSecurity } from './account-security.js?v=theater-experience-2';
+import { Voice } from './voice.js?v=theater-watch-3';
+import { theater } from './theater.js?v=theater-watch-3';
+import { openFilmCredit, openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=theater-watch-3';
+import { mountNativeControls } from './player-controls.js?v=theater-watch-3';
+import { initAccountSecurity } from './account-security.js?v=theater-watch-3';
 
 const get = id => document.getElementById(id);
 const screen = get('screen');
@@ -240,6 +240,8 @@ function refreshPlayerControls() {
   for (const id of ['play-toggle', 'rewind', 'forward']) get(id).hidden = !roomId || !host || !sync;
   get('play-toggle').textContent = shared?.playing ? 'Pause together' : 'Play together';
   get('playback-options').hidden = !current || current.type !== 'tv' || Boolean(roomId);
+  get('watch-settings').hidden = get('episode-form').hidden && get('playback-options').hidden &&
+    get('player-help').hidden && !openFilmSources(current).length;
   get('play-status').textContent = roomId && current
     ? (sync ? 'Start playback once, then use the room controls.' : 'This source plays independently in each browser.')
     : '';
@@ -251,8 +253,10 @@ function showPlayer(item) {
     episode: item.type === 'tv' && !item.episode.length ? [1, 1] : item.episode };
   item = current;
   get('watch').hidden = false;
+  get('room-label').hidden = !roomId;
   get('player-party').hidden = Boolean(roomId);
   if (!watchDialog.open && !roomMinimized) watchDialog.showModal();
+  get('watch-settings').open = false;
   get('source-row').hidden = false;
   get('watch-title').textContent = item.title +
     (item.episode.length ? ' · S' + item.episode[0] + ' E' + item.episode[1] : '');
@@ -293,10 +297,10 @@ function showPlayer(item) {
       control.onclick = () => choose({ ...item, episode, start: 0 }, lastPlayed);
     }
   });
-  mountFrame();
+  mountFrame({ startPlaying: !roomId && Boolean(navigator.userActivation?.isActive) });
 }
 
-function mountFrame() {
+function mountFrame({ startPlaying = false } = {}) {
   releaseYouTube?.();
   releaseYouTube = null;
   releaseNativeControls?.();
@@ -392,10 +396,12 @@ function mountFrame() {
   if (source) {
     releaseNativeControls = mountNativeControls(next, screen, watchDialog, {
       party: Boolean(roomId),
+      settings: get('watch-settings'),
       preferredLanguage: catalog.subtitles,
       credit: openFilmCredit(item),
       report: message => { get('play-status').textContent = message; }
     });
+    if (startPlaying) next.play().catch(() => {});
   } else if (official) watchYouTube(next);
 }
 
@@ -741,6 +747,7 @@ function enterRoom(id, invite, media) {
   get('player-party').hidden = true;
   get('copy-room').hidden = false;
   get('room-label').textContent = 'WATCH PARTY';
+  get('room-label').hidden = false;
   get('close-player').textContent = 'Leave party';
   get('watch-title').focus();
   connect(id);
@@ -780,6 +787,7 @@ function leaveRoom() {
   get('watch').hidden = true;
   if (watchDialog.open) watchDialog.close();
   get('source-row').hidden = true;
+  get('watch-settings').hidden = true;
   get('episode-form').hidden = true;
   get('social').hidden = true;
   get('copy-room').hidden = true;

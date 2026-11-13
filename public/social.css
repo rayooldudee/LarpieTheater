@@ -96,6 +96,10 @@ img { -webkit-user-drag: none; }
 #source-row select, .native-track-control select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 #source-row a { font-size: .9rem; }
 #source-row label { color: #b7c7db; font-size: .8rem; }
+#watch-settings { padding: 0 .6rem; }
+#watch-settings > summary { width: fit-content; padding: .45rem 0; color: #bac8db; cursor: pointer; }
+#watch-settings > .player-controls:not([hidden]):not(:has(> :not([hidden]))) { display: none; }
+#watch-settings[open] { border-radius: 10px; background: var(--surface); }
 #playback-options .check { color: #c5d0df; padding-inline: .2rem; }
 #play-status:empty { display: none; }
 .native-player-controls { gap: .45rem; }
@@ -197,8 +201,12 @@ img { -webkit-user-drag: none; }
 .seasonal-panel .holiday-preview:nth-child(3) { --tilt: 0deg; }
 .seasonal-panel .holiday-preview:nth-child(4) { --tilt: 5deg; }
 .seasonal-panel .holiday-preview:nth-child(5) { --tilt: 10deg; }
-.seasonal-scene, .seasonal-header { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.seasonal-header { opacity: .68; }
+.seasonal-scene, .seasonal-header, .seasonal-hero { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.seasonal-header { opacity: .9; }
+.seasonal-hero { z-index: -1; }
+.seasonal-hero .fall-leaves span { width: clamp(14px, 2vw, 25px); filter: drop-shadow(0 2px 4px #1e0b08d0); }
+.seasonal-jump { color: #ffcb98; padding: .5rem .7rem; text-decoration-thickness: 1px; text-underline-offset: .25em; }
+#holiday-feature { margin-block: 1.4rem 2rem; scroll-margin-top: calc(var(--nav-height) + .75rem); }
 .seasonal-moon { position: absolute; right: 9%; top: 12%; width: clamp(72px, 10vw, 139px); aspect-ratio: 1; border-radius: 50%; background: linear-gradient(135deg,#ffe1ad,#dc9057); box-shadow: 0 0 65px #e9a06d4f; }
 .christmas .seasonal-moon { background: linear-gradient(145deg,#fffef5,#acc9cf); box-shadow: 0 0 54px #c6fff34c; }
 .seasonal-ridge { position: absolute; inset: auto -4% 0 36%; height: 39%;
@@ -320,6 +328,8 @@ img { -webkit-user-drag: none; }
   .primary-nav button[aria-current="page"], .profile-library-tabs button[aria-pressed="true"], #watch button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fall-leaves span { top: 14px; opacity: .4; }
+  .fall-leaves span { top: 14px; opacity: .6; animation: none; }
+  .seasonal-hero .fall-leaves span:nth-child(3n+1) { top: 23%; transform: rotate(-24deg); }
+  .seasonal-hero .fall-leaves span:nth-child(3n+2) { top: 42%; transform: rotate(45deg); }
   #theater-intro.intro-running { animation: none !important; }
 }
