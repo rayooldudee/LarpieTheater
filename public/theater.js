@@ -2330,7 +2330,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends }) {
     if (season) {
       const christmas = season === 'christmas';
       const until = Math.round(((christmas ? new Date(Date.UTC(year, 11, 25, 12)) : thanksgiving) - today) / 86400000);
-      holidayInfo = { season, christmas, until, seasonName: christmas ? 'Christmas' : 'Thanksgiving' };
+      const seasonName = christmas ? 'Christmas' : 'Thanksgiving';
+      holidayInfo = { season, christmas, until, seasonName };
       document.body.dataset.season = season;
       get('seasonal-jump').textContent = seasonName + ' picks';
       get('seasonal-jump').onclick = event => {
