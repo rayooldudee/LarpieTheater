@@ -35,6 +35,15 @@ function recommendations(details, type) {
   return [...titles.values()];
 }
 
+function contentRating(details, type) {
+  if (type === 'tv') {
+    return details.content_ratings?.results?.find(region => region.iso_3166_1 === 'US' && region.rating)?.rating || null;
+  }
+  const releases = details.release_dates?.results?.find(region => region.iso_3166_1 === 'US')?.release_dates || [];
+  return releases.find(release => release.type === 3 && release.certification)?.certification ||
+    releases.find(release => release.certification)?.certification || null;
+}
+
 export async function media(url, token) {
   const path = url.pathname.split('/').slice(3);
   const page = Math.min(500, Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1));
@@ -332,7 +341,11 @@ export async function media(url, token) {
 
   if (path[0] === 'detail' && path.length === 3 && ['movie', 'tv'].includes(path[1]) && idPattern.test(path[2])) {
     const [, type, id] = path;
-    const details = await get('/' + type + '/' + id, { append_to_response: 'credits,recommendations,similar,watch/providers,videos,reviews,images', include_image_language: 'en,ja,null' });
+    const certification = type === 'tv' ? 'content_ratings' : 'release_dates';
+    const details = await get('/' + type + '/' + id, {
+      append_to_response: 'credits,recommendations,similar,watch/providers,videos,reviews,images,' + certification,
+      include_image_language: 'en,ja,null'
+    });
     const people = (people, cap) => clean(people).slice(0, cap).map(person => ({
       id: person.id, name: person.name, portrait: person.profile_path,
       role: person.character || person.job || 'Creator'
@@ -347,6 +360,7 @@ export async function media(url, token) {
     }
     return {
       ...tmdbTitle(details, type), tagline: details.tagline, runtime: details.runtime || details.episode_run_time?.[0],
+      contentRating: contentRating(details, type),
       seasons: details.number_of_seasons,
       seasonList: (details.seasons || []).filter(season => Number.isInteger(season.season_number)).map(season => ({
         number: season.season_number, title: season.name, count: season.episode_count, date: season.air_date,

@@ -8,10 +8,12 @@
 <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
 <link rel="alternate icon" href="/brand/favicon.ico">
 <link rel="apple-touch-icon" href="/brand/app-icon.png">
-<link rel="stylesheet" href="/style.css?v=theater-playback-1">
-<link rel="stylesheet" href="/cinema.css?v=theater-playback-1">
-<link rel="stylesheet" href="/social.css?v=theater-playback-1">
-<script type="module" src="/app.js?v=theater-playback-1"></script>
+<link rel="manifest" href="/app.webmanifest">
+<link rel="stylesheet" href="/style.css?v=theater-experience-2">
+<link rel="stylesheet" href="/cinema.css?v=theater-experience-2">
+<link rel="stylesheet" href="/social.css?v=theater-experience-2">
+<script type="module" src="/app.js?v=theater-experience-2"></script>
+<script type="module" src="/install.js?v=theater-experience-2"></script>
 </head>
 <body>
 <div id="theater-intro" aria-hidden="true">
@@ -40,13 +42,16 @@
           <button data-page="following">Following</button>
           <button id="friends-nav">Friends</button>
           <button id="replay-intro">Replay intro with sound</button>
+          <button id="install-app" type="button" hidden>Install Larpie Theater</button>
+          <a href="/offline">Offline player</a>
+          <button id="account-security" type="button" hidden>Account security</button>
           <button id="sign-out" hidden>Sign out</button>
         </div>
       </details>
     </div>
   </div>
 </header>
-<main id="main-content">
+<main id="main-content" tabindex="-1">
 <div id="home-view">
   <section class="spotlight" aria-labelledby="hero-title">
     <picture><source id="hero-mobile" media="(max-width: 640px)"><img id="hero-image" alt="" hidden></picture>
@@ -79,12 +84,6 @@
     </div>
   </div>
   <div class="watch-layout">
-    <aside id="party-members" aria-label="Watch party members" hidden>
-      <div class="party-channel"><strong>Screening room</strong><span>Voice &amp; video</span></div>
-      <p class="member-label">IN THE ROOM</p><ul id="members" aria-label="People in this room"></ul>
-      <div class="voice-controls"><button id="voice-join">Join voice</button><button id="mute" hidden>Mute</button><button id="deafen" hidden>Deafen</button><button id="enable-audio" hidden>Enable audio</button></div>
-      <p id="voice-status" role="status" class="quiet">Voice off</p><div id="voice-audio" hidden></div>
-    </aside>
     <div class="watch-main">
       <div id="screen"><p>Pick a title below to get started.</p></div>
       <form id="episode-form" class="player-controls" hidden><label>Season <input id="season" type="number" min="0" max="10000" value="1" required></label><label>Episode <input id="episode" type="number" min="1" max="10000" value="1" required></label><button>Open episode</button></form>
@@ -109,6 +108,12 @@
       <div id="player-episodes" hidden></div>
       
     </div>
+    <aside id="party-members" aria-label="Watch party members" hidden>
+      <div class="party-channel"><strong>Screening room</strong><span>Voice chat</span></div>
+      <p class="member-label">IN THE ROOM</p><ul id="members" aria-label="People in this room"></ul>
+      <div class="voice-controls"><button id="voice-join">Join voice</button><button id="mute" hidden>Mute</button><button id="deafen" hidden>Deafen</button><button id="enable-audio" hidden>Enable audio</button></div>
+      <p id="voice-status" role="status" class="quiet">Voice off</p><div id="voice-audio" hidden></div>
+    </aside>
     <aside id="social" aria-label="Watch party chat" hidden>
       <div class="social-head"><h3><span aria-hidden="true">#</span> Party chat</h3><span id="room-status" role="status" class="quiet"></span></div>
       <div id="messages" role="log" aria-label="Messages" tabindex="0"></div>

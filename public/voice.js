@@ -5,6 +5,7 @@ export class Voice {
     this.peers = new Map();
     this.stream = null;
     this.active = false;
+    this.suspended = false;
     this.muted = false;
     this.deaf = false;
     this.generation = 0;
@@ -12,9 +13,15 @@ export class Voice {
 
   async join(roomId) {
     const generation = ++this.generation;
-    const response = await fetch('/api/ice/' + roomId, { method: 'POST', cache: 'no-store' });
-    if (!response.ok) throw new Error((await response.json()).error || 'Voice setup failed.');
-    const ice = await response.json();
+    let ice;
+    try {
+      const response = await fetch('/api/ice/' + roomId, { method: 'POST', cache: 'no-store' });
+      ice = await response.json();
+      if (!response.ok) throw new Error(ice.error || 'Voice setup failed.');
+    } catch (error) {
+      if (this.generation === generation) throw error;
+      return;
+    }
     if (this.generation !== generation) return;
     let stream = null;
     try {
@@ -37,9 +44,7 @@ export class Voice {
   mute() {
     if (!this.stream) return;
     this.muted = !this.muted;
-    for (const track of this.stream.getTracks()) track.enabled = !this.muted && !this.deaf;
-    this.announce();
-    this.status(this.muted ? 'Microphone muted' : 'Microphone on');
+    this.applyControls();
   }
 
   announce() {
@@ -50,9 +55,32 @@ export class Voice {
     if (!this.active) return;
     this.deaf = !this.deaf;
     for (const { audio } of this.peers.values()) audio.muted = this.deaf;
-    for (const track of this.stream?.getAudioTracks() || []) track.enabled = !this.muted && !this.deaf;
+    this.applyControls();
+  }
+
+  applyControls() {
+    for (const track of this.stream?.getAudioTracks() || []) track.enabled = !this.suspended && !this.muted && !this.deaf;
+    if (this.suspended) return;
     this.announce();
-    this.status(this.deaf ? 'Deafened' : this.muted ? 'Microphone muted' : 'Microphone on');
+    const microphone = this.stream
+      ? (this.muted ? 'Microphone muted' : 'Microphone on')
+      : 'Listening only · microphone unavailable';
+    this.status(this.deaf ? 'Deafened' : microphone);
+  }
+
+  suspend() {
+    this.generation++;
+    if (!this.active) return;
+    this.suspended = true;
+    for (const id of this.peers.keys()) this.drop(id);
+    this.applyControls();
+    this.status('Reconnecting voice…');
+  }
+
+  resume() {
+    if (!this.suspended) return;
+    this.suspended = false;
+    this.applyControls();
   }
 
   drop(id) {
@@ -70,6 +98,7 @@ export class Voice {
     this.stream?.getTracks().forEach(track => track.stop());
     this.stream = null;
     this.active = false;
+    this.suspended = false;
     this.muted = false;
     this.deaf = false;
     if (announce) this.send({ type: 'voice', active: false });
@@ -106,7 +135,7 @@ export class Voice {
   }
 
   update(members, ownId) {
-    if (!this.active) return;
+    if (!this.active || this.suspended || !members.some(member => member.id === ownId && member.voice)) return;
     const wanted = new Set(members.filter(member => member.voice && member.id !== ownId).map(member => member.id));
     for (const id of this.peers.keys()) if (!wanted.has(id)) this.drop(id);
     for (const id of wanted) {
@@ -123,7 +152,7 @@ export class Voice {
   }
 
   signal(id, signal) {
-    if (!this.active) return;
+    if (!this.active || this.suspended) return;
     const peer = this.peer(id);
     const { pc } = peer;
     const isCurrent = () => this.peers.get(id) === peer;

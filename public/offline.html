@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151922">
+  <title>Offline player | Larpie Theater</title>
+  <link rel="stylesheet" href="/offline.css">
+  <script type="module" src="/offline.js"></script>
+</head>
+<body>
+  <header>
+    <a href="/" aria-label="Larpie Theater home"><img src="/brand/larpie-theater-on-dark.svg" width="167" height="38" alt=""></a>
+    <a href="/">Back to catalog</a>
+  </header>
+  <main>
+    <h1>Offline player</h1>
+    <p>Play a video already saved on this device. Your video and subtitle files stay on the device.</p>
+    <label for="offline-video">Choose a video file</label>
+    <input id="offline-video" type="file" accept="video/*,.mp4,.webm,.m4v,.mov">
+    <p id="offline-status" role="status"></p>
+    <video id="offline-screen" controls playsinline preload="metadata" aria-label="Local video player" hidden></video>
+    <div id="offline-actions" hidden>
+      <div>
+        <label for="offline-captions">Subtitles (VTT or SRT)</label>
+        <input id="offline-captions" type="file" accept=".vtt,.srt,text/vtt">
+      </div>
+      <div>
+        <label for="offline-offset">Subtitle delay (seconds)</label>
+        <input id="offline-offset" type="number" min="-60" max="60" step="0.1" value="0" disabled>
+      </div>
+      <button id="offline-clear" type="button">Clear video</button>
+    </div>
+    <p id="offline-caption-status" role="status"></p>
+  </main>
+</body>
+</html>

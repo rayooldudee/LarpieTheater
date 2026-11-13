@@ -117,12 +117,12 @@ export default {
     }
     if (request.method === 'POST' && !isLocalOrigin) return json({ error: 'Invalid request origin.' }, 403);
 
-    const auth = url.pathname.match(/^\/api\/auth\/(signup|login|logout|session)$/);
+    const auth = url.pathname.match(/^\/api\/auth\/(signup|login|logout|session|password)$/);
     if (auth) {
       if (request.method !== (auth[1] === 'session' ? 'GET' : 'POST')) return json({}, 405);
       if (!await allowed(env.ACCOUNT_LIMIT)) return rateError();
       let internal;
-      if (['signup', 'login'].includes(auth[1])) {
+      if (['signup', 'login', 'password'].includes(auth[1])) {
         const reader = request.body?.getReader();
         if (!reader) return json({ error: 'Missing credentials.' }, 400);
         const decoder = new TextDecoder();
@@ -351,14 +351,17 @@ export default {
     const headers = new Headers(request.headers);
     headers.delete('Authorization');
     if (url.pathname.startsWith('/api/')) return json({ error: 'Not found.' }, 404);
-    const pageRequest = /^\/(anime|movies|tv|live-tv|sports|following)\/?$/.test(url.pathname)
+    const offline = ['/offline', '/offline.html'].includes(url.pathname);
+    const pageRequest = offline ? new Request(new URL('/offline', url), { method: request.method, headers }) :
+      /^\/(anime|movies|tv|live-tv|sports|following)\/?$/.test(url.pathname)
       ? new Request(new URL('/', url), { method: request.method, headers })
       : new Request(request, { headers });
     const response = await env.ASSETS.fetch(pageRequest);
     const secured = new Response(response.body, response);
     for (const [name, value] of Object.entries(privateHeaders)) secured.headers.set(name, value);
-    secured.headers.set('Content-Security-Policy',
-      `default-src 'self'; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; style-src 'self'; img-src 'self' https://image.tmdb.org; frame-src https://www.youtube-nocookie.com https://vidsrc.sh https://vidsrc2.ru https://vidsrc.ir https://vidlink.pro https://vidfast.to https://watch.embed-api.stream; media-src 'self' https://video.blender.org https://upload.wikimedia.org; connect-src 'self' ${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`);
+    secured.headers.set('Content-Security-Policy', offline
+      ? "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+      : `default-src 'self'; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; style-src 'self'; img-src 'self' https://image.tmdb.org; frame-src https://www.youtube-nocookie.com https://vidsrc.sh https://vidsrc2.ru https://vidsrc.ir https://vidlink.pro https://vidfast.to https://watch.embed-api.stream; media-src 'self' https://video.blender.org https://upload.wikimedia.org; connect-src 'self' ${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`);
     if (url.protocol === 'https:') secured.headers.set('Strict-Transport-Security', 'max-age=31536000');
     secured.headers.set('Permissions-Policy', 'microphone=(self), camera=()');
     return secured;

@@ -1,9 +1,11 @@
 import { initIntro, initSearchTyping } from './intro.js';
 import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
-import { Voice } from './voice.js?v=theater-playback-1';
-import { theater } from './theater.js?v=theater-playback-1';
-import { openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=theater-playback-1';
+import { Voice } from './voice.js?v=theater-experience-2';
+import { theater } from './theater.js?v=theater-experience-2';
+import { openFilmCredit, openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=theater-experience-2';
+import { mountNativeControls } from './player-controls.js?v=theater-experience-2';
+import { initAccountSecurity } from './account-security.js?v=theater-experience-2';
 
 const get = id => document.getElementById(id);
 const screen = get('screen');
@@ -44,6 +46,7 @@ let initialMedia;
 let nativeSource = 0;
 let youtubeAPI;
 let releaseYouTube;
+let releaseNativeControls;
 let playbackSnapshot;
 for (const id of ['autoplay', 'auto-next', 'spoiler-mode']) {
   const checkbox = get(id);
@@ -140,12 +143,18 @@ async function api(path, body) {
   return data;
 }
 
+initAccountSecurity(api, name => {
+  if (roomId) leaveRoom();
+  updateAccount(name);
+});
+
 function updateAccount(name) {
   user = name;
   get('account-name').title = name ? 'Profile · ' + name : 'Your profile';
   get('account-name').hidden = !name;
   get('account').hidden = Boolean(name);
   get('sign-out').hidden = !name;
+  get('account-security').hidden = !name;
   catalog.onAccount(name);
 }
 
@@ -290,6 +299,8 @@ function showPlayer(item) {
 function mountFrame() {
   releaseYouTube?.();
   releaseYouTube = null;
+  releaseNativeControls?.();
+  releaseNativeControls = null;
   playbackSnapshot = null;
   const item = current;
   const source = openFilmSources(item)[nativeSource];
@@ -308,6 +319,7 @@ function mountFrame() {
     if (!roomId) next.playbackRate = Number(get('speed').value);
     next.controls = true;
     next.playsInline = true;
+    next.tabIndex = 0;
     next.preload = 'metadata';
     next.autoplay = !roomId && get('autoplay').checked;
     next.setAttribute('aria-label', item.title + ' video');
@@ -377,7 +389,14 @@ function mountFrame() {
   receivedPosition = undefined;
   screen.replaceChildren(next);
   refreshPlayerControls();
-  if (official) watchYouTube(next);
+  if (source) {
+    releaseNativeControls = mountNativeControls(next, screen, watchDialog, {
+      party: Boolean(roomId),
+      preferredLanguage: catalog.subtitles,
+      credit: openFilmCredit(item),
+      report: message => { get('play-status').textContent = message; }
+    });
+  } else if (official) watchYouTube(next);
 }
 
 function choose(item, button) {
@@ -581,12 +600,34 @@ function updateInvite(invite) {
   history.replaceState(null, '', url);
 }
 
+async function endRoomSession() {
+  const previousUser = user;
+  leaveRoom();
+  const status = get('home-status');
+  status.textContent = 'Room session ended. Checking your sign-in…';
+  try {
+    let session = await api('/api/auth/session');
+    if (!session.user) {
+      // The room can receive the revocation before the password response sets its new cookie.
+      await new Promise(resolve => setTimeout(resolve, 500));
+      session = await api('/api/auth/session');
+    }
+    if (user !== previousUser || roomId) return;
+    if (session.user !== user) updateAccount(session.user);
+    status.textContent = session.user ? 'Room session ended. Rejoin the party to continue.' : 'Your session expired. Sign in again.';
+  } catch {
+    if (user === previousUser && !roomId) status.textContent = 'Room session ended. Refresh to check your sign-in.';
+  }
+}
+
 function receive(event) {
   const message = JSON.parse(event.data);
   if (message.type === 'welcome') {
     ownId = message.you;
     updateInvite(message.invite);
     retryCount = 0;
+    voice.resume();
+    updateVoiceButtons();
     get('room-status').textContent = 'Connected';
     get('messages').replaceChildren();
     for (const line of message.history) appendMessage(line);
@@ -637,9 +678,7 @@ function receive(event) {
     voice.update(message.members, ownId);
     refreshPlayerControls();
   } else if (message.type === 'session-ended') {
-    leaveRoom();
-    updateAccount(null);
-    get('home-status').textContent = 'Your session expired. Sign in again.';
+    endRoomSession();
   } else if (message.type === 'invite') {
     updateInvite(message.invite);
     get('room-status').textContent = 'Invite updated';
@@ -658,20 +697,24 @@ function connect(id) {
   connection.onclose = event => {
     if (connection !== socket) return;
     ownId = hostId = null;
-    voice.leave(false);
-    updateVoiceButtons();
-    if (event.code === 4001 || event.code === 4003 || event.code === 1008) {
-      const reason = event.code === 4001 ? 'Your session expired. Sign in again.'
-        : event.code === 4003 ? 'You were removed from this room.' : 'Room connection exceeded its message limit.';
+    if (event.code === 4001) {
+      endRoomSession();
+      return;
+    }
+    if (event.code === 4003 || event.code === 1008) {
+      const reason = event.code === 4003 ? 'You were removed from this room.' : 'Room connection exceeded its message limit.';
       leaveRoom();
       get('home-status').textContent = reason;
-      if (event.code === 4001) updateAccount(null);
       return;
     }
     if (++retryCount > 3) {
+      voice.leave(false);
+      updateVoiceButtons();
       get('room-status').textContent = 'Could not join. Check the invite or room capacity.';
       return;
     }
+    voice.suspend();
+    updateVoiceButtons();
     get('room-status').textContent = 'Reconnecting…';
     reconnectTimer = setTimeout(() => { if (roomId === id) connect(id); }, 1600 * retryCount);
   };
@@ -707,6 +750,8 @@ function leaveRoom() {
   saveCurrentPlayback();
   releaseYouTube?.();
   releaseYouTube = null;
+  releaseNativeControls?.();
+  releaseNativeControls = null;
   playbackSnapshot = null;
   for (const id of ['player-episodes', 'anime-sources']) {
     get(id).hidden = true;
