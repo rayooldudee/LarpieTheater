@@ -21,6 +21,15 @@ function animeEpisode(item) {
     ? [match[0], episode] : null;
 }
 
+const vidSrc = {
+  prefix: '/embed',
+  params: { autonext: '0' },
+  autoplay: 'autoplay',
+  autoplayValue: '1',
+  resume: 'startAt',
+  events: 'vidsrc'
+};
+
 const movieTv = [
   { id: 'vidzee', label: 'VidZee', origin: 'https://player.vidzee.wtf', prefix: '/embed', params: { color: '0278fd' } },
   { id: 'viduki', label: 'Viduki', origin: 'https://www.viduki.net', prefix: '/1', params: { color: '0278fd' } },
@@ -29,7 +38,12 @@ const movieTv = [
   { id: 'vidlink', label: 'VidLink', origin: 'https://vidlink.pro', params: { primaryColor: '0278fd', title: 'true', poster: 'true', nextbutton: 'false' }, autoplay: 'autoplay', resume: 'startAt', events: 'player' },
   { id: 'vidrock', label: 'VidRock', origin: 'https://vidrock.to', params: { theme: '0278fd', autonext: 'false', download: 'false', nextbutton: 'false', episodeselector: 'false' }, autoplay: 'autoplay' },
   { id: 'viduki-multi', label: 'Viduki · Multi-language', origin: 'https://www.viduki.net', prefix: '/2', params: { color: '0278fd' } },
-  { id: 'xpass', label: 'XPass · Premium', origin: 'https://play.xpass.top', prefix: '/e', autoplay: 'autostart', events: 'xpass' }
+  { id: 'xpass', label: 'XPass · Premium', origin: 'https://play.xpass.top', prefix: '/e', autoplay: 'autostart', events: 'xpass' },
+  { ...vidSrc, id: 'vidsrc', label: 'VidSrc · Primary', origin: 'https://vidsrc.sh' },
+  { ...vidSrc, id: 'vidsrc-2', label: 'VidSrc · Mirror 1', origin: 'https://vidsrc2.ru' },
+  { ...vidSrc, id: 'vidsrc-ir', label: 'VidSrc · Mirror 2', origin: 'https://vidsrc.ir' },
+  { id: 'vidfast-legacy', label: 'VidFast · Legacy', origin: 'https://vidfast.to', prefix: '/embed' },
+  { id: 'embed-api', label: 'Embed API', origin: 'https://watch.embed-api.stream', prefix: '/embed' }
 ];
 
 const mega = {
@@ -91,6 +105,7 @@ export function parseProviderEvent(source, data) {
   }
   if (!data || typeof data !== 'object') return null;
   let event;
+  let status;
   let position;
   let duration;
   if (source.events === 'player') {
@@ -98,6 +113,12 @@ export function parseProviderEvent(source, data) {
     event = payload.event;
     position = payload.currentTime;
     duration = payload.duration;
+  } else if (source.events === 'vidsrc' && data.type === 'PLAYER_EVENT') {
+    const payload = data.data;
+    if (!payload || !['playing', 'paused', 'seeked', 'completed'].includes(payload.player_status)) return null;
+    status = payload.player_status;
+    position = payload.player_progress;
+    duration = payload.player_duration;
   } else if (source.events === 'xpass' && data.type === 'player.event' && data.event) {
     event = data.event.name;
     position = data.event.position;
@@ -107,7 +128,7 @@ export function parseProviderEvent(source, data) {
     position = data.currentTime ?? data.time;
     duration = data.duration;
   }
-  const status = Object.hasOwn(eventStatus, event) ? eventStatus[event] : null;
+  status ??= Object.hasOwn(eventStatus, event) ? eventStatus[event] : null;
   if (!status) return null;
   if (status === 'error' || status === 'ready') return { status };
   if (!Number.isFinite(position) || position < 0 || position > 86400) return null;
