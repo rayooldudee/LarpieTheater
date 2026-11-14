@@ -23,9 +23,9 @@ Room links place the invite in a URL fragment. Treat it like a password and only
 
 ## Catalog and playback
 
-Home rotates up to ten recent films and currently airing series from TMDB. Recent Movies, TV Shows, and Episodes check VidSrc's addition feeds and use TMDB when those feeds are unavailable. Anime is Japanese animation from the TMDB TV catalog. A title's details show its credits and US availability when TMDB supplies them.
+Home starts with an open film and rotates through featured films and series. Recent Movies, TV Shows, and Episodes check addition feeds and fall back to TMDB. Anime is Japanese animation from the TMDB TV catalog. A title’s details show credits and US provider listings when available.
 
-The VidSrc options share a provider and support room controls. VidLink, VidFast, and Embed API are independent players. Audio languages and availability depend on the player and title. Live & sports links to the broadcaster, and the open-film shelf supports direct MP4 playback and downloads.
+**Watch** opens a shareable page for open films and official anime uploads. Episodes sit beside the player on desktop and below it on mobile. Native film sources support Watch Party sync. Official YouTube episodes have a source link and play independently in each participant’s browser. Live TV and sports listings link to official broadcasts.
 
 Open films use browser-native playback. **Keyboard shortcuts** shows the keys available for that video. Caption, alternate audio, picture-in-picture and AirPlay controls appear when the browser and source support them. The film details and player link to the creator and the applicable license.
 

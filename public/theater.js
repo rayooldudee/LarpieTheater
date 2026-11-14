@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 import { initProfileCrop, profileCrops } from './crop.js';
-import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=theater-watch-4';
-import { parseWatchPath } from './watch-route.js?v=theater-watch-4';
+import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=theater-watch-5';
+import { parseWatchPath } from './watch-route.js?v=theater-watch-5';
 
 const get = id => document.getElementById(id);
 const paths = { home: '/', movies: '/movies', shows: '/tv', anime: '/anime', live: '/live-tv', sports: '/sports', following: '/following' };
@@ -189,7 +189,6 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
   let pendingRecommendation;
   const lastSave = new Map();
   let pendingPlayback;
-  const episodeDetails = new Map();
   const watchedInPlayer = new Set();
   let mutations = Promise.resolve();
   const detailCache = new Map();
@@ -1741,7 +1740,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     const head = el('h3', 'Anime sources');
     target.replaceChildren(head, sourceGroups(item));
     if (item.tmdb && !item.watchLink) titleDetails(item.type, item.tmdb).then(detail => {
-      if (head.isConnected) target.replaceChildren(head, sourceGroups({ ...item, ...detail }));
+      if (head.isConnected) target.replaceChildren(head, sourceGroups({ ...detail, ...item, watchLink: detail.watchLink || item.watchLink }));
     }).catch(() => {});
   }
 
@@ -2251,14 +2250,10 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     if (!officialAnimeEpisode(item)) return;
     const route = offset => [season, number + offset];
     const playable = offset => number + offset > 0 && Boolean(officialAnimeEpisode({ ...item, episode: route(offset) }));
-    const key = keyOf(item) + ':' + item.episode.join(':');
-    if (!episodeDetails.has(key)) {
-      episodeDetails.set(key, Promise.resolve({
-        previous: playable(-1) ? route(-1) : null,
-        next: playable(1) ? route(1) : null
-      }));
-    }
-    return episodeDetails.get(key);
+    return Promise.resolve({
+      previous: playable(-1) ? route(-1) : null,
+      next: playable(1) ? route(1) : null
+    });
   }
 
   function flushPlayback(exit = false) {

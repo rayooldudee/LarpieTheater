@@ -1,13 +1,13 @@
 import { initIntro, initSearchTyping } from './intro.js';
 import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
-import { Voice } from './voice.js?v=theater-watch-4';
-import { theater } from './theater.js?v=theater-watch-4';
-import { openFilmCredit, openFilmSources, officialAnimeEpisode } from './program.js?v=theater-watch-4';
-import { mountNativeControls } from './player-controls.js?v=theater-watch-4';
-import { initAccountSecurity } from './account-security.js?v=theater-watch-4';
+import { Voice } from './voice.js?v=theater-watch-5';
+import { theater } from './theater.js?v=theater-watch-5';
+import { openFilmCredit, openFilmSources, officialAnimeEpisode } from './program.js?v=theater-watch-5';
+import { mountNativeControls } from './player-controls.js?v=theater-watch-5';
+import { initAccountSecurity } from './account-security.js?v=theater-watch-5';
 
-import { parseWatchPath, watchPath } from './watch-route.js?v=theater-watch-4';
+import { parseWatchPath, watchPath } from './watch-route.js?v=theater-watch-5';
 
 const get = id => document.getElementById(id);
 const screen = get('screen');
@@ -19,6 +19,7 @@ let watchRequest = 0;
 let accountReady;
 let browseScroll;
 let roomEpisodeHost = false;
+let advanceEpisode;
 let lastPlayed;
 let user;
 let authMode = 'login';
@@ -304,14 +305,16 @@ function renderEpisodeControls(item) {
   const nextButton = get('next-episode');
   const previous = get('previous-episode');
   nextButton.hidden = previous.hidden = true;
-  nextButton.onclick = previous.onclick = null;
+  advanceEpisode = nextButton.onclick = previous.onclick = null;
   catalog.renderPlayerEpisodes(item, entry => choose(entry, lastPlayed), canChoose);
   catalog.prepareEpisode(item)?.then(details => {
     if (current !== item || (roomId && !isHost())) return;
     for (const [control, episode] of [[previous, details.previous], [nextButton, details.next]]) {
       if (!episode) continue;
       control.hidden = false;
-      control.onclick = () => choose({ ...item, episode, start: undefined }, lastPlayed);
+      const open = (startPlaying = false) => choose({ ...item, episode, start: undefined }, lastPlayed, startPlaying);
+      control.onclick = () => open();
+      if (control === nextButton) advanceEpisode = () => open(true);
     }
   });
 }
@@ -412,11 +415,11 @@ function mountFrame({ startPlaying = false } = {}) {
       credit: openFilmCredit(item),
       report: message => playbackMessage(message, true)
     });
-    if (startPlaying && navigator.userActivation?.isActive) next.play().catch(() => {});
+    if (startPlaying) next.play().catch(() => {});
   } else if (official) watchYouTube(next);
 }
 
-function choose(item, button) {
+function choose(item, button, startPlaying = false) {
   const path = watchPath(item);
   const route = path && parseWatchPath(path);
   const playable = route && catalog.resolveWatch(route);
@@ -448,7 +451,7 @@ function choose(item, button) {
   showWatchPage();
   get('copy-watch').hidden = false;
   setWatchBack();
-  showPlayer(media, { keepSource, startPlaying: Boolean(navigator.userActivation?.isActive || get('autoplay').checked) });
+  showPlayer(media, { keepSource, startPlaying: Boolean(startPlaying || navigator.userActivation?.isActive || get('autoplay').checked) });
   window.scrollTo(0, 0);
   get('watch-title').focus({ preventScroll: true });
 }
@@ -574,13 +577,7 @@ function recordPlayback(status, position, duration) {
     rememberPosition(current, position, status);
     catalog.progress(current, position, Number.isFinite(duration) ? duration : 0, status);
   }
-  if (status === 'completed' && !roomId && get('auto-next').checked && !get('next-episode').hidden) {
-    const item = current;
-    Promise.resolve(catalog.prepareEpisode(item)).then(() => {
-      if (current === item) get('next-episode').click();
-    });
-    return;
-  }
+  if (status === 'completed' && !roomId && get('auto-next').checked) advanceEpisode?.();
   if (!syncAvailable()) {
     receivedPosition = position;
     return;
