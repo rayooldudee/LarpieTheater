@@ -22,12 +22,12 @@ function animeEpisode(item) {
 }
 
 const movieTv = [
+  { id: 'vidzee', label: 'VidZee', origin: 'https://player.vidzee.wtf', prefix: '/embed', params: { color: '0278fd' } },
   { id: 'viduki', label: 'Viduki', origin: 'https://www.viduki.net', prefix: '/1', params: { color: '0278fd' } },
   { id: 'vidy', label: 'Vidy', origin: 'https://www.vidy.st', params: { color: '0278fd', overlay: 'true' }, autoplay: 'autoplay', resume: 'progress', events: 'player' },
   { id: 'vidfast', label: 'VidFast', origin: 'https://vidfast.vc', params: { title: 'true', poster: 'true', theme: '0278fd', nextButton: 'false', autoNext: 'false' }, autoplay: 'autoPlay' },
   { id: 'vidlink', label: 'VidLink', origin: 'https://vidlink.pro', params: { primaryColor: '0278fd', title: 'true', poster: 'true', nextbutton: 'false' }, autoplay: 'autoplay', resume: 'startAt', events: 'player' },
   { id: 'vidrock', label: 'VidRock', origin: 'https://vidrock.to', params: { theme: '0278fd', autonext: 'false', download: 'false', nextbutton: 'false', episodeselector: 'false' }, autoplay: 'autoplay' },
-  { id: 'vidzee', label: 'VidZee', origin: 'https://player.vidzee.wtf', prefix: '/embed', params: { color: '0278fd' } },
   { id: 'viduki-multi', label: 'Viduki · Multi-language', origin: 'https://www.viduki.net', prefix: '/2', params: { color: '0278fd' } },
   { id: 'xpass', label: 'XPass · Premium', origin: 'https://play.xpass.top', prefix: '/e', autoplay: 'autostart', events: 'xpass' }
 ];

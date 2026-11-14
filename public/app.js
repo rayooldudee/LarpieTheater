@@ -1,14 +1,14 @@
 import { initIntro, initSearchTyping } from './intro.js';
 import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
-import { Voice } from './voice.js?v=theater-watch-8';
-import { theater } from './theater.js?v=theater-watch-8';
-import { openFilmCredit, openFilmSources, officialAnimeEpisode } from './program.js?v=theater-watch-8';
-import { mountNativeControls } from './player-controls.js?v=theater-watch-8';
-import { initAccountSecurity } from './account-security.js?v=theater-watch-8';
+import { Voice } from './voice.js?v=theater-watch-9';
+import { theater } from './theater.js?v=theater-watch-9';
+import { openFilmCredit, openFilmSources, officialAnimeEpisode } from './program.js?v=theater-watch-9';
+import { mountNativeControls } from './player-controls.js?v=theater-watch-9';
+import { initAccountSecurity } from './account-security.js?v=theater-watch-9';
 
-import { providerAudioModes, providerSources, providerUrl, parseProviderEvent } from './provider-sources.js?v=theater-watch-8';
-import { parseWatchPath, watchPath } from './watch-route.js?v=theater-watch-8';
+import { providerAudioModes, providerSources, providerUrl, parseProviderEvent } from './provider-sources.js?v=theater-watch-9';
+import { parseWatchPath, watchPath } from './watch-route.js?v=theater-watch-9';
 
 const get = id => document.getElementById(id);
 const screen = get('screen');
