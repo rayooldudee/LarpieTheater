@@ -127,6 +127,26 @@ export const openMovies = [
       blenderSource('cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5', 480),
       commonsSource('2/28', 'Elephants_Dream_%282006%29_1080p24.webm', 720)
     ]
+  },
+  {
+    id: 'tt1172203', catalogId: '20529', title: 'Sita Sings the Blues', year: '2008', runtime: 82,
+    overview: 'Nina Paley retells the story of Sita from the Ramayana alongside a modern breakup, set to jazz recordings by Annette Hanshaw.',
+    poster: '/hrtW78FNfwFSiIetgey0cR8AT0g.jpg', backdrop: '/u1zRxIN8FLmdXTcGkl2Gt64tREA.jpg',
+    credit: {
+      name: 'Nina Paley',
+      url: 'https://www.sitasingstheblues.com/',
+      license: 'CC0 1.0',
+      licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/'
+    },
+    genres: [16, 18, 10402, 10749, 14],
+    sources: [
+      {
+        label: 'Wikimedia Commons · 720p',
+        url: 'https://upload.wikimedia.org/wikipedia/commons/e/e4/Sita_Sings_the_Blues.webm',
+        forceDownload: true
+      },
+      commonsSource('e/e4', 'Sita_Sings_the_Blues.webm', 480)
+    ]
   }
 ].map(movie => ({ type: 'movie', episode: [], genres: [], ...movie }));
 

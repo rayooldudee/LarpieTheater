@@ -1,13 +1,13 @@
 import { initIntro, initSearchTyping } from './intro.js';
 import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
-import { Voice } from './voice.js?v=theater-watch-6';
-import { theater } from './theater.js?v=theater-watch-6';
-import { openFilmCredit, openFilmSources, officialAnimeEpisode } from './program.js?v=theater-watch-6';
-import { mountNativeControls } from './player-controls.js?v=theater-watch-6';
-import { initAccountSecurity } from './account-security.js?v=theater-watch-6';
+import { Voice } from './voice.js?v=theater-watch-7';
+import { theater } from './theater.js?v=theater-watch-7';
+import { openFilmCredit, openFilmSources, officialAnimeEpisode } from './program.js?v=theater-watch-7';
+import { mountNativeControls } from './player-controls.js?v=theater-watch-7';
+import { initAccountSecurity } from './account-security.js?v=theater-watch-7';
 
-import { parseWatchPath, watchPath } from './watch-route.js?v=theater-watch-6';
+import { parseWatchPath, watchPath } from './watch-route.js?v=theater-watch-7';
 
 const get = id => document.getElementById(id);
 const screen = get('screen');
