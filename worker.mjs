@@ -1,6 +1,7 @@
 import { download } from './downloads.mjs';
 import { oauth } from './oauth.mjs';
 import { media, tmdbTitle } from './media.mjs';
+import { parseWatchPath } from './public/watch-route.js';
 export { Accounts } from './accounts.mjs';
 export { Room } from './room.mjs';
 
@@ -353,7 +354,7 @@ export default {
     if (url.pathname.startsWith('/api/')) return json({ error: 'Not found.' }, 404);
     const offline = ['/offline', '/offline.html'].includes(url.pathname);
     const pageRequest = offline ? new Request(new URL('/offline', url), { method: request.method, headers }) :
-      /^\/(anime|movies|tv|live-tv|sports|following)\/?$/.test(url.pathname)
+      (/^\/(anime|movies|tv|live-tv|sports|following)\/?$/.test(url.pathname) || parseWatchPath(url.pathname))
       ? new Request(new URL('/', url), { method: request.method, headers })
       : new Request(request, { headers });
     const response = await env.ASSETS.fetch(pageRequest);
@@ -361,7 +362,7 @@ export default {
     for (const [name, value] of Object.entries(privateHeaders)) secured.headers.set(name, value);
     secured.headers.set('Content-Security-Policy', offline
       ? "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
-      : `default-src 'self'; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; style-src 'self'; img-src 'self' https://image.tmdb.org; frame-src https://www.youtube-nocookie.com https://vidsrc.sh https://vidsrc2.ru https://vidsrc.ir https://vidlink.pro https://vidfast.to https://watch.embed-api.stream; media-src 'self' https://video.blender.org https://upload.wikimedia.org; connect-src 'self' ${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`);
+      : `default-src 'self'; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; style-src 'self'; img-src 'self' https://image.tmdb.org; frame-src https://www.youtube-nocookie.com; media-src 'self' https://video.blender.org https://upload.wikimedia.org; connect-src 'self' ${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`);
     if (url.protocol === 'https:') secured.headers.set('Strict-Transport-Security', 'max-age=31536000');
     secured.headers.set('Permissions-Policy', 'microphone=(self), camera=()');
     return secured;

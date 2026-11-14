@@ -9,11 +9,12 @@
 <link rel="alternate icon" href="/brand/favicon.ico">
 <link rel="apple-touch-icon" href="/brand/app-icon.png">
 <link rel="manifest" href="/app.webmanifest">
-<link rel="stylesheet" href="/style.css?v=theater-watch-3">
-<link rel="stylesheet" href="/cinema.css?v=theater-watch-3">
-<link rel="stylesheet" href="/social.css?v=theater-watch-3">
-<script type="module" src="/app.js?v=theater-watch-3"></script>
-<script type="module" src="/install.js?v=theater-watch-3"></script>
+<link rel="stylesheet" href="/style.css?v=theater-watch-4">
+<link rel="stylesheet" href="/cinema.css?v=theater-watch-4">
+<link rel="stylesheet" href="/social.css?v=theater-watch-4">
+<link rel="stylesheet" href="/watch-page.css?v=theater-watch-4">
+<script type="module" src="/app.js?v=theater-watch-4"></script>
+<script type="module" src="/install.js?v=theater-watch-4"></script>
 </head>
 <body>
 <div id="theater-intro" aria-hidden="true">
@@ -52,6 +53,7 @@
   </div>
 </header>
 <main id="main-content" tabindex="-1">
+<div id="browse-shell">
 <div id="home-view">
   <section class="spotlight" aria-labelledby="hero-title">
     <picture><source id="hero-mobile" media="(max-width: 640px)"><img id="hero-image" alt="" hidden></picture>
@@ -73,62 +75,6 @@
   </section>
 </div>
 <p id="home-status" role="status" class="quiet wrap"></p>
-<dialog id="watch-dialog" aria-labelledby="watch-title">
-<section id="watch" aria-labelledby="watch-title" hidden>
-  <div class="watch-heading">
-    <div class="watch-title-group"><p class="eyebrow" id="room-label" hidden>Watch party</p><h2 id="watch-title" tabindex="-1">Pick a title</h2></div>
-    <div class="actions watch-actions">
-      <button id="copy-room" hidden>Copy invite</button><button id="minimize-room" hidden>Browse titles</button><button id="rotate-invite" hidden>Reset invite</button>
-      <button id="player-party" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="7" r="3.2"/><path d="M2 20v-2a4.8 4.8 0 0 1 4.8-4.8h4.4A4.8 4.8 0 0 1 16 18v2m2-6.6a4.8 4.8 0 0 1 4 4.6v2M16 4a3.2 3.2 0 0 1 0 6.4"/></svg>Watch party</button>
-      <button id="theater-mode" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>Theater</button>
-      <button id="close-player">Close player</button>
-    </div>
-  </div>
-  <div class="watch-layout">
-    <div class="watch-main">
-      <div id="screen"><p>Pick a title below to get started.</p></div>
-      <div id="source-row" class="player-controls" hidden>
-        <label for="server">Server</label><select id="server"></select>
-        <button id="retry-player" type="button">Reload</button><a id="player-download" class="button" hidden>Download</a>
-        <button id="previous-episode" type="button" hidden>Previous episode</button>
-        <button id="next-episode" type="button" hidden>Next episode</button>
-        <button id="sync" hidden>Sync to host</button>
-        <button id="play-toggle" hidden>Play together</button>
-        <button id="rewind" hidden>−10s</button>
-        <button id="forward" hidden>+10s</button>
-      </div>
-      <details id="watch-settings" hidden>
-        <summary>Playback settings</summary>
-        <div class="player-controls">
-          <button id="player-help" type="button">Audio &amp; dubs</button>
-          <label id="native-speed" hidden>Speed <select id="speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
-        </div>
-        <div id="playback-options" class="player-controls" hidden>
-          <label class="check"><input id="autoplay" type="checkbox"> Autoplay</label>
-          <label class="check"><input id="auto-next" type="checkbox"> Auto-next</label>
-          <label class="check"><input id="spoiler-mode" type="checkbox"> Hide episode spoilers</label>
-        </div>
-        <form id="episode-form" class="player-controls" hidden><label>Season <input id="season" type="number" min="0" max="10000" value="1" required></label><label>Episode <input id="episode" type="number" min="1" max="10000" value="1" required></label><button>Open episode</button></form>
-      </details>
-      <div id="anime-sources" hidden></div>
-      <p id="play-status" class="quiet" role="status"></p>
-      <div id="player-episodes" hidden></div>
-      
-    </div>
-    <aside id="party-members" aria-label="Watch party members" hidden>
-      <div class="party-channel"><strong>Screening room</strong><span>Voice chat</span></div>
-      <p class="member-label">IN THE ROOM</p><ul id="members" aria-label="People in this room"></ul>
-      <div class="voice-controls"><button id="voice-join">Join voice</button><button id="mute" hidden>Mute</button><button id="deafen" hidden>Deafen</button><button id="enable-audio" hidden>Enable audio</button></div>
-      <p id="voice-status" role="status" class="quiet">Voice off</p><div id="voice-audio" hidden></div>
-    </aside>
-    <aside id="social" aria-label="Watch party chat" hidden>
-      <div class="social-head"><h3><span aria-hidden="true">#</span> Party chat</h3><span id="room-status" role="status" class="quiet"></span></div>
-      <div id="messages" role="log" aria-label="Messages" tabindex="0"></div>
-      <form id="chat-form"><input id="chat" aria-label="Message" placeholder="Message the room" maxlength="500" required><button>Send</button></form>
-    </aside>
-  </div>
-</section>
-</dialog>
 <div class="wrap content">
 <div id="browse-view">
   <div id="dynamic-sections"></div>
@@ -154,6 +100,66 @@
 <section id="profile-view" hidden aria-label="Profile"></section>
 <footer><img src="/brand/larpie-theater-on-dark.svg" alt="Larpie Theater" width="140"><p>Movie and TV data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Where-to-watch data from JustWatch.</p></footer>
 </div>
+</div>
+<div id="watch-page" hidden>
+  <div class="watch-page-bar">
+    <a id="watch-back" href="/">← <span>Back to browse</span></a>
+    <button id="copy-watch" type="button" hidden>Copy watch link</button>
+  </div>
+<section id="watch" aria-labelledby="watch-title" hidden>
+  <div class="watch-heading">
+    <div class="watch-title-group"><p class="eyebrow" id="room-label" hidden>Watch party</p><h1 id="watch-title" tabindex="-1">Pick a title</h1><p id="watch-episode-label"></p></div>
+    <div class="actions watch-actions">
+      <button id="copy-room" hidden>Copy invite</button><button id="minimize-room" hidden>Browse titles</button><button id="rotate-invite" hidden>Reset invite</button>
+      <button id="player-party" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="7" r="3.2"/><path d="M2 20v-2a4.8 4.8 0 0 1 4.8-4.8h4.4A4.8 4.8 0 0 1 16 18v2m2-6.6a4.8 4.8 0 0 1 4 4.6v2M16 4a3.2 3.2 0 0 1 0 6.4"/></svg>Watch party</button>
+      <button id="theater-mode" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>Theater</button>
+      <button id="close-player" hidden>Leave party</button>
+    </div>
+  </div>
+  <div class="watch-layout">
+    <div class="watch-main">
+      <div id="screen"><p>Pick a title below to get started.</p></div>
+      <div id="source-row" class="player-controls" hidden>
+        <label for="server">Source</label><select id="server"></select><span id="official-source" hidden></span>
+        <button id="retry-player" type="button">Retry</button><a id="player-download" class="button" hidden>Download</a>
+        <button id="previous-episode" type="button" hidden>Previous episode</button>
+        <button id="next-episode" type="button" hidden>Next episode</button>
+        <button id="sync" hidden>Sync to host</button>
+        <button id="play-toggle" hidden>Play together</button>
+        <button id="rewind" hidden>−10s</button>
+        <button id="forward" hidden>+10s</button>
+      </div>
+      <p id="play-status" class="quiet" role="status"></p>
+      <details id="watch-settings" hidden>
+        <summary>Playback settings</summary>
+        <div class="player-controls">
+          <p id="player-help" class="quiet" hidden>Use the video’s settings for audio and captions when the upload offers them.</p>
+          <label id="native-speed" hidden>Speed <select id="speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+        </div>
+        <div id="playback-options" class="player-controls" hidden>
+          <label class="check"><input id="autoplay" type="checkbox"> Autoplay</label>
+          <label class="check"><input id="auto-next" type="checkbox"> Auto-next</label>
+          <label class="check"><input id="spoiler-mode" type="checkbox"> Hide episode spoilers</label>
+        </div>
+      </details>
+      <div id="anime-sources" hidden></div>
+    </div>
+    <aside id="player-episodes" aria-label="Episodes" hidden></aside>
+    <aside id="party-members" aria-label="Watch party members" hidden>
+      <div class="party-channel"><strong>Screening room</strong><span>Voice chat</span></div>
+      <p class="member-label">IN THE ROOM</p><ul id="members" aria-label="People in this room"></ul>
+      <div class="voice-controls"><button id="voice-join">Join voice</button><button id="mute" hidden>Mute</button><button id="deafen" hidden>Deafen</button><button id="enable-audio" hidden>Enable audio</button></div>
+      <p id="voice-status" role="status" class="quiet">Voice off</p><div id="voice-audio" hidden></div>
+    </aside>
+    <aside id="social" aria-label="Watch party chat" hidden>
+      <div class="social-head"><h3><span aria-hidden="true">#</span> Party chat</h3><span id="room-status" role="status" class="quiet"></span></div>
+      <div id="messages" role="log" aria-label="Messages" tabindex="0"></div>
+      <form id="chat-form"><input id="chat" aria-label="Message" placeholder="Message the room" maxlength="500" required><button>Send</button></form>
+    </aside>
+  </div>
+</section>
+</div>
+<dialog id="watch-dialog" aria-labelledby="watch-title"></dialog>
 </main>
 <dialog id="holiday-dialog" class="holiday-dialog" aria-labelledby="holiday-dialog-title">
   <header class="dialog-heading">
