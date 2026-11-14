@@ -23,7 +23,7 @@ Room links place the invite in a URL fragment. Treat it like a password and only
 
 ## Catalog and playback
 
-Home starts with an open film and rotates through featured films and series. Recent Movies, TV Shows, and Episodes check addition feeds and fall back to TMDB. Anime is Japanese animation from the TMDB TV catalog. A title’s details show credits and US provider listings when available.
+Home rotates through featured films and series from TMDB, with open films in a separate shelf. Recent Movies, TV Shows, and Episodes check addition feeds and fall back to TMDB. Anime is Japanese animation from the TMDB TV catalog. A title’s details show credits and US provider listings when available.
 
 **Watch** opens a shareable page for open films and official anime uploads. Episodes sit beside the player on desktop and below it on mobile. Native film sources support Watch Party sync. Official YouTube episodes have a source link and play independently in each participant’s browser. Live TV and sports listings link to official broadcasts.
 

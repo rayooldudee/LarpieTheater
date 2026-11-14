@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 import { initProfileCrop, profileCrops } from './crop.js';
-import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=theater-watch-5';
-import { parseWatchPath } from './watch-route.js?v=theater-watch-5';
+import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=theater-watch-6';
+import { parseWatchPath } from './watch-route.js?v=theater-watch-6';
 
 const get = id => document.getElementById(id);
 const paths = { home: '/', movies: '/movies', shows: '/tv', anime: '/anime', live: '/live-tv', sports: '/sports', following: '/following' };
@@ -413,16 +413,16 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     restartRotation();
   };
   async function initHero() {
-    const openFeature = { ...openMovies[0], feature: 'Open film' };
-    featured = [openFeature];
-    setHero(openFeature);
     try {
       const data = await api('/api/media/spotlight?layout=5');
-      featured = [openFeature, ...data.items.filter(item => item.backdrop && item.title && openFilm(item)?.id !== openFeature.id).slice(0, 9)];
-      setHero(visibleFeatures().includes(selectedHero) ? selectedHero : visibleFeatures()[0]);
-      get('feature-pause').hidden = visibleFeatures().length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      featured = data.items.filter(item => item.backdrop && item.title).slice(0, 10);
+      const pool = visibleFeatures();
+      if (pool.length) setHero(pool[0]);
+      get('feature-pause').hidden = pool.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches;
       restartRotation();
-    } catch { /* The open film remains available if the catalog is offline. */ }
+    } catch {
+      get('home-status').textContent = 'Featured titles couldn’t load. You can still search or browse the catalog.';
+    }
   }
   const spotlight = get('home-view');
   let swipeStart;
@@ -588,6 +588,11 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
         }
         populatePopular([...items.values()]);
       }).catch(() => populatePopular([]));
+    }
+    if (page === 'home') {
+      const populateShows = addShelf('Recent TV shows', { viewAll: () => navigate('shows', { view: 'all' }) });
+      readAnime('/api/titles?feed=shows').then(data => populateShows(data.items.filter(item => !used.has(keyOf(item)))))
+        .catch(() => populateShows([]));
     }
     if (!television) host.append(row('Open films', openMovies, { landscape: true }));
     if (!get('genre-shelf').hasChildNodes()) get('genre-shelf').append(genreSection());
@@ -1903,8 +1908,9 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       const play = button(saved?.state === 'watching' ? 'Continue Larping' : 'Watch',
         () => watchFromDetail(item, true), 'primary play-action');
       actions.append(play);
-    } else if (playback.kind === 'provider') {
-      extras.append(button('Where to watch', seeSources));
+    } else if (playback.kind !== 'upcoming') {
+      copy.append(el('p', 'Full playback unavailable on Larpie.', 'playback-location'));
+      if (playback.kind === 'provider') extras.append(button('Where to watch', seeSources));
     }
     if (item.trailer) actions.append(button('Trailer', () => {
       const trailer = el('iframe');
