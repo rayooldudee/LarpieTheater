@@ -9,12 +9,12 @@
 <link rel="alternate icon" href="/brand/favicon.ico">
 <link rel="apple-touch-icon" href="/brand/app-icon.png">
 <link rel="manifest" href="/app.webmanifest">
-<link rel="stylesheet" href="/style.css?v=theater-watch-7">
-<link rel="stylesheet" href="/cinema.css?v=theater-watch-7">
-<link rel="stylesheet" href="/social.css?v=theater-watch-7">
-<link rel="stylesheet" href="/watch-page.css?v=theater-watch-7">
-<script type="module" src="/app.js?v=theater-watch-7"></script>
-<script type="module" src="/install.js?v=theater-watch-7"></script>
+<link rel="stylesheet" href="/style.css?v=theater-watch-8">
+<link rel="stylesheet" href="/cinema.css?v=theater-watch-8">
+<link rel="stylesheet" href="/social.css?v=theater-watch-8">
+<link rel="stylesheet" href="/watch-page.css?v=theater-watch-8">
+<script type="module" src="/app.js?v=theater-watch-8"></script>
+<script type="module" src="/install.js?v=theater-watch-8"></script>
 </head>
 <body>
 <div id="theater-intro" aria-hidden="true">
@@ -120,7 +120,9 @@
     <div class="watch-main">
       <div id="screen"><p>Pick a title below to get started.</p></div>
       <div id="source-row" class="player-controls" hidden>
+        <label for="provider-audio" hidden>Audio / subtitles</label><select id="provider-audio" hidden></select>
         <label for="server">Source</label><select id="server"></select><span id="official-source" hidden></span>
+        <button id="next-source" type="button" hidden>Next source</button>
         <button id="retry-player" type="button">Retry</button><a id="player-download" class="button" hidden>Download</a>
         <button id="previous-episode" type="button" hidden>Previous episode</button>
         <button id="next-episode" type="button" hidden>Next episode</button>
@@ -133,7 +135,7 @@
       <details id="watch-settings" hidden>
         <summary>Playback settings</summary>
         <div class="player-controls">
-          <p id="player-help" class="quiet" hidden>Use the video’s settings for audio and captions when the upload offers them.</p>
+          <p id="player-help" class="quiet" hidden>Audio, captions, and playback controls vary by source. Check the player’s settings.</p>
           <label id="native-speed" hidden>Speed <select id="speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
         </div>
         <div id="playback-options" class="player-controls" hidden>

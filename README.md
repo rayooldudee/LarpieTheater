@@ -25,7 +25,7 @@ Room links place the invite in a URL fragment. Treat it like a password and only
 
 Home rotates through featured films and series from TMDB, with open films in a separate shelf. Recent Movies, TV Shows, and Episodes check addition feeds and fall back to TMDB. Anime is Japanese animation from the TMDB TV catalog. A title’s details show credits and US provider listings when available.
 
-**Watch** opens a shareable page for open films and official anime uploads. Episodes sit beside the player on desktop and below it on mobile. Native film sources support Watch Party sync. Official YouTube episodes have a source link and play independently in each participant’s browser. Live TV and sports listings link to official broadcasts.
+**Watch** opens a shareable page with native open films, official anime uploads, or a choice of external embed players. Episodes sit beside the player on desktop and below it on mobile. A title listing can offer source choices before playable video has been confirmed. Selected anime seasons have AniList-mapped Sub, Dub, and Hardcoded Subs choices. Availability varies by provider and episode. Native film sources support Watch Party sync. Embedded episodes and films play independently in each participant’s browser. Live TV and sports listings link to official broadcasts.
 
 Open films use browser-native playback. **Keyboard shortcuts** shows the keys available for that video. Caption, alternate audio, picture-in-picture and AirPlay controls appear when the browser and source support them. The film details and player link to the creator and the applicable license.
 

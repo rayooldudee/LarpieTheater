@@ -1,7 +1,8 @@
 import { icon } from './icons.js';
 import { initProfileCrop, profileCrops } from './crop.js';
-import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=theater-watch-7';
-import { parseWatchPath } from './watch-route.js?v=theater-watch-7';
+import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=theater-watch-8';
+import { providerTitleId } from './provider-sources.js?v=theater-watch-8';
+import { parseWatchPath } from './watch-route.js?v=theater-watch-8';
 
 const get = id => document.getElementById(id);
 const paths = { home: '/', movies: '/movies', shows: '/tv', anime: '/anime', live: '/live-tv', sports: '/sports', following: '/following' };
@@ -33,6 +34,9 @@ function playbackStatus(item) {
     if (Number.isFinite(+date)) return { kind: 'upcoming', label: 'Upcoming', date: dateFormat.format(date) };
   }
   if (openFilm(item) || officialAnimeEpisode(item)) return { kind: 'direct', label: 'Plays on Larpie' };
+  if (providerTitleId(item) && item.title && !['In Production', 'Planned', 'Post Production'].includes(item.status)) {
+    return { kind: 'embed', label: 'Watch' };
+  }
   const options = isAnimeTitle(item) ? animeViewingOptions(item) : [];
   const provider = options.find(source => source.label === 'Crunchyroll');
   if (options.length || item.providers?.length || item.watchLink) {
@@ -40,6 +44,7 @@ function playbackStatus(item) {
   }
   return { kind: 'catalog', label: 'Title details' };
 }
+const canWatch = status => status.kind === 'direct' || status.kind === 'embed';
 const reaction = rating => rating >= 9 ? 10 : rating >= 6 ? 8 : rating >= 1 ? 2 : 0;
 const reactionLabels = { 10: 'Loved', 8: 'Liked', 2: 'Disliked' };
 const thumbs = 'M3 10h3v11H3a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1ZM8 10l4-7a2 2 0 0 1 3 1.7L14 9h5.8a2 2 0 0 1 2 2.4l-1.6 7.9a2 2 0 0 1-2 1.7H8V10Z';
@@ -195,18 +200,40 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
   const entryFor = item => mine?.entries.find(entry => entry.key === keyOf(item));
   const following = (kind, id) => mine?.follows.some(entry => entry.kind === kind && Number(entry.id) === Number(id));
 
-  function resolveWatch({ type, id, episode }) {
+  function resolveWatch({ type, id, episode }, hint) {
     if (type === 'movie') {
       const film = openFilm({ type, id });
-      return film ? { ...film, episode: [] } : null;
+      if (film) return { ...film, episode: [] };
     }
     const series = officialSeries({ type, id });
-    if (!series) return null;
-    const { episodes, ...metadata } = series;
-    const item = { ...metadata, tmdb: id, episode, officialOnly: true };
-    const official = officialAnimeEpisode(item);
-    if (!official) return null;
-    return { ...item, episodeInfo: { season: episode[0], number: episode[1], title: official.title } };
+    if (series) {
+      const { episodes, ...metadata } = series;
+      const item = { ...metadata, tmdb: id, episode, officialOnly: true };
+      const official = officialAnimeEpisode(item);
+      if (official) return { ...item, episodeInfo: { season: episode[0], number: episode[1], title: official.title } };
+    }
+    if (hint?.title && providerTitleId(hint) && (type === 'movie' || hint.episodeInfo?.date || hint.seasonList || episode.join('/') === '1/1')) {
+      const item = { ...hint, id: providerTitleId(hint), tmdb: providerTitleId(hint), episode };
+      return canWatch(playbackStatus(item)) ? item : null;
+    }
+    return resolveCatalogWatch(type, id, episode, hint);
+  }
+
+  async function resolveCatalogWatch(type, id, episode, hint) {
+    let tmdb = providerTitleId({ id });
+    if (!tmdb) tmdb = (await api('/api/media/find/' + type + '/' + id)).id;
+    if (!providerTitleId({ id: tmdb })) return null;
+    const detail = await titleDetails(type, tmdb);
+    const item = { ...hint, ...detail, episode };
+    if (type === 'tv') {
+      const [season, number] = episode;
+      if (!detail.seasonList?.some(entry => entry.number === season && entry.count >= number)) return null;
+      const data = await seasonDetails(tmdb, season);
+      const selected = data.episodes.find(entry => entry.number === number);
+      if (!selected?.aired) return null;
+      item.episodeInfo = selected;
+    }
+    return canWatch(playbackStatus(item)) ? item : null;
   }
 
   function watchPosition(item, timestamp = false) {
@@ -218,13 +245,14 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
 
   function start(item, opener, resume = false) {
     const previous = resume ? entryFor(item) : null;
-    const saved = previous?.state === 'watching' && playbackStatus(previous.item).kind === 'direct' ? previous : null;
+    const saved = previous?.state === 'watching' && canWatch(playbackStatus(previous.item)) ? previous : null;
     const target = saved ? { ...item, ...saved.item, start: saved.position } : { ...item, start: watchPosition(item) };
     const film = openFilm(target);
     if (film) target.id = film.id;
+    else if (providerTitleId(target)) target.id = providerTitleId(target);
     target.episode = target.episode || [];
     target.officialOnly = isAnimeTitle(item) || isAnimeTitle(saved?.item);
-    if (playbackStatus(target).kind === 'direct') play(target, opener);
+    if (canWatch(playbackStatus(target))) play(target, opener);
   }
 
   function tile(item, resume = false, landscape = false, badge = '') {
@@ -232,7 +260,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     if (film?.id === item.id) item = { ...item, ...film };
     const wide = resume || landscape;
     const status = playbackStatus(item);
-    const plays = (resume || landscape) && status.kind === 'direct';
+    const plays = (resume || landscape) && canWatch(status);
     const node = button('', () => plays ? start(item, node, resume) : openTitle(item, node),
       'media-tile' + (wide ? ' landscape-tile' : ' poster-tile'));
     const info = item.episodeInfo;
@@ -259,7 +287,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     const episode = item.episode || [];
     const subtitle = resume && episode.length ? 'Season ' + episode[0] + ' · Episode ' + episode[1] : details;
     if (subtitle) caption.append(el('small', subtitle));
-    if (!resume && status.kind !== 'catalog' && !badge) {
+    if (!resume && status.kind !== 'catalog' && status.kind !== 'embed' && !badge) {
       const badge = el('span', status.label, 'playable-badge');
       badge.dataset.kind = status.kind;
       box.append(badge);
@@ -368,7 +396,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     play.classList.add('hero-watch');
     play.setAttribute('aria-label', 'Watch');
     play.replaceChildren(mark(sectionIcons.play), document.createTextNode('Watch'));
-    play.hidden = status.kind !== 'direct';
+    play.hidden = !canWatch(status);
     get('hero-details').replaceChildren(mark(sectionIcons.details), document.createTextNode(status.kind === 'upcoming' ? 'Release details' : 'More details'));
     get('hero-overview').textContent = item.overview || '';
     get('hero-actions').hidden = false;
@@ -443,7 +471,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
   get('hero-play').onclick = () => {
     if (!selectedHero) return;
     const opener = get('hero-play');
-    if (playbackStatus(selectedHero).kind === 'direct') start(selectedHero, opener, true);
+    if (canWatch(playbackStatus(selectedHero))) start(selectedHero, opener, true);
   };
   get('hero-details').onclick = () => { if (selectedHero) openTitle(selectedHero, get('hero-details')); };
 
@@ -1436,6 +1464,15 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     else requireAccount(open);
   }
 
+  function seasonDetails(id, season) {
+    const key = id + ':' + season;
+    if (!seasonCache.has(key)) seasonCache.set(key, api('/api/media/season/' + id + '/' + season).catch(error => {
+      seasonCache.delete(key);
+      throw error;
+    }));
+    return seasonCache.get(key);
+  }
+
   function titleDetails(type, id) {
     const key = type + ':' + id;
     if (!detailCache.has(key)) detailCache.set(key, api('/api/media/detail/' + type + '/' + id + '?details=3').catch(error => {
@@ -1629,11 +1666,12 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
         if (ep.date || ep.runtime) copy.append(el('small', [ep.date, ep.runtime && ep.runtime + ' min'].filter(Boolean).join(' · ')));
         if (ep.overview && !inPlayer) copy.append(el('p', ep.overview));
         row.append(art ? img(art) : el('span', 'EP ' + ep.number, 'episode-still'), copy);
-        const provider = !official && isAnimeTitle(item) && animeViewingOptions(entry).length > 0;
+        const episodeWatch = Boolean(official || (ep.aired && providerTitleId(entry)));
+        const provider = !episodeWatch && isAnimeTitle(item) && animeViewingOptions(entry).length > 0;
         copy.append(el('small', selected && inPlayer ? 'Selected' : upcoming ? 'Upcoming' : official
-          ? (official.audio === 'Dub' ? 'Dubbed' : 'Subtitled') : provider ? 'Provider listing' : 'No playback source', 'episode-availability'));
+          ? (official.audio === 'Dub' ? 'Dubbed' : 'Subtitled') : episodeWatch ? 'Sources available to try' : provider ? 'Provider listing' : 'No playback source', 'episode-availability'));
         if (canChoose && !upcoming && !(selected && inPlayer)) {
-          if (official) {
+          if (episodeWatch) {
             const action = button(inPlayer ? 'Play' : 'Watch episode', () => watch(entry));
             action.setAttribute('aria-label', 'Watch episode ' + ep.number);
             row.append(action);
@@ -1656,7 +1694,6 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     async function read() {
       const order = ++request;
       const number = Number(select.value);
-      const key = item.tmdb + ':' + number;
       rows = [];
       offset = 0;
       list.replaceChildren();
@@ -1675,11 +1712,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       };
       if (fallback.length) setRows(fallback);
       try {
-        if (!seasonCache.has(key)) seasonCache.set(key, api('/api/media/season/' + item.tmdb + '/' + number).catch(error => {
-          seasonCache.delete(key);
-          throw error;
-        }));
-        const data = await seasonCache.get(key);
+        const data = await seasonDetails(item.tmdb, number);
         const merged = new Map(fallback.map(ep => [ep.number, ep]));
         for (const ep of data.episodes) merged.set(ep.number, { ...merged.get(ep.number), ...ep });
         setRows([...merged.values()].sort((a, b) => a.number - b.number));
@@ -1705,15 +1738,20 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     if (item.type !== 'tv' || !item.tmdb) return;
     const options = { watch, canChoose, inPlayer: true };
     const list = episodeBrowser(item, options);
+    const anchor = document.createComment('episode guide');
+    target.append(anchor);
     if (list) {
       target.append(list);
       target.hidden = false;
     }
     titleDetails(item.type, item.tmdb).then(detail => {
-      if (!list?.isConnected || !detail.seasonList?.length) return;
-      if (list.contains(document.activeElement) || list.querySelector('input').value) return;
+      if (!target.contains(anchor) || !detail.seasonList?.length) return;
+      if (list && (list.contains(document.activeElement) || list.querySelector('input').value)) return;
       const enriched = episodeBrowser({ ...detail, ...item, seasonList: detail.seasonList }, options);
-      if (enriched) list.replaceWith(enriched);
+      if (!enriched) return;
+      if (list) list.replaceWith(enriched);
+      else target.append(enriched);
+      target.hidden = false;
     }).catch(() => {});
   }
 
@@ -1904,7 +1942,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       sourceSection.scrollIntoView({ block: 'start' });
     };
     if (playback.kind === 'upcoming') copy.append(el('p', 'Upcoming · ' + playback.date, 'playback-location'));
-    if (playback.kind === 'direct') {
+    if (canWatch(playback)) {
       const play = button(saved?.state === 'watching' ? 'Continue Larping' : 'Watch',
         () => watchFromDetail(item, true), 'primary play-action');
       actions.append(play);
@@ -2253,7 +2291,10 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
   function prepareEpisode(item) {
     if (item.type !== 'tv' || !item.tmdb || !item.episode?.length) return;
     const [season, number] = item.episode;
-    if (!officialAnimeEpisode(item)) return;
+    if (!officialAnimeEpisode(item)) {
+      return readAnime('/api/media/episode/' + item.tmdb + '/' + season + '/' + number)
+        .catch(() => ({ previous: null, next: null }));
+    }
     const route = offset => [season, number + offset];
     const playable = offset => number + offset > 0 && Boolean(officialAnimeEpisode({ ...item, episode: route(offset) }));
     return Promise.resolve({
