@@ -13,7 +13,7 @@ A public movie and TV catalog with individual accounts and invite-link watch par
 
 Keep the same Worker and Durable Object bindings when updating the app. To serve a second hostname, add it under the existing Worker's **Settings → Domains & Routes**. Both hostnames then reach the same accounts and rooms. Users sign in again on a different hostname because each site's session cookie is scoped to that hostname. An invite's room code can be entered on either hostname. If the Worker or its storage is deleted, a new deployment alone cannot restore the data. A GitHub Pages deployment has no account or room backend.
 
-Password accounts use a username and a password. Social sign-in can provide a private email for account matching. Password recovery is not included. Rooms support up to eight connections and require both a signed-in account and a current invite. The room creator can reset the invite or remove an account. Removal also rotates the invite. Playback control passes to the next connected participant when the playback host leaves, while moderation stays with the room creator.
+Password accounts use a username and a password. Open **Account security** from the site menu to change your password. The current browser gets a fresh session and other sessions are signed out. Social sign-in can provide a private email for account matching. Password recovery is not included. Rooms support up to eight connections and require both a signed-in account and a current invite. The room creator can reset the invite or remove an account. Removal also rotates the invite. Playback control passes to the next connected participant when the playback host leaves, while moderation stays with the room creator.
 
 ## Updating from the previous version
 
@@ -23,9 +23,15 @@ Room links place the invite in a URL fragment. Treat it like a password and only
 
 ## Catalog and playback
 
-Home rotates up to ten recent films and currently airing series from TMDB. Recent Movies, TV Shows, and Episodes check VidSrc's addition feeds and use TMDB when those feeds are unavailable. Anime is Japanese animation from the TMDB TV catalog. A title's details show its credits and US availability when TMDB supplies them.
+Home rotates through featured films and series from TMDB, with open films in a separate shelf. Recent Movies, TV Shows, and Episodes check addition feeds and fall back to TMDB. Anime is Japanese animation from the TMDB TV catalog. A title’s details show credits and US provider listings when available.
 
-The VidSrc options share a provider and support room controls. VidLink, VidFast, and Embed API are independent players. Audio languages and availability depend on the player and title. Live & sports links to the broadcaster, and the open-film shelf supports direct MP4 playback and downloads.
+**Watch** opens a shareable page with native open films, official anime uploads, or a choice of external embed players. Episodes sit beside the player on desktop and below it on mobile. A title listing can offer source choices before playable video has been confirmed. Selected anime seasons have AniList-mapped Sub, Dub, and Hardcoded Subs choices. Availability varies by provider and episode. Native film sources support Watch Party sync. Embedded episodes and films play independently in each participant’s browser. Live TV and sports listings link to official broadcasts.
+
+Open films use browser-native playback. **Keyboard shortcuts** shows the keys available for that video. Caption, alternate audio, picture-in-picture and AirPlay controls appear when the browser and source support them. The film details and player link to the creator and the applicable license.
+
+## Web app and offline files
+
+Use **Install Larpie Theater** from the site menu when your browser offers installation. The offline player is also available from the menu. It plays a file already saved on the device and keeps it local to that page. A service worker caches the offline page and its assets after an online visit. Catalog queries, account data and video streams are outside that cache.
 
 ## Profiles and libraries
 

@@ -1,23 +1,26 @@
 import { initIntro, initSearchTyping } from './intro.js';
 import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
-import { Voice } from './voice.js?v=theater-social-4';
-import { theater } from './theater.js?v=railway-1';
-import { openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=theater-social-4';
+import { Voice } from './voice.js?v=theater-watch-10';
+import { theater } from './theater.js?v=theater-watch-10';
+import { openFilmCredit, openFilmSources, officialAnimeEpisode } from './program.js?v=theater-watch-10';
+import { mountNativeControls } from './player-controls.js?v=theater-watch-10';
+import { initAccountSecurity } from './account-security.js?v=theater-watch-10';
+
+import { providerAudioModes, providerSources, providerUrl, parseProviderEvent } from './provider-sources.js?v=theater-watch-10';
+import { parseWatchPath, watchPath } from './watch-route.js?v=theater-watch-10';
 
 const get = id => document.getElementById(id);
 const screen = get('screen');
 const watchDialog = get('watch-dialog');
-const { licensedOnly } = await fetch('/api/config').then(response => response.json()).catch(() => ({ licensedOnly: true }));
-if (licensedOnly) document.documentElement.setAttribute('data-licensed-playback', '');
-const providers = licensedOnly ? [] : [
-  { name: 'VidSrc · Primary', origin: 'https://vidsrc.sh', sync: true },
-  { name: 'VidSrc · Mirror 1', origin: 'https://vidsrc2.ru', sync: true },
-  { name: 'VidSrc · Mirror 2', origin: 'https://vidsrc.ir', sync: true },
-  { name: 'VidLink', origin: 'https://vidlink.pro', sync: false, tmdb: true, events: 'vidlink' },
-  { name: 'VidFast', origin: 'https://vidfast.to', prefix: 'embed', sync: false },
-  { name: 'Embed API', origin: 'https://watch.embed-api.stream', prefix: 'embed', sync: false }
-];
+const watchPage = get('watch-page');
+const watch = get('watch');
+const localPositionKey = 'larpie:watch-positions';
+let watchRequest = 0;
+let accountReady;
+let browseScroll;
+let roomEpisodeHost = false;
+let advanceEpisode;
 let lastPlayed;
 let user;
 let authMode = 'login';
@@ -36,16 +39,21 @@ let shared;
 let clockOffset = 0;
 let current;
 let frame;
-let activeProvider = providers[0];
-let receivedPosition = 0;
+let receivedPosition;
 let observedAt = 0;
 let observedPlaying = false;
 let suppressUntil = 0;
 let lastHostUpdate = 0;
 let initialMedia;
 let nativeSource = 0;
+let selectedProvider = 0;
+let providerAudio = 'standard';
+let providerChoices = [];
+let providerLifetime;
 let youtubeAPI;
 let releaseYouTube;
+let releaseNativeControls;
+let playbackSnapshot;
 for (const id of ['autoplay', 'auto-next', 'spoiler-mode']) {
   const checkbox = get(id);
   try { checkbox.checked = localStorage.getItem('larpie:' + id) === '1'; } catch {}
@@ -65,10 +73,18 @@ function loadYouTubeAPI() {
   if (!youtubeAPI) youtubeAPI = new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = 'https://www.youtube.com/iframe_api';
-    const timeout = setTimeout(() => reject(new Error('YouTube controls could not load.')), 8000);
-    script.onerror = () => { clearTimeout(timeout); reject(new Error('YouTube controls could not load.')); };
+    const fail = () => {
+      clearTimeout(timeout);
+      script.remove();
+      reject(new Error('YouTube controls could not load.'));
+    };
+    const timeout = setTimeout(fail, 8000);
+    script.onerror = fail;
     window.onYouTubeIframeAPIReady = () => { clearTimeout(timeout); resolve(window.YT); };
     document.head.append(script);
+  }).catch(error => {
+    youtubeAPI = undefined;
+    throw error;
   });
   return youtubeAPI;
 }
@@ -77,29 +93,40 @@ function watchYouTube(element) {
   loadYouTubeAPI().then(YT => {
     if (frame !== element) return;
     let timer;
-    let hadPlayback = false;
+    let started = false;
+    let ended = false;
     const emit = (target, status) => {
-      if (frame !== element || !hadPlayback) return;
+      if (frame !== element || !started) return;
       recordPlayback(status, target.getCurrentTime(), target.getDuration());
     };
     const player = new YT.Player(element, { events: {
       onStateChange({ data, target }) {
         clearInterval(timer);
         if (data === YT.PlayerState.PLAYING) {
-          hadPlayback = true;
+          if (!started && !roomId) playbackMessage('');
+          started = true;
+          ended = false;
           emit(target, 'playing');
           timer = setInterval(() => emit(target, 'playing'), 5000);
         } else if (data === YT.PlayerState.PAUSED) emit(target, 'paused');
-        else if (data === YT.PlayerState.ENDED) emit(target, 'completed');
+        else if (data === YT.PlayerState.ENDED) {
+          ended = true;
+          emit(target, 'completed');
+        }
       },
       onError() {
-        if (frame === element) get('play-status').textContent = 'This upload is unavailable in the embedded player. Use the official provider link below.';
+        if (frame === element) playbackMessage('The official upload couldn’t play here. Retry or open it on the provider’s site.', true);
       }
     } });
+    playbackSnapshot = () => started && !ended
+      ? { position: player.getCurrentTime(), duration: player.getDuration() }
+      : null;
     releaseYouTube = () => { clearInterval(timer); player.destroy(); };
-  }).catch(() => {});
+  }).catch(() => {
+    if (frame === element) playbackMessage('The video’s playback controls could not connect. Retry or open the official upload below.', true);
+  });
 }
-const syncAvailable = () => Boolean(current && (openFilmSources(current).length || (!isAnimeTitle(current) && !officialAnimeEpisode(current) && activeProvider?.sync)));
+const syncAvailable = () => Boolean(openFilmSources(current).length);
 let catalog;
 
 function send(message) {
@@ -114,7 +141,7 @@ const voice = new Voice(send, message => { get('voice-status').textContent = mes
 const isHost = () => Boolean(ownId && ownId === hostId);
 const positionAt = () => shared ? shared.position + (shared.playing ? Math.max(0, Date.now() + clockOffset - shared.at) / 1000 : 0) : 0;
 const sameMedia = (a, b) => a?.type === b?.type && a?.id === b?.id &&
-  a?.episode.join('/') === b?.episode.join('/') && isAnimeTitle(a) === isAnimeTitle(b);
+  a?.episode?.join('/') === b?.episode?.join('/');
 
 async function api(path, body) {
   const response = await fetch(path, body === undefined ? {} : {
@@ -125,13 +152,19 @@ async function api(path, body) {
   return data;
 }
 
+initAccountSecurity(api, name => {
+  if (roomId) leaveRoom();
+  accountReady = updateAccount(name);
+});
+
 function updateAccount(name) {
   user = name;
   get('account-name').title = name ? 'Profile · ' + name : 'Your profile';
   get('account-name').hidden = !name;
   get('account').hidden = Boolean(name);
   get('sign-out').hidden = !name;
-  catalog.onAccount(name);
+  get('account-security').hidden = !name;
+  return catalog.onAccount(name);
 }
 
 function setAuthMode(mode) {
@@ -158,7 +191,7 @@ get('auth-form').onsubmit = async event => {
     const result = await api('/api/auth/' + authMode, {
       username: get('username').value, password: get('password').value
     });
-    updateAccount(result.user);
+    accountReady = updateAccount(result.user);
     get('auth-dialog').close();
     get('password').value = '';
     const action = afterAuth;
@@ -172,9 +205,10 @@ get('auth-form').onsubmit = async event => {
 };
 get('sign-out').onclick = async () => {
   try {
+    saveCurrentPlayback();
     await api('/api/auth/logout', {});
-    leaveRoom();
-    updateAccount(null);
+    if (roomId) leaveRoom();
+    accountReady = updateAccount(null);
   } catch (error) {
     get('home-status').textContent = error.message;
   }
@@ -184,20 +218,16 @@ document.querySelectorAll('[data-close]').forEach(button => {
 });
 
 function syncCommand(action) {
-  if (!frame || !syncAvailable()) return;
-  if (frame instanceof HTMLVideoElement) {
-    if (action === 'play') frame.play().catch(() => {});
-    else if (action === 'pause') frame.pause();
-    else if (action.startsWith('seek') && frame.readyState > 0) frame.currentTime = Number(action.slice(4));
-    return;
-  }
-  frame.contentWindow?.postMessage({ player: true, action }, activeProvider.origin);
+  if (!(frame instanceof HTMLVideoElement)) return;
+  if (action === 'play') frame.play().catch(() => {});
+  else if (action === 'pause') frame.pause();
+  else if (action.startsWith('seek') && frame.readyState > 0) frame.currentTime = Number(action.slice(4));
 }
 
 function syncPlayer(force = false) {
   if (!roomId || !shared?.media || !syncAvailable()) return;
   const position = positionAt();
-  const observed = receivedPosition + (observedPlaying ? (Date.now() - observedAt) / 1000 : 0);
+  const observed = (receivedPosition ?? 0) + (observedPlaying ? (Date.now() - observedAt) / 1000 : 0);
   if (force || Math.abs(position - observed) > 3) {
     suppressUntil = Date.now() + 900;
     syncCommand('seek' + Math.round(position));
@@ -211,81 +241,141 @@ function syncPlayer(force = false) {
 function refreshPlayerControls() {
   const host = isHost();
   const sync = syncAvailable();
-  get('episode-form').hidden = current?.type !== 'tv' || Boolean(isAnimeTitle(current) || officialAnimeEpisode(current) || (roomId && !host));
   get('sync').hidden = !roomId || !sync;
   for (const id of ['play-toggle', 'rewind', 'forward']) get(id).hidden = !roomId || !host || !sync;
   get('play-toggle').textContent = shared?.playing ? 'Pause together' : 'Play together';
-  get('playback-options').hidden = !current || current.type !== 'tv' || Boolean(roomId);
-  get('play-status').textContent = roomId && current
-    ? (sync ? 'Start playback once, then use the room controls.' : 'This source plays independently in each browser.')
-    : '';
+  get('playback-options').hidden = current?.type !== 'tv' || Boolean(roomId);
+  get('watch-settings').hidden = !current || (!sync && !officialAnimeEpisode(current) && !providerChoices.length);
 }
 
-function showPlayer(item) {
-  catalog.flushPlayback(true);
-  current = { ...item, officialOnly: isAnimeTitle(item),
-    episode: item.type === 'tv' && !item.episode.length ? [1, 1] : item.episode };
+function showWatchPage() {
+  if (watch.parentElement !== watchPage) watchPage.append(watch);
+  document.body.classList.add('watch-view');
+  watchPage.hidden = watch.hidden = false;
+}
+
+function dismissWatchPage() {
+  watchRequest++;
+  if (watchPage.hidden) return;
+  saveCurrentPlayback(true);
+  detachFrame();
+  current = null;
+  receivedPosition = undefined;
+  screen.replaceChildren();
+  for (const id of ['player-episodes', 'anime-sources']) {
+    get(id).hidden = true;
+    get(id).replaceChildren();
+  }
+  watchPage.hidden = watch.hidden = true;
+  document.body.classList.remove('watch-view');
+  document.title = 'Larpie Theater';
+}
+
+function showPlayer(item, options = {}) {
+  saveCurrentPlayback(true);
+  current = { ...item, episode: item.episode || [] };
   item = current;
-  get('watch').hidden = false;
+  watch.hidden = false;
+  get('close-player').hidden = !roomId;
+  get('room-label').hidden = !roomId;
   get('player-party').hidden = Boolean(roomId);
-  if (!watchDialog.open && !roomMinimized) watchDialog.showModal();
+  get('theater-mode').hidden = false;
+  if (roomId && !watchDialog.open && !roomMinimized) watchDialog.showModal();
+  get('watch-settings').open = false;
   get('source-row').hidden = false;
-  get('watch-title').textContent = item.title +
-    (item.episode.length ? ' · S' + item.episode[0] + ' E' + item.episode[1] : '');
-  get('season').value = item.episode[0] ?? 1;
-  get('episode').value = item.episode[1] ?? 1;
-  const select = get('server');
-  nativeSource = 0;
+  get('watch-title').textContent = item.title;
+  const official = officialAnimeEpisode(item);
+  get('watch-episode-label').textContent = item.episode.length
+    ? ['Season ' + item.episode[0], 'Episode ' + item.episode[1], official?.title].filter(Boolean).join(' · ')
+    : [item.year, 'Movie'].filter(Boolean).join(' · ');
+  if (!roomId) document.title = [item.title, item.episode.length ? 'S' + item.episode[0] + ' E' + item.episode[1] : '', 'Larpie Theater'].filter(Boolean).join(' · ');
   const sources = openFilmSources(item);
+  const select = get('server');
+  if (!options.keepSource || nativeSource >= sources.length) nativeSource = 0;
   const download = get('player-download');
   download.hidden = !sources.length;
-  if (sources.length) download.href = '/api/download/' + item.id + '/0';
-  else download.removeAttribute('href');
-  const official = officialAnimeEpisode(item);
-  const anime = isAnimeTitle(item) || Boolean(official);
-  const hasServers = !anime && (sources.length || providers.length);
-  select.disabled = !hasServers;
-  select.hidden = !hasServers;
-  document.querySelector('[for="server"]').hidden = !hasServers;
-  select.replaceChildren(...(anime ? []
-    : sources.length ? sources.map((source, index) => new Option(source.label, index))
-    : providers.map((provider, index) => {
-    const option = new Option(provider.name, index);
-    option.disabled = Boolean(provider.tmdb && !item.tmdb);
-    return option;
-  })));
-  if (activeProvider?.tmdb && !item.tmdb) activeProvider = providers[0];
-  if (!sources.length && !anime) select.value = providers.indexOf(activeProvider);
+  if (!sources.length) download.removeAttribute('href');
+  const audio = get('provider-audio');
+  const modes = sources.length || official ? [] : providerAudioModes(item);
+  audio.hidden = document.querySelector('[for="provider-audio"]').hidden = !modes.length;
+  audio.replaceChildren(...modes.map(mode => new Option({ sub: 'Sub', dub: 'Dub', hsub: 'Hardcoded subs' }[mode], mode)),
+    ...(modes.length ? [new Option('Movie / TV sources', 'standard')] : []));
+  if (!options.keepSource || (!modes.includes(providerAudio) && providerAudio !== 'standard')) {
+    providerAudio = modes[0] || 'standard';
+  }
+  audio.value = providerAudio;
+  const oldProvider = options.keepSource ? providerChoices[selectedProvider]?.id : null;
+  providerChoices = sources.length || official ? [] : providerSources(item, providerAudio);
+  selectedProvider = Math.max(0, providerChoices.findIndex(source => source.id === oldProvider));
+  select.hidden = document.querySelector('[for="server"]').hidden = !sources.length && !providerChoices.length;
+  select.replaceChildren(...(sources.length ? sources : providerChoices).map((source, index) => new Option(source.label, index)));
+  select.value = String(sources.length ? nativeSource : selectedProvider);
+  const officialLabel = get('official-source');
+  officialLabel.hidden = !official;
+  officialLabel.textContent = official ? [official.provider, official.audio === 'Dub' ? 'Dubbed' : 'Subtitled'].join(' · ') : '';
+  renderEpisodeControls(item);
+  mountFrame(options);
+}
+
+function renderEpisodeControls(item) {
   const canChoose = !roomId || isHost();
   const nextButton = get('next-episode');
   const previous = get('previous-episode');
   nextButton.hidden = previous.hidden = true;
-  nextButton.onclick = previous.onclick = null;
+  advanceEpisode = nextButton.onclick = previous.onclick = null;
   catalog.renderPlayerEpisodes(item, entry => choose(entry, lastPlayed), canChoose);
   catalog.prepareEpisode(item)?.then(details => {
-    if (current !== item || !canChoose) return;
+    if (current !== item || (roomId && !isHost())) return;
     for (const [control, episode] of [[previous, details.previous], [nextButton, details.next]]) {
       if (!episode) continue;
       control.hidden = false;
-      control.onclick = () => choose({ ...item, episode, start: 0 }, lastPlayed);
+      const open = (startPlaying = false) => choose({ ...item, episode, episodeInfo: undefined, start: undefined }, lastPlayed, startPlaying);
+      control.onclick = () => open();
+      if (control === nextButton) advanceEpisode = () => open(true);
     }
   });
-  mountFrame();
 }
 
-function mountFrame() {
+function detachFrame() {
+  const previous = frame;
+  frame = null;
+  providerLifetime?.abort();
+  providerLifetime = undefined;
   releaseYouTube?.();
   releaseYouTube = null;
+  releaseNativeControls?.();
+  releaseNativeControls = null;
+  playbackSnapshot = null;
+  if (previous instanceof HTMLVideoElement) {
+    previous.pause();
+    previous.removeAttribute('src');
+    previous.load();
+  }
+}
+
+function playbackMessage(message, error = false) {
+  const status = get('play-status');
+  status.textContent = message;
+  status.dataset.state = error ? 'error' : '';
+}
+
+function mountFrame({ startPlaying = false, fallback = false } = {}) {
+  detachFrame();
   const item = current;
   const source = openFilmSources(item)[nativeSource];
   if (source) get('player-download').href = '/api/download/' + item.id + '/' + nativeSource;
   const official = officialAnimeEpisode(item);
   get('native-speed').hidden = !source || Boolean(roomId);
-  const anime = isAnimeTitle(item) || Boolean(official);
-  get('player-help').hidden = Boolean(source || anime || !activeProvider);
-  get('retry-player').hidden = anime && !official;
+  const provider = providerChoices[selectedProvider];
+  get('player-help').hidden = !official && !provider;
+  get('next-source').hidden = providerChoices.length < 2;
+  get('retry-player').hidden = !source && !official && !provider;
   catalog.renderAnimeSources(item);
   const resume = roomId && shared?.media ? positionAt() : item.start || 0;
+  playbackMessage(provider
+    ? [fallback ? 'Trying ' + provider.label + '…' : 'Opening ' + provider.label + '…',
+      roomId ? 'Each viewer controls playback in their own player.' : 'If playback doesn’t start, try another source.'].join(' ')
+    : roomId && official ? 'This upload plays independently in each browser.' : '');
   let next;
   if (source) {
     next = document.createElement('video');
@@ -293,22 +383,32 @@ function mountFrame() {
     if (!roomId) next.playbackRate = Number(get('speed').value);
     next.controls = true;
     next.playsInline = true;
+    next.tabIndex = 0;
     next.preload = 'metadata';
-    next.autoplay = !roomId && get('autoplay').checked;
+    next.autoplay = !roomId && startPlaying;
     next.setAttribute('aria-label', item.title + ' video');
+    let started = false;
+    playbackSnapshot = () => started && !next.ended
+      ? { position: next.currentTime, duration: next.duration }
+      : null;
     next.addEventListener('loadedmetadata', () => {
       if (frame !== next) return;
       if (roomId) syncPlayer(true);
-      else if (resume > 0) next.currentTime = Math.min(resume, next.duration);
+      else if (resume > 0 && next.duration > 0) next.currentTime = Math.min(resume, Math.max(0, next.duration - 1));
     });
     for (const [event, status] of [['playing','playing'], ['pause','paused'], ['seeked','seeked'], ['ended','completed'], ['timeupdate','playing']]) {
       next.addEventListener(event, () => {
         if (frame !== next || (event === 'timeupdate' && next.paused)) return;
+        if (event === 'playing') {
+          if (!started) playbackMessage('');
+          started = true;
+        }
+        if (!started) return;
         recordPlayback(status, next.currentTime, next.duration);
       });
     }
     next.addEventListener('error', () => {
-      if (frame === next) get('play-status').textContent = 'This source could not load. Choose another source or reload the player.';
+      if (frame === next) playbackMessage('This source couldn’t load. Try again or choose another source.', true);
     });
   } else if (official) {
     next = document.createElement('iframe');
@@ -316,121 +416,313 @@ function mountFrame() {
     url.searchParams.set('enablejsapi', '1');
     url.searchParams.set('origin', location.origin);
     if (resume > 0) url.searchParams.set('start', Math.floor(resume));
-    if (!roomId && get('autoplay').checked) url.searchParams.set('autoplay', '1');
+    if (!roomId && startPlaying) url.searchParams.set('autoplay', '1');
     next.src = url.href;
     next.title = official.title + ' · ' + official.provider;
     next.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
     next.referrerPolicy = 'strict-origin-when-cross-origin';
-  } else if (anime) {
-    next = document.createElement('div');
-    next.className = 'watch-empty';
-    const message = document.createElement('p');
-    message.textContent = 'This episode opens on its provider’s site.';
-    const action = document.createElement('button');
-    action.type = 'button';
-    action.textContent = 'See viewing options';
-    action.onclick = () => get('anime-sources').scrollIntoView({ block: 'start' });
-    next.append(message, action);
-  } else if (!activeProvider) {
-    next = document.createElement('p');
-    next.className = 'watch-empty';
-    next.textContent = 'See the title details for licensed viewing options.';
-  } else {
-    const parts = [activeProvider.prefix || (activeProvider.sync ? 'embed' : ''), item.type,
-      activeProvider.tmdb ? item.tmdb : item.id,
-      ...(item.type === 'tv' ? (item.episode.length || activeProvider.sync ? item.episode : [1, 1]) : [])].filter(Boolean);
-    const url = new URL('/' + parts.join('/'), activeProvider.origin);
-    if (activeProvider.sync) {
-      if (resume > 0) url.searchParams.set('startAt', Math.round(resume));
-      url.searchParams.set('autonext', '0');
-      if (!roomId && get('autoplay').checked) url.searchParams.set('autoplay', '1');
-      const language = catalog.subtitles();
-      if (language) url.searchParams.set('ds_lang', language);
-    }
+  } else if (provider) {
     next = document.createElement('iframe');
-    next.src = url.href;
-    next.title = item.title + ' player';
-    next.setAttribute('allow', 'autoplay; fullscreen; encrypted-media; picture-in-picture');
+    next.src = providerUrl(provider, { resume, startPlaying: startPlaying && !roomId }).href;
+    next.title = item.title + ' · ' + provider.label;
+    next.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+    next.allowFullscreen = true;
     next.referrerPolicy = 'strict-origin-when-cross-origin';
-    next.addEventListener('load', () => syncPlayer(true));
+    next.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+  } else {
+    next = document.createElement('p');
+    next.textContent = 'Larpie has no playback source for this title.';
   }
   frame = next;
   observedAt = Date.now();
   observedPlaying = false;
-  receivedPosition = 0;
+  receivedPosition = undefined;
   screen.replaceChildren(next);
   refreshPlayerControls();
-  if (official) watchYouTube(next);
+  if (source) {
+    releaseNativeControls = mountNativeControls(next, screen, watch, {
+      party: Boolean(roomId),
+      settings: get('watch-settings'),
+      preferredLanguage: catalog.subtitles,
+      credit: openFilmCredit(item),
+      report: message => playbackMessage(message, true)
+    });
+    if (startPlaying) next.play().catch(() => {});
+  } else if (official) watchYouTube(next);
+  else if (provider) watchProvider(next, provider, resume, startPlaying);
 }
 
-function choose(item, button) {
-  if (isAnimeTitle(item)) item = { ...item, officialOnly: true };
+function watchProvider(element, provider, resume, startPlaying) {
+  providerLifetime = new AbortController();
+  const { signal } = providerLifetime;
+  let started = false;
+  let playing = false;
+  let resumeSent = false;
+  let latest;
+  playbackSnapshot = () => latest;
+  const unavailable = () => {
+    if (frame !== element) return;
+    if (!started && selectedProvider + 1 < providerChoices.length) {
+      switchProvider(selectedProvider + 1, { startPlaying, fallback: true });
+    } else {
+      playbackMessage(provider.label + ' couldn’t play this title. Try another source or retry.', true);
+    }
+  };
+  element.addEventListener('error', unavailable, { signal });
+  element.addEventListener('load', () => {
+    if (frame === element && !started) playbackMessage(roomId
+      ? 'Each viewer controls playback in their own player.'
+      : 'Use the player to start watching. If it doesn’t play, try another source.');
+  }, { signal, once: true });
+  window.addEventListener('message', event => {
+    if (frame !== element || event.source !== element.contentWindow || event.origin !== provider.origin) return;
+    const report = parseProviderEvent(provider, event.data);
+    if (!report) return;
+    const { status, position, duration } = report;
+    if (status === 'error') return unavailable();
+    if (status === 'ready') {
+      if (resume > 0 && !resumeSent && provider.events === 'xpass') {
+        resumeSent = true;
+        element.contentWindow.postMessage({ type: 'player.action', action: 'seek', position: resume }, provider.origin);
+      }
+      return;
+    }
+    if (!started && (status === 'playing' || position > 0)) {
+      started = true;
+      playbackMessage(roomId ? 'Each viewer controls playback in their own player.' : '');
+    }
+    if (status === 'playing') playing = true;
+    if (status === 'paused' || status === 'completed') playing = false;
+    element.dataset.playing = String(playing);
+    if (!started) return;
+    latest = status === 'completed' ? undefined : { position, duration };
+    recordPlayback(status, position, duration);
+  }, { signal });
+}
+
+function switchProvider(index, options = {}) {
+  if (!providerChoices[index]) return;
+  current.start = saveCurrentPlayback(true) ?? current.start;
+  const startPlaying = options.startPlaying ?? (frame?.dataset.playing === 'true' || get('autoplay').checked);
+  selectedProvider = index;
+  get('server').value = String(index);
+  mountFrame({ ...options, startPlaying });
+}
+
+async function choose(item, button, startPlaying = false) {
+  const path = watchPath(item);
+  const route = path && parseWatchPath(path);
+  if (!route) return;
   if (roomId && !isHost()) {
-    if (roomMinimized) get('home-status').textContent = 'The room host chooses what plays.';
-    else get('play-status').textContent = 'The room host chooses what plays.';
-    get('watch-title').focus();
+    get(roomMinimized ? 'home-status' : 'play-status').textContent = 'The room host chooses what plays.';
+    return;
+  }
+  const request = ++watchRequest;
+  const activeRoom = roomId;
+  const autoplay = Boolean(startPlaying || navigator.userActivation?.isActive || get('autoplay').checked);
+  let playable;
+  try {
+    const candidate = catalog.resolveWatch(route, item);
+    playable = candidate instanceof Promise ? await candidate : candidate;
+  } catch { /* Availability stays unknown until the catalog responds. */ }
+  if (request !== watchRequest || roomId !== activeRoom) return;
+  if (!playable) {
+    const message = 'Couldn’t open this title or episode. Try again from its details.';
+    if (watchPage.hidden) get('home-status').textContent = message;
+    else playbackMessage(message, true);
     return;
   }
   lastPlayed = button;
+  const media = { ...item, ...playable, episode: route.episode };
   if (roomId) {
-    const media = item.type === 'tv' && !item.episode.length ? { ...item, episode: [1, 1] } : item;
     if (!send({ type: 'playback', media, position: 0, playing: false })) {
       get(roomMinimized ? 'home-status' : 'play-status').textContent = 'Wait for the party to reconnect.';
       return;
     }
     returnToParty();
-  } else showPlayer(item);
-  get('watch-title').focus();
+    return;
+  }
+  const canonical = watchPath(media);
+  const onWatch = !watchPage.hidden;
+  if (!onWatch) browseScroll = window.scrollY;
+  if (canonical !== location.pathname) {
+    if (onWatch) history.replaceState(history.state, '', canonical);
+    else history.pushState({ watchReturn: location.pathname + location.search + location.hash }, '', canonical);
+  }
+  watchRequest++;
+  const keepSource = onWatch && current?.type === media.type && current?.id === media.id;
+  media.start = rememberedPosition(media) ?? item.start ?? catalog.watchPosition(media);
+  showWatchPage();
+  get('copy-watch').hidden = false;
+  setWatchBack();
+  showPlayer(media, { keepSource, startPlaying: autoplay });
+  window.scrollTo(0, 0);
+  get('watch-title').focus({ preventScroll: true });
 }
+
+function setWatchBack() {
+  const path = history.state?.watchReturn;
+  get('watch-back').href = typeof path === 'string' && /^\/(?![\/\\])/.test(path) ? path : '/';
+}
+
+async function openWatchRoute(route) {
+  const request = ++watchRequest;
+  showWatchPage();
+  setWatchBack();
+  const lookup = catalog.resolveWatch(route);
+  let item;
+  if (lookup instanceof Promise) {
+    if (current) {
+      saveCurrentPlayback(true);
+      detachFrame();
+      current = null;
+      receivedPosition = undefined;
+    }
+    get('watch-title').textContent = 'Loading title…';
+    get('watch-episode-label').textContent = '';
+    for (const id of ['source-row', 'watch-settings', 'player-episodes', 'anime-sources', 'copy-watch']) get(id).hidden = true;
+    playbackMessage('');
+    screen.textContent = 'Loading player…';
+    try { item = await lookup; } catch { /* The unavailable page offers a retry. */ }
+  } else item = lookup;
+  if (request !== watchRequest || roomId) return;
+  if (!item) {
+    saveCurrentPlayback(true);
+    detachFrame();
+    current = null;
+    receivedPosition = undefined;
+    for (const id of ['source-row', 'watch-settings', 'player-episodes', 'anime-sources', 'copy-watch', 'player-party', 'theater-mode', 'close-player', 'room-label']) get(id).hidden = true;
+    get('watch-title').textContent = 'Playback unavailable';
+    get('watch-episode-label').textContent = '';
+    playbackMessage('');
+    const message = document.createElement('p');
+    message.textContent = 'Larpie has no playback source for this title or episode.';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = 'Retry';
+    retry.onclick = () => openWatchRoute(route);
+    const unavailable = document.createElement('div');
+    unavailable.className = 'watch-empty';
+    unavailable.append(message, retry);
+    screen.replaceChildren(unavailable);
+    document.title = 'Playback unavailable · Larpie Theater';
+    return;
+  }
+  const path = watchPath(item);
+  if (path !== location.pathname) history.replaceState(history.state, '', path + location.search + location.hash);
+  get('copy-watch').hidden = false;
+  if (current && sameMedia(current, item)) return;
+  if (!current) {
+    get('watch-title').textContent = item.title;
+    const loading = document.createElement('p');
+    loading.textContent = 'Loading player…';
+    screen.replaceChildren(loading);
+  }
+  await accountReady;
+  if (request !== watchRequest || roomId) return;
+  showPlayer({ ...item, start: rememberedPosition(item) ?? catalog.watchPosition(item) },
+    { startPlaying: get('autoplay').checked });
+}
+
+get('watch-back').onclick = event => {
+  if (!history.state?.watchReturn || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  history.back();
+};
+get('copy-watch').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(location.origin + location.pathname);
+    playbackMessage('Watch link copied.');
+  } catch { playbackMessage('Copy the watch link from your address bar.'); }
+};
 
 function control(position, playing) {
   if (current && isHost()) send({ type: 'playback', media: current, position, playing });
 }
 
 get('server').onchange = () => {
-  if (!current || isAnimeTitle(current) || officialAnimeEpisode(current)) return;
-  catalog.flushPlayback(true);
-  current.start = receivedPosition || current.start;
-  const selected = Number(get('server').value);
-  if (openFilmSources(current).length) nativeSource = selected;
-  else activeProvider = providers[selected];
-  mountFrame();
+  if (!current) return;
+  if (providerChoices.length) return switchProvider(Number(get('server').value));
+  if (!openFilmSources(current).length) return;
+  const startPlaying = Boolean(frame instanceof HTMLVideoElement && !frame.paused && !frame.ended);
+  current.start = saveCurrentPlayback(true) ?? current.start;
+  nativeSource = Number(get('server').value);
+  mountFrame({ startPlaying });
 };
+get('provider-audio').onchange = () => {
+  if (!current) return;
+  const choices = providerSources(current, get('provider-audio').value);
+  if (!choices.length) return;
+  const previousId = providerChoices[selectedProvider]?.id;
+  providerAudio = get('provider-audio').value;
+  providerChoices = choices;
+  get('server').replaceChildren(...choices.map((source, index) => new Option(source.label, index)));
+  switchProvider(Math.max(0, choices.findIndex(source => source.id === previousId)));
+};
+get('next-source').onclick = () => switchProvider((selectedProvider + 1) % providerChoices.length, { startPlaying: true });
 get('retry-player').onclick = () => {
   if (!current) return;
-  catalog.flushPlayback(true);
-  current.start = receivedPosition || current.start;
-  mountFrame();
+  current.start = saveCurrentPlayback(true) ?? current.start;
+  mountFrame({ startPlaying: true });
 };
 get('speed').onchange = () => {
   if (frame instanceof HTMLVideoElement && !roomId) frame.playbackRate = Number(get('speed').value);
-};
-get('player-help').onclick = () => {
-  get('play-status').textContent = 'Open the player’s settings and choose Audio if it offers a dub. Audio tracks vary by title and server.';
-};
-get('episode-form').onsubmit = event => {
-  event.preventDefault();
-  choose({ ...current, start: 0, episode: [Number(get('season').value), Number(get('episode').value)] }, lastPlayed);
 };
 get('sync').onclick = () => syncPlayer(true);
 get('play-toggle').onclick = () => control(positionAt(), !shared?.playing);
 get('rewind').onclick = () => control(Math.max(0, positionAt() - 10), shared?.playing);
 get('forward').onclick = () => control(positionAt() + 10, shared?.playing);
 
+const recentPositions = new Map();
+function positionKey(item) {
+  return (user || 'guest') + ':' + watchPath(item);
+}
+function rememberedPosition(item) {
+  const key = positionKey(item);
+  let saved = recentPositions.get(key);
+  if (!saved) {
+    try { saved = JSON.parse(localStorage.getItem(localPositionKey) || '{}')[key]; } catch {}
+  }
+  if (Number.isFinite(saved?.position) && saved.stamp >= catalog.watchPosition(item, true)) return saved.position;
+}
+function rememberPosition(item, position, status) {
+  if (!watchPath(item) || position < 0) return;
+  const key = positionKey(item);
+  const value = status === 'completed' ? 0 : Math.floor(position);
+  if (recentPositions.get(key)?.position === value && status !== 'completed') return;
+  const saved = { position: value, stamp: Date.now() };
+  recentPositions.set(key, saved);
+  try {
+    const positions = JSON.parse(localStorage.getItem(localPositionKey) || '{}');
+    delete positions[key];
+    positions[key] = saved;
+    localStorage.setItem(localPositionKey, JSON.stringify(Object.fromEntries(Object.entries(positions).slice(-50))));
+  } catch {}
+}
+
+function saveCurrentPlayback(keepalive = false) {
+  const snapshot = playbackSnapshot?.();
+  if (snapshot && Number.isFinite(snapshot.position)) {
+    const duration = Number.isFinite(snapshot.duration) ? snapshot.duration : 0;
+    rememberPosition(current, snapshot.position, 'snapshot');
+    catalog.progress(current, snapshot.position, duration, 'snapshot');
+  }
+  catalog.flushPlayback(keepalive);
+  return Number.isFinite(snapshot?.position) ? snapshot.position : receivedPosition;
+}
+
 function recordPlayback(status, position, duration) {
   if (!current || !Number.isFinite(position)) return;
   if (['playing', 'paused', 'seeked', 'completed'].includes(status)) {
+    rememberPosition(current, position, status);
     catalog.progress(current, position, Number.isFinite(duration) ? duration : 0, status);
   }
-  if (status === 'completed' && !roomId && get('auto-next').checked && !get('next-episode').hidden) {
-    const item = current;
-    Promise.resolve(catalog.prepareEpisode(item)).then(() => {
-      if (current === item) get('next-episode').click();
-    });
+  if (status === 'completed' && !roomId && get('auto-next').checked && advanceEpisode) {
+    advanceEpisode();
     return;
   }
   if (!syncAvailable()) {
-    receivedPosition = position;
+    receivedPosition = status === 'completed' ? 0 : position;
     return;
   }
   const previous = observedPlaying;
@@ -450,21 +742,6 @@ function recordPlayback(status, position, duration) {
     syncPlayer();
   }
 }
-
-window.addEventListener('message', event => {
-  if (!frame || !current || isAnimeTitle(current) || officialAnimeEpisode(current) || event.source !== frame.contentWindow || event.origin !== activeProvider?.origin) return;
-  let payload = event.data;
-  if (typeof payload === 'string') {
-    try { payload = JSON.parse(payload); } catch { return; }
-  }
-  const data = payload?.type === 'PLAYER_EVENT' ? payload.data : null;
-  if (!data) return;
-  if (activeProvider.sync) recordPlayback(data.player_status, data.player_progress, data.player_duration);
-  else if (activeProvider?.events === 'vidlink') {
-    const statuses = { play: 'playing', pause: 'paused', ended: 'completed', seeked: 'seeked', timeupdate: 'playing' };
-    if (Object.hasOwn(statuses, data.event)) recordPlayback(statuses[data.event], data.currentTime, data.duration);
-  }
-});
 
 function roomIdentityNodes() {
   return [...watchDialog.querySelectorAll('.person-avatar[data-user], .person-label[data-user]')];
@@ -537,13 +814,37 @@ function updateVoiceButtons() {
   get('enable-audio').hidden = !voice.active;
 }
 
-function applyRoomState(message) {
+async function applyRoomState(message) {
   clockOffset = message.now - Date.now();
   shared = message.state;
   if (!shared.media) return;
   if (!sameMedia(current, shared.media)) {
-    showPlayer(shared.media);
-    if (isHost()) get('watch-title').focus();
+    const path = watchPath(shared.media);
+    const route = path && parseWatchPath(path);
+    const room = roomId;
+    const pending = shared.media;
+    let item;
+    try {
+      const candidate = route && catalog.resolveWatch(route, pending);
+      item = candidate instanceof Promise ? await candidate : candidate;
+    } catch { /* Keep the room connected if title details fail. */ }
+    if (roomId !== room || !sameMedia(shared?.media, pending)) return;
+    if (sameMedia(current, item) && item) { syncPlayer(); return; }
+    if (!item) {
+      saveCurrentPlayback(true);
+      detachFrame();
+      current = null;
+      for (const id of ['source-row', 'watch-settings', 'player-episodes', 'anime-sources']) get(id).hidden = true;
+      get('watch-title').textContent = shared.media.title;
+      get('watch-episode-label').textContent = '';
+      const unavailable = document.createElement('p');
+      unavailable.textContent = 'This room’s title has no playback source on Larpie.';
+      screen.replaceChildren(unavailable);
+      playbackMessage('');
+      return;
+    }
+    showPlayer(item);
+    if (isHost() && watchDialog.open) get('watch-title').focus();
   } else syncPlayer();
   refreshPlayerControls();
 }
@@ -556,12 +857,34 @@ function updateInvite(invite) {
   history.replaceState(null, '', url);
 }
 
+async function endRoomSession() {
+  const previousUser = user;
+  leaveRoom();
+  const status = get('home-status');
+  status.textContent = 'Room session ended. Checking your sign-in…';
+  try {
+    let session = await api('/api/auth/session');
+    if (!session.user) {
+      // The room can receive the revocation before the password response sets its new cookie.
+      await new Promise(resolve => setTimeout(resolve, 500));
+      session = await api('/api/auth/session');
+    }
+    if (user !== previousUser || roomId) return;
+    if (session.user !== user) updateAccount(session.user);
+    status.textContent = session.user ? 'Room session ended. Rejoin the party to continue.' : 'Your session expired. Sign in again.';
+  } catch {
+    if (user === previousUser && !roomId) status.textContent = 'Room session ended. Refresh to check your sign-in.';
+  }
+}
+
 function receive(event) {
   const message = JSON.parse(event.data);
   if (message.type === 'welcome') {
     ownId = message.you;
     updateInvite(message.invite);
     retryCount = 0;
+    voice.resume();
+    updateVoiceButtons();
     get('room-status').textContent = 'Connected';
     get('messages').replaceChildren();
     for (const line of message.history) appendMessage(line);
@@ -569,6 +892,9 @@ function receive(event) {
     applyRoomState(message);
   } else if (message.type === 'presence') {
     hostId = message.host;
+    const hostChanged = roomEpisodeHost !== isHost();
+    roomEpisodeHost = isHost();
+    if (hostChanged && current?.type === 'tv') renderEpisodeControls(current);
     const owner = message.owner === user;
     get('rotate-invite').hidden = !owner;
     get('room-status').textContent = message.members.length + ' online';
@@ -612,9 +938,7 @@ function receive(event) {
     voice.update(message.members, ownId);
     refreshPlayerControls();
   } else if (message.type === 'session-ended') {
-    leaveRoom();
-    updateAccount(null);
-    get('home-status').textContent = 'Your session expired. Sign in again.';
+    endRoomSession();
   } else if (message.type === 'invite') {
     updateInvite(message.invite);
     get('room-status').textContent = 'Invite updated';
@@ -633,27 +957,38 @@ function connect(id) {
   connection.onclose = event => {
     if (connection !== socket) return;
     ownId = hostId = null;
-    voice.leave(false);
-    updateVoiceButtons();
-    if (event.code === 4001 || event.code === 4003 || event.code === 1008) {
-      const reason = event.code === 4001 ? 'Your session expired. Sign in again.'
-        : event.code === 4003 ? 'You were removed from this room.' : 'Room connection exceeded its message limit.';
+    if (event.code === 4001) {
+      endRoomSession();
+      return;
+    }
+    if (event.code === 4003 || event.code === 1008) {
+      const reason = event.code === 4003 ? 'You were removed from this room.' : 'Room connection exceeded its message limit.';
       leaveRoom();
       get('home-status').textContent = reason;
-      if (event.code === 4001) updateAccount(null);
       return;
     }
     if (++retryCount > 3) {
+      voice.leave(false);
+      updateVoiceButtons();
       get('room-status').textContent = 'Could not join. Check the invite or room capacity.';
       return;
     }
+    voice.suspend();
+    updateVoiceButtons();
     get('room-status').textContent = 'Reconnecting…';
     reconnectTimer = setTimeout(() => { if (roomId === id) connect(id); }, 1600 * retryCount);
   };
 }
 
 function enterRoom(id, invite, media) {
-  leaveRoom();
+  if (roomId) leaveRoom();
+  if (!watchPage.hidden || parseWatchPath(location.pathname)) {
+    dismissWatchPage();
+    const back = new URL(get('watch-back').href);
+    history.replaceState(null, '', back.pathname + back.search + back.hash);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }
+  watchDialog.append(watch);
   initialMedia = media;
   roomId = id;
   retryCount = 0;
@@ -673,15 +1008,17 @@ function enterRoom(id, invite, media) {
   get('player-party').hidden = true;
   get('copy-room').hidden = false;
   get('room-label').textContent = 'WATCH PARTY';
-  get('close-player').textContent = 'Leave party';
+  get('room-label').hidden = false;
+  get('close-player').hidden = false;
+  get('theater-mode').hidden = false;
   get('watch-title').focus();
   connect(id);
 }
 
 function leaveRoom() {
-  catalog.flushPlayback(true);
-  releaseYouTube?.();
-  releaseYouTube = null;
+  if (!roomId) return;
+  saveCurrentPlayback(true);
+  detachFrame();
   for (const id of ['player-episodes', 'anime-sources']) {
     get(id).hidden = true;
     get(id).replaceChildren();
@@ -701,19 +1038,23 @@ function leaveRoom() {
     history.replaceState(null, '', url);
   }
   roomMinimized = false;
+  roomEpisodeHost = false;
   roomPeople.clear();
   get('party-nav').classList.remove('party-active');
   get('party-members').hidden = true;
   get('minimize-room').hidden = true;
-  roomId = roomInvite = ownId = hostId = shared = current = frame = initialMedia = null;
+  roomId = roomInvite = ownId = hostId = shared = current = initialMedia = null;
+  receivedPosition = undefined;
   get('watch').hidden = true;
   if (watchDialog.open) watchDialog.close();
   get('source-row').hidden = true;
-  get('episode-form').hidden = true;
+  get('watch-settings').hidden = true;
   get('social').hidden = true;
   get('copy-room').hidden = true;
   get('rotate-invite').hidden = true;
-  get('close-player').textContent = 'Close player';
+  get('close-player').hidden = true;
+  get('watch-episode-label').textContent = '';
+  playbackMessage('');
   get('room-label').textContent = 'PLAYER';
   get('watch-title').textContent = 'Pick a title';
   get('members').replaceChildren();
@@ -746,7 +1087,10 @@ get('player-party').onclick = get('create-room').onclick = () => {
     const { id, invite } = await api('/api/rooms', {});
     enterRoom(id, invite, current);
   }
-  catch (error) { get('home-status').textContent = error.message; }
+  catch (error) {
+    if (watchPage.hidden) get('home-status').textContent = error.message;
+    else playbackMessage(error.message, true);
+  }
   finally { get('create-room').disabled = false; }
   });
 };
@@ -814,9 +1158,24 @@ initIntro();
 initSearchTyping();
 const openFriends = friendsDialog(api, requireAccount);
 get('friends-nav').onclick = () => openFriends();
-catalog = theater({ api, play: choose, requireAccount, inRoom: () => Boolean(roomId), openFriends });
-addEventListener('pagehide', () => catalog.flushPlayback(true));
-document.addEventListener('visibilitychange', () => { if (document.hidden) catalog.flushPlayback(true); });
+catalog = theater({ api, play: choose, requireAccount, inRoom: () => Boolean(roomId), openFriends,
+  onBrowse: dismissWatchPage });
+addEventListener('popstate', () => {
+  if (roomId) return;
+  const route = parseWatchPath(location.pathname);
+  if (route) {
+    if (get('title-dialog').open) get('title-dialog').close();
+    openWatchRoute(route);
+    return;
+  }
+  const wasWatching = !watchPage.hidden;
+  dismissWatchPage();
+  if (!wasWatching) return;
+  if (typeof browseScroll === 'number') window.scrollTo(0, browseScroll);
+  if (lastPlayed?.isConnected) lastPlayed.focus({ preventScroll: true });
+});
+addEventListener('pagehide', () => saveCurrentPlayback(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveCurrentPlayback(true); });
 get('mobile-search').onclick = () => {
   const expanded = get('search-form').classList.toggle('expanded');
   get('mobile-search').setAttribute('aria-expanded', String(expanded));
@@ -846,16 +1205,19 @@ if (loginNotice) {
   history.replaceState(null, '', clean);
 }
 setInterval(() => { if (roomId) send({ type: 'heartbeat' }); }, 20000);
-api('/api/auth/session').then(result => {
-  updateAccount(result.user);
-  const url = new URL(location.href);
-  const code = url.hash.replace(/^#room=/, '');
-  if (invitePattern.test(code)) {
-    const [id, invite] = code.split('.');
+const initialUrl = new URL(location.href);
+const initialRoute = parseWatchPath(initialUrl.pathname);
+const inviteCode = initialUrl.hash.replace(/^#room=/, '');
+accountReady = api('/api/auth/session').then(async result => {
+  await updateAccount(result.user);
+  if (location.href !== initialUrl.href) return;
+  if (invitePattern.test(inviteCode)) {
+    const [id, invite] = inviteCode.split('.');
     requireAccount(() => enterRoom(id, invite));
-  } else if (url.searchParams.has('room')) {
+  } else if (initialUrl.searchParams.has('room')) {
     get('home-status').textContent = 'This invite predates the security update. Ask your friend to create a new room.';
   }
 }).catch(() => {
   get('home-status').textContent = 'Account service unavailable. Refresh to retry.';
 });
+if (initialRoute && !invitePattern.test(inviteCode)) openWatchRoute(initialRoute);

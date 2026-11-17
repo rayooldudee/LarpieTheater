@@ -25,6 +25,25 @@ const filterIds = value => /^\d{1,12}(?:[|,]\d{1,12}){0,4}$/.test(value || '') ?
 const movies = entries => clean(entries).map(item => tmdbTitle(item, 'movie'));
 const mixed = entries => clean(entries).filter(item => ['movie', 'tv'].includes(item.media_type)).map(item => tmdbTitle(item, item.media_type));
 
+function recommendations(details, type) {
+  const titles = new Map();
+  for (const item of [...clean(details.recommendations?.results), ...clean(details.similar?.results)]) {
+    const mediaType = item.media_type || type;
+    const key = mediaType + ':' + item.id;
+    if (['movie', 'tv'].includes(mediaType) && !titles.has(key)) titles.set(key, tmdbTitle(item, mediaType));
+  }
+  return [...titles.values()];
+}
+
+function contentRating(details, type) {
+  if (type === 'tv') {
+    return details.content_ratings?.results?.find(region => region.iso_3166_1 === 'US' && region.rating)?.rating || null;
+  }
+  const releases = details.release_dates?.results?.find(region => region.iso_3166_1 === 'US')?.release_dates || [];
+  return releases.find(release => release.type === 3 && release.certification)?.certification ||
+    releases.find(release => release.certification)?.certification || null;
+}
+
 export async function media(url, token) {
   const path = url.pathname.split('/').slice(3);
   const page = Math.min(500, Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1));
@@ -314,18 +333,34 @@ export async function media(url, token) {
     return { id: String(result[path[1] === 'movie' ? 'movie_results' : 'tv_results']?.[0]?.id || '') };
   }
 
+  if (path[0] === 'recommendations' && path.length === 3 && ['movie', 'tv'].includes(path[1]) && idPattern.test(path[2])) {
+    const [, type, id] = path;
+    const result = await get('/' + type + '/' + id, { append_to_response: 'recommendations,similar' });
+    return { items: recommendations(result, type) };
+  }
+
   if (path[0] === 'detail' && path.length === 3 && ['movie', 'tv'].includes(path[1]) && idPattern.test(path[2])) {
     const [, type, id] = path;
-    const details = await get('/' + type + '/' + id, { append_to_response: 'credits,recommendations,similar,watch/providers,videos,reviews,images', include_image_language: 'en,ja,null' });
+    const certification = type === 'tv' ? 'content_ratings' : 'release_dates';
+    const details = await get('/' + type + '/' + id, {
+      append_to_response: 'credits,recommendations,similar,watch/providers,videos,reviews,images,' + certification,
+      include_image_language: 'en,ja,null'
+    });
     const people = (people, cap) => clean(people).slice(0, cap).map(person => ({
       id: person.id, name: person.name, portrait: person.profile_path,
       role: person.character || person.job || 'Creator'
     }));
     const providers = details['watch/providers']?.results?.US;
-    const supported = [...(providers?.flatrate || []), ...(providers?.free || []), ...(providers?.ads || []),
-      ...(providers?.rent || []), ...(providers?.buy || [])];
+    const supported = new Map();
+    for (const [key, label] of [['flatrate', 'Subscription'], ['free', 'Free'], ['ads', 'With ads'], ['rent', 'Rent'], ['buy', 'Buy']]) {
+      for (const item of providers?.[key] || []) {
+        if (!supported.has(item.provider_id)) supported.set(item.provider_id, { name: item.provider_name, logo: item.logo_path, options: [] });
+        supported.get(item.provider_id).options.push(label);
+      }
+    }
     return {
       ...tmdbTitle(details, type), tagline: details.tagline, runtime: details.runtime || details.episode_run_time?.[0],
+      contentRating: contentRating(details, type),
       seasons: details.number_of_seasons,
       seasonList: (details.seasons || []).filter(season => Number.isInteger(season.season_number)).map(season => ({
         number: season.season_number, title: season.name, count: season.episode_count, date: season.air_date,
@@ -344,9 +379,8 @@ export async function media(url, token) {
       genreLabels: details.genres || [], collection: details.belongs_to_collection || null,
       cast: people(details.credits?.cast, 30),
       directors: people([...(details.credits?.crew || []).filter(person => person.job === 'Director'), ...(details.created_by || [])], 8),
-      recommendations: [...new Map([...clean(details.recommendations?.results), ...clean(details.similar?.results)]
-        .map(item => [item.id, tmdbTitle(item, item.media_type || type)])).values()],
-      providers: [...new Map(supported.map(item => [item.provider_id, { name: item.provider_name, logo: item.logo_path }])).values()].slice(0, 12),
+      recommendations: recommendations(details, type),
+      providers: [...supported.values()].slice(0, 12),
       watchLink: providers?.link || null,
       spoken: (details.spoken_languages || []).map(language => language.english_name).filter(Boolean)
     };

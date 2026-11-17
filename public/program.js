@@ -1,20 +1,158 @@
+const blenderSource = (id, height) => ({
+  label: `Blender Studio · ${height}p`,
+  url: `https://video.blender.org/download/web-videos/${id}-${height}.mp4`
+});
+
+const commonsSource = (directory, filename, height) => ({
+  label: `Wikimedia Commons · ${height}p`,
+  url: `https://upload.wikimedia.org/wikipedia/commons/transcoded/${directory}/${filename}/${filename}.${height}p.vp9.webm`,
+  forceDownload: true
+});
+
+const blenderCredit = (url, version, name = '© Blender Foundation') => ({
+  name, url, license: `CC BY ${version}`, licenseUrl: `https://creativecommons.org/licenses/by/${version}/`
+});
+
 export const openMovies = [
   {
-    id: 'tt1254207', title: 'Big Buck Bunny', year: '2008',
+    id: 'tt1254207', catalogId: '10378', title: 'Big Buck Bunny', year: '2008',
     overview: 'A gentle giant rabbit has had enough of three woodland troublemakers.',
-    video: 'https://video.blender.org/download/web-videos/bf1f3fb5-b119-4f9f-9930-8e20e892b898-720.mp4'
+    poster: '/i9jJzvoXET4D9pOkoEwncSdNNER.jpg', backdrop: '/xtdybjRRZ15mCrPOvEld305myys.jpg',
+    credit: blenderCredit('https://peach.blender.org/about/', '3.0'),
+    sources: [
+      blenderSource('bf1f3fb5-b119-4f9f-9930-8e20e892b898', 720),
+      commonsSource('c/c0', 'Big_Buck_Bunny_4K.webm', 720),
+      commonsSource('c/c0', 'Big_Buck_Bunny_4K.webm', 480)
+    ]
   },
   {
-    id: 'tt1727587', title: 'Sintel', year: '2010',
+    id: 'tt1727587', catalogId: '45745', title: 'Sintel', year: '2010',
     overview: 'A young traveler searches for a dragon she once rescued.',
-    video: 'https://video.blender.org/download/web-videos/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-720.mp4'
+    poster: '/l98Zns4oQe1BSvbF4hJ8oL6VSf0.jpg', backdrop: '/msqeiEyIRpPAtrCeRGFNZQ9tkJL.jpg',
+    credit: blenderCredit('https://durian.blender.org/sharing/', '3.0'),
+    sources: [
+      blenderSource('0eb052d0-fd51-43e6-aa33-ecdbf77a5d40', 720),
+      commonsSource('f/f1', 'Sintel_movie_4K.webm', 720),
+      commonsSource('f/f1', 'Sintel_movie_4K.webm', 480)
+    ]
   },
   {
-    id: 'tt2284560', title: 'Tears of Steel', year: '2012',
+    id: 'tt2284560', catalogId: '133701', title: 'Tears of Steel', year: '2012',
     overview: 'A group of warriors and scientists tries to save Amsterdam from robots.',
-    video: 'https://video.blender.org/download/web-videos/8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4'
+    poster: '/8qy3jRmaHR7f8VZh3iXCqCWfFsH.jpg', backdrop: '/fOy6SL5Zs2PFcNXwqEPIDPrLB1q.jpg',
+    credit: blenderCredit('https://mango.blender.org/about/', '3.0'),
+    sources: [
+      blenderSource('8533ea43-4271-4a57-9694-e9d0b35e1aa1', 720),
+      commonsSource('1/10', 'Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm', 720),
+      commonsSource('1/10', 'Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm', 480)
+    ]
+  },
+  {
+    id: 'tt42577669', catalogId: '1687677', title: 'Singularity', year: '2026', runtime: 7,
+    overview: 'A small creature searches for a new home after a cosmic event swallows its world.',
+    poster: '/tsTGGB6NGVzHMuNXEV328jU0Eyx.jpg', backdrop: '/kO1leUeopPmJRTeRxThR0eo15GE.jpg',
+    credit: blenderCredit('https://studio.blender.org/projects/singularity/pages/licensing/', '4.0'),
+    genres: [12, 16, 878],
+    sources: [
+      commonsSource('f/f2', 'SINGULARITY_-_Blender_Open_Movie-full_movie.webm', 1080),
+      commonsSource('f/f2', 'SINGULARITY_-_Blender_Open_Movie-full_movie.webm', 480)
+    ]
+  },
+  {
+    id: 'tt29100749', catalogId: '1177628', title: 'Wing It!', year: '2023', runtime: 4,
+    overview: 'A space engineer and an aspiring pilot get more than they bargained for aboard a runaway shuttle.',
+    poster: '/kVRGAgqUC2u75pLsXgDj14tOsRJ.jpg', backdrop: '/o2G1kW9pCcRo7NmiZhJBm5LcVpH.jpg',
+    credit: blenderCredit('https://studio.blender.org/projects/wing-it/pages/licensing/', '4.0'),
+    genres: [16, 35],
+    sources: [
+      blenderSource('bd0084a5-1d26-4816-ab5e-1bad9e2fb990', 1080),
+      blenderSource('bd0084a5-1d26-4816-ab5e-1bad9e2fb990', 480),
+      commonsSource('3/38', 'WING_IT%21_-_Blender_Open_Movie-full_movie.webm', 720)
+    ]
+  },
+  {
+    id: 'tt24787066', catalogId: '1062079', title: 'Charge', year: '2022', runtime: 4,
+    overview: 'In a future where electricity is scarce, an old man breaks into a power plant and faces its security robot.',
+    poster: '/nei66j5yYOsXzX71BUSnzv9kFlZ.jpg', backdrop: '/6ffNzFFj63zrxFUBM9rvvfJ4Qoz.jpg',
+    credit: blenderCredit('https://studio.blender.org/projects/charge/pages/credits/', '4.0'),
+    genres: [16, 28, 878],
+    sources: [
+      blenderSource('04da454b-9893-4184-98f3-248d00625efe', 720),
+      blenderSource('04da454b-9893-4184-98f3-248d00625efe', 1080),
+      commonsSource('7/7a', 'Charge_-_Blender_Open_Movie-full_movie.webm', 480)
+    ]
+  },
+  {
+    id: 'tt15804252', catalogId: '891761', title: 'Sprite Fright', year: '2021', runtime: 11,
+    overview: 'Teenagers camping in a British forest discover that its tiny mushroom inhabitants can defend themselves.',
+    poster: '/AjWJQOogG4Irpff6K49tzrUTb1s.jpg', backdrop: '/aCMT1okuiKFnyKHdCOez66rJKyT.jpg',
+    credit: blenderCredit('https://commons.wikimedia.org/wiki/File:Sprite_Fright_-_Blender_Open_Movie-full_movie.webm', '4.0'),
+    genres: [16, 27, 35],
+    sources: [
+      commonsSource('7/76', 'Sprite_Fright_-_Blender_Open_Movie-full_movie.webm', 720),
+      commonsSource('7/76', 'Sprite_Fright_-_Blender_Open_Movie-full_movie.webm', 480)
+    ]
+  },
+  {
+    id: 'tt9249278', catalogId: '593048', title: 'Spring', year: '2019', runtime: 8,
+    overview: 'A shepherd and her dog wake ancient spirits to bring spring back to their mountain valley.',
+    poster: '/g5dSJtpoXYCSVx70srSAc3wqNFc.jpg', backdrop: '/lL04DVOu1b64Xoj1EuWHZdtcfaZ.jpg',
+    credit: blenderCredit('https://studio.blender.org/projects/spring/pages/about/', '4.0'),
+    genres: [12, 14, 16],
+    sources: [
+      commonsSource('a/a5', 'Spring_-_Blender_Open_Movie.webm', 720),
+      commonsSource('a/a5', 'Spring_-_Blender_Open_Movie.webm', 480)
+    ]
+  },
+  {
+    id: 'tt13716914', catalogId: '717986', title: 'Coffee Run', year: '2020', runtime: 3,
+    overview: 'A rush of coffee sends a woman running through memories of a past relationship.',
+    poster: '/tFaE5KZOzTTTaNAEDD8CY1ZBjei.jpg', backdrop: '/pUHJzzq6fUowt8NrfDL5JAfjbqR.jpg',
+    credit: blenderCredit('https://studio.blender.org/projects/coffee-run/pages/licensing/', '4.0'),
+    genres: [16, 18],
+    sources: [
+      blenderSource('ff8fe61b-026f-4f07-b66b-2a790d6f6ab1', 720),
+      blenderSource('ff8fe61b-026f-4f07-b66b-2a790d6f6ab1', 480),
+      commonsSource('3/3f', 'Coffee_Run_-_Blender_Open_Movie-full_movie.webm', 720)
+    ]
+  },
+  {
+    id: 'tt0807840', catalogId: '9761', title: 'Elephants Dream', year: '2006', runtime: 11,
+    overview: 'Two travelers explore an immense machine as the younger one begins to doubt his guide.',
+    poster: '/9zROtU9TkpZQrOuEaMAp68FOWLK.jpg', backdrop: '/9bJDwuhza19HQcYA99FeslLYmUm.jpg',
+    credit: blenderCredit('https://orange.blender.org/blog/creative-commons-license-2/', '2.5', '© Blender Foundation / Netherlands Media Art Institute'),
+    genres: [16, 878],
+    sources: [
+      blenderSource('cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5', 720),
+      blenderSource('cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5', 480),
+      commonsSource('2/28', 'Elephants_Dream_%282006%29_1080p24.webm', 720)
+    ]
+  },
+  {
+    id: 'tt1172203', catalogId: '20529', title: 'Sita Sings the Blues', year: '2008', runtime: 82,
+    overview: 'Nina Paley retells the story of Sita from the Ramayana alongside a modern breakup, set to jazz recordings by Annette Hanshaw.',
+    poster: '/hrtW78FNfwFSiIetgey0cR8AT0g.jpg', backdrop: '/u1zRxIN8FLmdXTcGkl2Gt64tREA.jpg',
+    credit: {
+      name: 'Nina Paley',
+      url: 'https://www.sitasingstheblues.com/',
+      license: 'CC0 1.0',
+      licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/'
+    },
+    genres: [16, 18, 10402, 10749, 14],
+    sources: [
+      {
+        label: 'Wikimedia Commons · 720p',
+        url: 'https://upload.wikimedia.org/wikipedia/commons/e/e4/Sita_Sings_the_Blues.webm',
+        forceDownload: true
+      },
+      commonsSource('e/e4', 'Sita_Sings_the_Blues.webm', 480)
+    ]
   }
-].map(movie => ({ ...movie, type: 'movie', episode: [], genres: [] }));
+].map(movie => ({ type: 'movie', episode: [], genres: [], ...movie }));
+
+const openFilmById = new Map(openMovies.map(movie => [movie.id, movie]));
+export const openFilmSources = item => openFilmById.get(item?.id)?.sources || [];
+export const openFilmCredit = item => openFilmById.get(item?.id)?.credit;
 
 export const genres = [
   [28,10759,'Action','M2 15 13 2l-2 8h11L10 23l2-8Z'],
@@ -66,44 +204,6 @@ liveSources.push(
   ['Live TV', 'NASA • International Space Station', 'Live views from the International Space Station', 'https://www.youtube.com/watch?v=0P41gTF-Nl4', 'Science', 'United States', '0P41gTF-Nl4'],
   ['Sports', 'Red Bull Rampage', 'Official full-event replay from Red Bull Bike', 'https://www.youtube.com/watch?v=cyB9p2hs-JY', 'Action sports', 'United States', 'cyB9p2hs-JY']
 );
-
-const openFilmVariants = [
-  [
-    {
-      "label": "Wikimedia Commons · 720p",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c0/Big_Buck_Bunny_4K.webm/Big_Buck_Bunny_4K.webm.720p.vp9.webm"
-    },
-    {
-      "label": "Wikimedia Commons · 480p",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c0/Big_Buck_Bunny_4K.webm/Big_Buck_Bunny_4K.webm.480p.vp9.webm"
-    }
-  ],
-  [
-    {
-      "label": "Wikimedia Commons · 720p",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/f/f1/Sintel_movie_4K.webm/Sintel_movie_4K.webm.720p.vp9.webm"
-    },
-    {
-      "label": "Wikimedia Commons · 480p",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/f/f1/Sintel_movie_4K.webm/Sintel_movie_4K.webm.480p.vp9.webm"
-    }
-  ],
-  [
-    {
-      "label": "Wikimedia Commons · 720p",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/10/Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm/Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm.720p.vp9.webm"
-    },
-    {
-      "label": "Wikimedia Commons · 480p",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/10/Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm/Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm.480p.vp9.webm"
-    }
-  ]
-];
-export const openFilmSources = item => {
-  const index = openMovies.findIndex(movie => movie.id === item?.id);
-  if (index === -1) return [];
-  return [{ label: 'Blender Studio · 720p', url: openMovies[index].video }, ...openFilmVariants[index]];
-};
 
 export const animeServices = [
   ['Crunchyroll', 'Current simulcasts and English dubs', 'https://www.crunchyroll.com/simulcasts'],

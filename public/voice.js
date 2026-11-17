@@ -5,6 +5,7 @@ export class Voice {
     this.peers = new Map();
     this.stream = null;
     this.active = false;
+    this.suspended = false;
     this.muted = false;
     this.deaf = false;
     this.generation = 0;
@@ -12,9 +13,15 @@ export class Voice {
 
   async join(roomId) {
     const generation = ++this.generation;
-    const response = await fetch('/api/ice/' + roomId, { method: 'POST', cache: 'no-store' });
-    if (!response.ok) throw new Error((await response.json()).error || 'Voice setup failed.');
-    const ice = await response.json();
+    let ice;
+    try {
+      const response = await fetch('/api/ice/' + roomId, { method: 'POST', cache: 'no-store' });
+      ice = await response.json();
+      if (!response.ok) throw new Error(ice.error || 'Voice setup failed.');
+    } catch (error) {
+      if (this.generation === generation) throw error;
+      return;
+    }
     if (this.generation !== generation) return;
     let stream = null;
     try {
@@ -37,9 +44,7 @@ export class Voice {
   mute() {
     if (!this.stream) return;
     this.muted = !this.muted;
-    for (const track of this.stream.getTracks()) track.enabled = !this.muted && !this.deaf;
-    this.announce();
-    this.status(this.muted ? 'Microphone muted' : 'Microphone on');
+    this.applyControls();
   }
 
   announce() {
@@ -50,17 +55,41 @@ export class Voice {
     if (!this.active) return;
     this.deaf = !this.deaf;
     for (const { audio } of this.peers.values()) audio.muted = this.deaf;
-    for (const track of this.stream?.getAudioTracks() || []) track.enabled = !this.muted && !this.deaf;
+    this.applyControls();
+  }
+
+  applyControls() {
+    for (const track of this.stream?.getAudioTracks() || []) track.enabled = !this.suspended && !this.muted && !this.deaf;
+    if (this.suspended) return;
     this.announce();
-    this.status(this.deaf ? 'Deafened' : this.muted ? 'Microphone muted' : 'Microphone on');
+    const microphone = this.stream
+      ? (this.muted ? 'Microphone muted' : 'Microphone on')
+      : 'Listening only · microphone unavailable';
+    this.status(this.deaf ? 'Deafened' : microphone);
+  }
+
+  suspend() {
+    this.generation++;
+    if (!this.active) return;
+    this.suspended = true;
+    for (const id of this.peers.keys()) this.drop(id);
+    this.applyControls();
+    this.status('Reconnecting voice…');
+  }
+
+  resume() {
+    if (!this.suspended) return;
+    this.suspended = false;
+    this.applyControls();
   }
 
   drop(id) {
     const peer = this.peers.get(id);
     if (!peer) return;
-    peer.pc.close();
-    peer.audio.remove();
     this.peers.delete(id);
+    peer.pc.close();
+    peer.audio.srcObject = null;
+    peer.audio.remove();
   }
 
   leave(announce = true) {
@@ -69,6 +98,7 @@ export class Voice {
     this.stream?.getTracks().forEach(track => track.stop());
     this.stream = null;
     this.active = false;
+    this.suspended = false;
     this.muted = false;
     this.deaf = false;
     if (announce) this.send({ type: 'voice', active: false });
@@ -84,24 +114,28 @@ export class Voice {
     document.getElementById('voice-audio').append(audio);
     const peer = { pc, audio, candidates: [], signals: Promise.resolve() };
     this.peers.set(id, peer);
+    const isCurrent = () => this.peers.get(id) === peer;
     const track = this.stream?.getAudioTracks()[0];
     if (track) pc.addTransceiver(track, { direction: 'sendrecv', streams: [this.stream] });
     else pc.addTransceiver('audio', { direction: 'recvonly' });
     pc.ontrack = event => {
+      if (!isCurrent()) return;
       audio.srcObject = event.streams[0] || new MediaStream([event.track]);
-      audio.play().catch(() => this.status('Click Enable audio to hear the room.'));
+      audio.play().catch(() => {
+        if (isCurrent()) this.status('Click Enable audio to hear the room.');
+      });
     };
     pc.onicecandidate = event => {
-      if (event.candidate) this.send({ type: 'signal', to: id, signal: { candidate: event.candidate.toJSON() } });
+      if (event.candidate && isCurrent()) this.send({ type: 'signal', to: id, signal: { candidate: event.candidate.toJSON() } });
     };
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed') this.status('Voice connection failed. Rejoin voice or check the network.');
+      if (pc.connectionState === 'failed' && isCurrent()) this.status('Voice connection failed. Rejoin voice or check the network.');
     };
     return peer;
   }
 
   update(members, ownId) {
-    if (!this.active) return;
+    if (!this.active || this.suspended || !members.some(member => member.id === ownId && member.voice)) return;
     const wanted = new Set(members.filter(member => member.voice && member.id !== ownId).map(member => member.id));
     for (const id of this.peers.keys()) if (!wanted.has(id)) this.drop(id);
     for (const id of wanted) {
@@ -111,28 +145,36 @@ export class Voice {
         if (this.peers.get(id) === peer) {
           this.send({ type: 'signal', to: id, signal: { description: peer.pc.localDescription.toJSON() } });
         }
-      }).catch(() => this.status('Could not start a voice connection.'));
+      }).catch(() => {
+        if (this.peers.get(id) === peer) this.status('Could not start a voice connection.');
+      });
     }
   }
 
   signal(id, signal) {
-    if (!this.active) return;
+    if (!this.active || this.suspended) return;
     const peer = this.peer(id);
     const { pc } = peer;
+    const isCurrent = () => this.peers.get(id) === peer;
     peer.signals = peer.signals.then(async () => {
-      if (pc.signalingState === 'closed') return;
+      if (!isCurrent()) return;
       if (signal.description) {
         await pc.setRemoteDescription(signal.description);
-        for (const candidate of peer.candidates.splice(0)) await pc.addIceCandidate(candidate);
         if (signal.description.type === 'offer') {
           await pc.setLocalDescription();
-          this.send({ type: 'signal', to: id, signal: { description: pc.localDescription.toJSON() } });
+          if (isCurrent()) this.send({ type: 'signal', to: id, signal: { description: pc.localDescription.toJSON() } });
+        }
+        for (const candidate of peer.candidates.splice(0)) {
+          if (!isCurrent()) return;
+          await pc.addIceCandidate(candidate).catch(() => {});
         }
       } else if (signal.candidate) {
-        if (pc.remoteDescription) await pc.addIceCandidate(signal.candidate);
-        else peer.candidates.push(signal.candidate);
+        if (pc.remoteDescription) await pc.addIceCandidate(signal.candidate).catch(() => {});
+        else if (peer.candidates.length < 64) peer.candidates.push(signal.candidate);
       }
-    }).catch(() => this.status('Could not connect voice with a participant.'));
+    }).catch(() => {
+      if (isCurrent()) this.status('Could not connect voice with a participant.');
+    });
   }
 
   enableAudio() {

@@ -43,8 +43,13 @@ a { color: var(--accent); }
 h1, h2, h3, p { margin: 0; }
 img { display: block; max-width: 100%; }
 .wrap { padding-inline: var(--gutter); max-width: 1700px; margin-inline: auto; }
-.skip-link { position: absolute; z-index: 20; transform: translateY(-120%); background: var(--bg); padding: .7rem; }
+.skip-link {
+  position: fixed; inset: 0 auto auto var(--gutter); z-index: 40;
+  transform: translateY(-130%); background: var(--bg); padding: .7rem 1rem;
+  border: 1px solid var(--accent); border-radius: 0 0 8px 8px;
+}
 .skip-link:focus { transform: translateY(0); }
+#main-content { scroll-margin-block-start: var(--nav-height, 66px); }
 .masthead { position: sticky; top: 0; z-index: 5; background: #111623; border-bottom: 1px solid #252c3b; }
 .mast-inner { padding: .75rem var(--gutter); display: flex; align-items: center; gap: clamp(.5rem, 2vw, 2.2rem); max-width: 1700px; margin: auto; }
 .brand { flex: 0 0 clamp(114px, 11vw, 157px); }
@@ -110,10 +115,16 @@ progress { width: 100%; height: 4px; margin-top: .36rem; accent-color: var(--acc
 .stream-row span { color: var(--muted); }
 #more { margin-top: 1rem; }
 footer { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; color: var(--muted); border-top: 1px solid var(--line); padding-block: 1.2rem 2rem; font-size: .8rem; }
-dialog { width: min(560px, calc(100% - 26px)); max-height: calc(100% - 28px); padding: 1.1rem; border-radius: 8px; border: 1px solid var(--line); background: #151c29; color: var(--text); }
+dialog {
+  width: min(560px, calc(100% - 26px)); max-height: calc(100% - 28px); max-height: calc(100dvh - 28px);
+  padding: 1.1rem; border-radius: 8px; border: 1px solid var(--line); background: #151c29; color: var(--text);
+  overscroll-behavior: contain; scroll-padding-block: 12px;
+}
 dialog::backdrop { background: #070a12c9; }
-dialog form { display: grid; gap: .65rem; }
+dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .65rem; }
 dialog .actions { margin-top: .4rem; }
+.dialog-heading h2 { min-width: 0; overflow-wrap: anywhere; }
+.dialog-heading [data-close] { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; flex: none; }
 .title-dialog { padding: 0; width: min(1100px, calc(100% - 26px)); }
 .close-float { position: absolute; top: .7rem; right: .7rem; z-index: 1; font-size: 1.4rem; line-height: 1; }
 .detail-hero { position: relative; min-height: 350px; padding: clamp(1.25rem, 4vw, 2.8rem); display: flex; align-items: end; isolation: isolate; overflow: hidden; background: #172343; }
@@ -161,6 +172,7 @@ dialog .actions { margin-top: .4rem; }
 .chat-name { color: var(--accent); font-weight: 700; margin-right: .35rem; }
 #chat-form { display: flex; gap: .4rem; margin-top: .55rem; }
 #chat { flex: 1; min-width: 0; }
+#messages { overscroll-behavior-y: contain; }
 @media (max-width: 1050px) {
   .mast-inner { flex-wrap: wrap; gap: .5rem 1rem; }
   .primary-nav { order: 3; flex-basis: 100%; }

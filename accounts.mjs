@@ -26,12 +26,21 @@ function hashesMatch(left, right) {
   return left.length === right.length && timingSafeEqual(encoder.encode(left), encoder.encode(right));
 }
 
+const legacyPassword = user => Boolean(user && /^[a-f0-9]{64}$/.test(user.hash));
+const validPassword = password => typeof password === 'string' && password.length >= 12 && password.length <= 128;
+async function checkPassword(password, user) {
+  const salt = user?.salt || '0'.repeat(32);
+  const hash = legacyPassword(user) ? await legacyHash(password, salt) : passwordHash(password, salt);
+  return Boolean(user && hashesMatch(hash, user.hash));
+}
+
 const reply = (body, status = 200, headers) => Response.json(body, { status, headers });
 const cookie = (token, maxAge) =>
   '__Host-larpie=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge;
 
 export class Accounts {
   constructor(ctx, env) {
+    this.ctx = ctx;
     this.env = env;
     this.storage = ctx.storage;
     this.sql = this.storage.sql;
@@ -39,6 +48,7 @@ export class Accounts {
       CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, salt TEXT NOT NULL, hash TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, name TEXT NOT NULL, expires INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
+      CREATE INDEX IF NOT EXISTS session_name ON sessions(name);
       CREATE TABLE IF NOT EXISTS session_rooms (session TEXT NOT NULL, room TEXT NOT NULL, expires INTEGER NOT NULL, PRIMARY KEY(session, room));
       CREATE INDEX IF NOT EXISTS session_room_expiry ON session_rooms(expires);
       CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, until INTEGER NOT NULL, attempts INTEGER NOT NULL);
@@ -64,17 +74,80 @@ export class Accounts {
 
   async revoke(id) {
     this.sql.exec('DELETE FROM sessions WHERE id = ?', id);
-    const rooms = this.sql.exec('SELECT room FROM session_rooms WHERE session = ?', id).toArray();
+    const rooms = this.sql.exec('SELECT room, session FROM session_rooms WHERE session = ?', id).toArray();
     this.sql.exec('DELETE FROM session_rooms WHERE session = ?', id);
-    await Promise.allSettled(rooms.map(({ room }) => this.env.ROOMS.getByName(room).fetch(
-      'https://room/revoke', { method: 'POST', headers: { 'X-Larpie-Session': id } }
+    await this.disconnectRooms(rooms);
+  }
+
+  disconnectRooms(rooms) {
+    return Promise.allSettled(rooms.map(async ({ room, session }) => this.env.ROOMS.getByName(room).fetch(
+      'https://room/revoke', { method: 'POST', headers: { 'X-Larpie-Session': session } }
     )));
+  }
+
+  async changePassword(request, token, now) {
+    const needSession = () => reply({ error: 'Sign in to change your password.' }, 401);
+    if (!token) return needSession();
+    const sessionId = await digest(token);
+    const active = this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?', sessionId, now).toArray()[0];
+    if (!active) return needSession();
+    let input;
+    try { input = await request.json(); } catch { return reply({ error: 'Invalid password request.' }, 400); }
+    const { currentPassword, newPassword } = input || {};
+    if (!validPassword(currentPassword) || !validPassword(newPassword) || !newPassword.isWellFormed()) {
+      return reply({ error: 'Use passwords with 12–128 characters.' }, 400);
+    }
+    if (newPassword === currentPassword.toWellFormed()) {
+      return reply({ error: 'Choose a different new password.' }, 400);
+    }
+    const { name } = active;
+    const ip = await digest(request.headers.get('CF-Connecting-IP') || 'local');
+    this.sql.exec('DELETE FROM limits WHERE until <= ?', now);
+    if (this.limited('password:ip:' + ip, 20, now) || this.limited('password:user:' + name, 5, now)) {
+      return reply({ error: 'Too many attempts. Try again in 10 minutes.' }, 429);
+    }
+    const user = this.sql.exec('SELECT salt, hash FROM users WHERE name = ?', name).toArray()[0];
+    if (user?.hash === 'oauth-only') {
+      return reply({ error: 'This account signs in through a provider. Manage your password there.' }, 409);
+    }
+    if (!await checkPassword(currentPassword, user)) {
+      return reply({ error: 'Current password is incorrect.' }, 403);
+    }
+
+    const nextToken = randomHex(32);
+    const nextId = await digest(nextToken);
+    const salt = randomHex(16);
+    const hash = passwordHash(newPassword, salt);
+    const changedAt = Date.now();
+    const rooms = this.storage.transactionSync(() => {
+      const changed = this.sql.exec(`
+        UPDATE users SET salt = ?, hash = ? WHERE name = ? AND hash = ?
+        AND EXISTS (SELECT 1 FROM sessions WHERE id = ? AND name = ? AND expires > ?)
+        RETURNING name
+      `, salt, hash, name, user.hash, sessionId, name, changedAt).toArray();
+      if (!changed.length) return null;
+      const linked = this.sql.exec(`
+        DELETE FROM session_rooms WHERE session IN (SELECT id FROM sessions WHERE name = ?)
+        RETURNING room, session
+      `, name).toArray();
+      this.sql.exec('DELETE FROM oauth_flows WHERE session IN (SELECT id FROM sessions WHERE name = ?)', name);
+      this.sql.exec('DELETE FROM sessions WHERE name = ?', name);
+      this.sql.exec('INSERT INTO sessions VALUES (?, ?, ?)', nextId, name, changedAt + sessionAge * 1000);
+      return linked;
+    });
+    if (!rooms) return needSession();
+    if (rooms.length) this.ctx.waitUntil(this.disconnectRooms(rooms));
+    return reply({ user: name }, 200, { 'Set-Cookie': cookie(nextToken, sessionAge) });
   }
 
   async fetch(request) {
     const action = new URL(request.url).pathname.slice(1);
     const now = Date.now();
     const token = (request.headers.get('Cookie') || '').match(/(?:^|;\s*)__Host-larpie=([a-f0-9]{64})(?=;|$)/)?.[1];
+
+    if (action === 'password') {
+      return request.method === 'POST' ? this.changePassword(request, token, now) : reply({}, 405);
+    }
 
     if (action === 'oauth-start') {
       const { state, proof, name, redirect, nonce, verifier, link } = await request.json();
@@ -92,7 +165,9 @@ export class Accounts {
     }
     if (action === 'oauth-login') {
       const { provider, subject, email, session } = await request.json();
-      const sessionName = session && this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?', session, now).toArray()[0]?.name;
+      const fresh = randomHex(32);
+      const id = await digest(fresh);
+      const sessionName = session && this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?', session, Date.now()).toArray()[0]?.name;
       if (session && !sessionName) return reply({}, 401);
       const identity = this.sql.exec('SELECT name FROM oauth_identities WHERE provider = ? AND subject = ?', provider, subject).toArray()[0]?.name;
       const matched = email && this.sql.exec('SELECT name FROM oauth_emails WHERE email = ?', email).toArray()[0]?.name;
@@ -108,8 +183,6 @@ export class Accounts {
         this.sql.exec('INSERT OR IGNORE INTO oauth_identities VALUES (?, ?, ?)', provider, subject, name);
         if (email && !matched) this.sql.exec('INSERT OR IGNORE INTO oauth_emails VALUES (?, ?)', email, name);
       });
-      const fresh = randomHex(32);
-      const id = await digest(fresh);
       this.sql.exec('DELETE FROM sessions WHERE expires <= ?', now);
       this.sql.exec('INSERT INTO sessions VALUES (?, ?, ?)', id, name, now + sessionAge * 1000);
       if (session) await this.revoke(session);
@@ -174,8 +247,7 @@ export class Accounts {
     try { input = await request.json(); } catch { return reply({ error: 'Invalid account request.' }, 400); }
     const name = typeof input?.username === 'string' ? input.username.trim().toLowerCase() : '';
     const password = input?.password;
-    if (!/^[a-z0-9_]{3,24}$/.test(name) || typeof password !== 'string' ||
-        password.length < 12 || password.length > 128) {
+    if (!/^[a-z0-9_]{3,24}$/.test(name) || !validPassword(password)) {
       return reply({ error: 'Use a 3–24 character username and a password with 12–128 characters.' }, 400);
     }
 
@@ -185,7 +257,8 @@ export class Accounts {
       return reply({ error: 'Too many attempts. Try again in 10 minutes.' }, 429);
     }
 
-    const user = this.sql.exec('SELECT salt, hash FROM users WHERE name = ?', name).toArray()[0];
+    let user = this.sql.exec('SELECT salt, hash FROM users WHERE name = ?', name).toArray()[0];
+    let authenticatedHash;
     if (action === 'signup') {
       if (user) return reply({ error: 'That username is already taken.' }, 409);
       const salt = randomHex(16);
@@ -195,24 +268,33 @@ export class Accounts {
         this.sql.exec("INSERT INTO profiles (name, display, bio, public, subtitles, changed) VALUES (?, '', '', 1, '', ?)", name, now);
       });
     } else {
-      const legacy = Boolean(user && /^[a-f0-9]{64}$/.test(user.hash));
-      const salt = user?.salt || '0'.repeat(32);
-      const hash = legacy ? await legacyHash(password, salt) : passwordHash(password, salt);
-      if (!user || !hashesMatch(hash, user.hash)) {
+      if (!await checkPassword(password, user)) {
         return reply({ error: 'Username or password is incorrect.' }, 401);
       }
-      if (legacy) {
+      authenticatedHash = user.hash;
+      if (legacyPassword(user)) {
         const nextSalt = randomHex(16);
-        this.sql.exec('UPDATE users SET salt = ?, hash = ? WHERE name = ? AND hash = ?',
-          nextSalt, passwordHash(password, nextSalt), name, user.hash);
+        const nextHash = passwordHash(password, nextSalt);
+        const upgraded = this.sql.exec('UPDATE users SET salt = ?, hash = ? WHERE name = ? AND hash = ? RETURNING hash',
+          nextSalt, nextHash, name, user.hash).toArray()[0];
+        if (upgraded) authenticatedHash = nextHash;
+        else {
+          user = this.sql.exec('SELECT salt, hash FROM users WHERE name = ?', name).toArray()[0];
+          if (!await checkPassword(password, user)) return reply({ error: 'Username or password is incorrect.' }, 401);
+          authenticatedHash = user.hash;
+        }
       }
     }
 
+    const session = randomHex(32);
+    const [id, previousId] = await Promise.all([digest(session), token ? digest(token) : null]);
+    if (authenticatedHash && !this.sql.exec('SELECT 1 FROM users WHERE name = ? AND hash = ?', name, authenticatedHash).toArray().length) {
+      return reply({ error: 'Username or password is incorrect.' }, 401);
+    }
     this.sql.exec('DELETE FROM sessions WHERE expires <= ?', now);
     this.sql.exec('DELETE FROM session_rooms WHERE expires <= ?', now);
-    if (token) await this.revoke(await digest(token));
-    const session = randomHex(32);
-    this.sql.exec('INSERT INTO sessions VALUES (?, ?, ?)', await digest(session), name, now + sessionAge * 1000);
+    this.sql.exec('INSERT INTO sessions VALUES (?, ?, ?)', id, name, now + sessionAge * 1000);
+    if (previousId) await this.revoke(previousId);
     return reply({ user: name }, 200, { 'Set-Cookie': cookie(session, sessionAge) });
   }
 }

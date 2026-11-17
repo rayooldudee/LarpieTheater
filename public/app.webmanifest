@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Larpie Theater",
+  "short_name": "Larpie",
+  "description": "Discover films and watch together with friends.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#151922",
+  "theme_color": "#151922",
+  "icons": [
+    { "src": "/brand/app-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/brand/app-icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
