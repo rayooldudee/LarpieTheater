@@ -428,7 +428,9 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
     next.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
     next.allowFullscreen = true;
     next.referrerPolicy = 'strict-origin-when-cross-origin';
-    next.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+    // Cross-origin providers may reject sandboxed embeds.
+    // Keep sensitive device permissions disabled for the player only.
+    next.allow += "; camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'";
   } else {
     next = document.createElement('p');
     next.textContent = 'Larpie has no playback source for this title.';
