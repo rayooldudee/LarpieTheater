@@ -3,7 +3,7 @@ import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
 import { Voice } from './voice.js?v=theater-watch-10';
 import { theater } from './theater.js?v=theater-watch-10';
-import { openFilmCredit, openFilmSources, officialAnimeEpisode } from './program.js?v=theater-watch-10';
+import { openFilmCredit, openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=theater-watch-10';
 import { mountNativeControls } from './player-controls.js?v=theater-watch-10';
 import { initAccountSecurity } from './account-security.js?v=theater-watch-10';
 
@@ -284,7 +284,7 @@ function showPlayer(item, options = {}) {
   get('watch-settings').open = false;
   get('source-row').hidden = false;
   get('watch-title').textContent = item.title;
-  const official = officialAnimeEpisode(item);
+  const official = providerAudioModes(item).length ? null : officialAnimeEpisode(item);
   get('watch-episode-label').textContent = item.episode.length
     ? ['Season ' + item.episode[0], 'Episode ' + item.episode[1], official?.title].filter(Boolean).join(' · ')
     : [item.year, 'Movie'].filter(Boolean).join(' · ');
@@ -298,9 +298,8 @@ function showPlayer(item, options = {}) {
   const audio = get('provider-audio');
   const modes = sources.length || official ? [] : providerAudioModes(item);
   audio.hidden = document.querySelector('[for="provider-audio"]').hidden = !modes.length;
-  audio.replaceChildren(...modes.map(mode => new Option({ sub: 'Sub', dub: 'Dub', hsub: 'Hardcoded subs' }[mode], mode)),
-    ...(modes.length ? [new Option('Movie / TV sources', 'standard')] : []));
-  if (!options.keepSource || (!modes.includes(providerAudio) && providerAudio !== 'standard')) {
+  audio.replaceChildren(...modes.map(mode => new Option({ sub: 'Sub', dub: 'Dub', hsub: 'Hardcoded subs' }[mode], mode)));
+  if (!options.keepSource || (modes.length ? !modes.includes(providerAudio) : providerAudio !== 'standard')) {
     providerAudio = modes[0] || 'standard';
   }
   audio.value = providerAudio;
@@ -364,7 +363,7 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
   const item = current;
   const source = openFilmSources(item)[nativeSource];
   if (source) get('player-download').href = '/api/download/' + item.id + '/' + nativeSource;
-  const official = officialAnimeEpisode(item);
+  const official = providerAudioModes(item).length ? null : officialAnimeEpisode(item);
   get('native-speed').hidden = !source || Boolean(roomId);
   const provider = providerChoices[selectedProvider];
   get('player-help').hidden = !official && !provider;
@@ -433,7 +432,9 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
     next.allow += "; camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'";
   } else {
     next = document.createElement('p');
-    next.textContent = 'Larpie has no playback source for this title.';
+    next.textContent = isAnimeTitle(item)
+      ? 'No verified anime episode mapping is available for this title yet.'
+      : 'Larpie has no playback source for this title.';
   }
   frame = next;
   observedAt = Date.now();

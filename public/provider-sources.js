@@ -1,3 +1,5 @@
+import { isAnimeTitle } from './program.js';
+
 const tmdbId = /^[1-9]\d{0,11}$/;
 
 export function providerTitleId(item) {
@@ -72,6 +74,9 @@ export function providerAudioModes(item) {
 export function providerSources(item, mode = 'standard') {
   const id = providerTitleId(item);
   if (!id || !['movie', 'tv'].includes(item.type)) return [];
+  const animeTitle = isAnimeTitle(item) || Object.hasOwn(animeFirstSeasons, id);
+  if (animeTitle && mode === 'standard') mode = 'sub';
+  if (!animeTitle && mode !== 'standard') return [];
   if (mode === 'standard') {
     const episode = item.episode?.length ? item.episode : [1, 1];
     const path = [item.type, id, ...(item.type === 'tv' ? episode : [])].join('/');
