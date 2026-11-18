@@ -1,3 +1,4 @@
+import { resolveAnimeEpisode } from './anime.mjs';
 const base = 'https://api.themoviedb.org/3';
 const idPattern = /^\d{1,12}$/;
 const date = value => (value.release_date || value.first_air_date || '').slice(0, 4);
@@ -53,6 +54,21 @@ export async function media(url, token) {
     const response = await fetch(base + path + '?' + query, { headers, signal: AbortSignal.timeout(7000) });
     if (!response.ok) throw new Error('Metadata source returned ' + response.status);
     return response.json();
+  }
+
+
+  if (path[0] === 'anime' && path[1] === 'resolve' && path.length === 6) {
+    const [, , type, id, seasonText, episodeText] = path;
+    const season = Number(seasonText), episode = Number(episodeText);
+    if (!['movie','tv'].includes(type) || !idPattern.test(id) || !Number.isInteger(season) || season < 0 || season > 1000 || !Number.isInteger(episode) || episode < 1 || episode > 10000) return null;
+    const detail = await get('/' + type + '/' + id);
+    if (detail.adult || detail.original_language !== 'ja' || !detail.genres?.some(g=>g.id === 16)) return null;
+    if (type === 'tv') {
+      const data = await get('/tv/' + id + '/season/' + season);
+      const entry = data.episodes?.find(e=>e.episode_number === episode);
+      if (!entry?.air_date || entry.air_date > isoDate()) return {mapping:null,error:'This episode has not aired.'};
+    } else if (!detail.release_date || detail.release_date > isoDate()) return {mapping:null,error:'This film has not been released.'};
+    return resolveAnimeEpisode({type,id,season,episode,seasons:detail.seasons || []});
   }
 
   if (path.length === 1 && path[0] === 'spotlight') {

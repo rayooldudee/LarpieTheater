@@ -17,6 +17,14 @@ const animeFirstSeasons = {
 };
 
 function animeEpisode(item) {
+  const mapping = item?.animePlayback;
+  const [sourceSeason, sourceEpisode] = item?.type === 'movie' ? [1, 1] : item?.episode?.length ? item.episode : [1, 1];
+  if (mapping && mapping.tmdbId === providerTitleId(item) && mapping.tmdbType === item.type &&
+      mapping.season === sourceSeason && mapping.sourceEpisode === sourceEpisode &&
+      Number.isSafeInteger(mapping.anilistId) && mapping.anilistId > 0 &&
+      Number.isSafeInteger(mapping.episode) && mapping.episode > 0 && mapping.episode <= 10000) {
+    return [mapping.anilistId, mapping.episode];
+  }
   const match = animeFirstSeasons[providerTitleId(item)];
   const [season, episode] = item.episode?.length ? item.episode : [1, 1];
   return item.type === 'tv' && match && season === 1 && episode >= 1 && episode <= match[1]

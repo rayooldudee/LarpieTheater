@@ -200,7 +200,28 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
   const entryFor = item => mine?.entries.find(entry => entry.key === keyOf(item));
   const following = (kind, id) => mine?.follows.some(entry => entry.kind === kind && Number(entry.id) === Number(id));
 
-  function resolveWatch({ type, id, episode }, hint) {
+  const animePlaybackCache = new Map();
+  async function resolveWatch(route, hint) {
+    const item = await resolveWatchItem(route, hint);
+    if (!item || !isAnimeTitle(item)) return item;
+    const [season, episode] = route.type === 'movie' ? [1, 1] : route.episode;
+    const key = [route.type, item.tmdb || item.id, season, episode].join('/');
+    if (!animePlaybackCache.has(key)) {
+      if (animePlaybackCache.size >= 200) animePlaybackCache.delete(animePlaybackCache.keys().next().value);
+      animePlaybackCache.set(key, api('/api/media/anime/resolve/' + key).catch(error => {
+        animePlaybackCache.delete(key);
+        throw error;
+      }));
+    }
+    try {
+      const result = await animePlaybackCache.get(key);
+      return { ...item, officialOnly: true, animePlayback: result.mapping, animeMetadata: result.metadata, animeMappingError: result.error };
+    } catch {
+      return { ...item, officialOnly: true, animePlayback: null, animeMappingError: 'Anime metadata is temporarily unavailable. Retry in a moment.' };
+    }
+  }
+
+  function resolveWatchItem({ type, id, episode }, hint) {
     if (type === 'movie') {
       const film = openFilm({ type, id });
       if (film) return { ...film, episode: [] };

@@ -433,7 +433,7 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
   } else {
     next = document.createElement('p');
     next.textContent = isAnimeTitle(item)
-      ? 'No verified anime episode mapping is available for this title yet.'
+      ? item.animeMappingError || 'No anime episode mapping is available for this title yet.'
       : 'Larpie has no playback source for this title.';
   }
   frame = next;
