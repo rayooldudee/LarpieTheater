@@ -276,7 +276,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     if (canWatch(playbackStatus(target))) play(target, opener);
   }
 
-  function tile(item, resume = false, landscape = false, badge = '') {
+  function tile(item, resume = false, landscape = false, badge = '', viewingEntry = null) {
     const film = openFilm(item);
     if (film?.id === item.id) item = { ...item, ...film };
     const wide = resume || landscape;
@@ -306,22 +306,33 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     const caption = el('span', null, 'tile-caption');
     caption.append(el('span', item.title, 'tile-title'));
     const episode = item.episode || [];
-    const subtitle = resume && episode.length ? 'Season ' + episode[0] + ' · Episode ' + episode[1] : details;
+    const subtitle = (resume || viewingEntry) && episode.length ? 'Season ' + episode[0] + ' · Episode ' + episode[1] : details;
     if (subtitle) caption.append(el('small', subtitle));
     if (!resume && status.kind !== 'catalog' && status.kind !== 'embed' && !badge) {
       const badge = el('span', status.label, 'playable-badge');
       badge.dataset.kind = status.kind;
       box.append(badge);
     }
-    if (resume) {
-      const saved = entryFor(item);
-      if (saved) {
+    if (resume || viewingEntry) {
+      const saved = viewingEntry || entryFor(item);
+      if (saved && saved.duration > 0) {
         const bar = el('progress');
-        bar.max = saved.duration > 0 ? saved.duration : 1;
+        bar.max = saved.duration;
         bar.value = Math.min(saved.position || 0, bar.max);
-        bar.setAttribute('aria-label', 'Watch progress');
-        caption.append(bar);
+        bar.setAttribute('aria-label', 'Watch progress: ' + Math.round(100 * bar.value / bar.max) + '%');
+        const clock = value => {
+          const seconds = Math.max(0, Math.floor(value || 0));
+          return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+        };
+        caption.append(bar, el('small', clock(saved.position) + ' / ' + clock(saved.duration) + ' watched'));
+      } else if (saved?.state === 'watching') {
+        caption.append(el('small', 'Episode opened · timestamp unavailable', 'quiet'));
       }
+    }
+    if (viewingEntry?.changed > 0) {
+      const updated = el('time', 'Updated ' + new Date(viewingEntry.changed).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), 'quiet');
+      updated.dateTime = new Date(viewingEntry.changed).toISOString();
+      caption.append(updated);
     }
     if (!wide) {
       const affordance = el('span', null, 'tile-affordance');
@@ -335,7 +346,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     return node;
   }
 
-  function row(heading, items, { resume = false, description = '', viewAll, ranked = false, landscape = false, manage = resume, ratings } = {}) {
+  function row(heading, items, { resume = false, description = '', viewAll, ranked = false, landscape = false, manage = resume, ratings, viewingEntries } = {}) {
     const section = el('section', null, 'media-section');
     const header = el('div', null, 'section-head rail-heading');
     const title = el('h2', heading);
@@ -362,7 +373,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     if (description) section.append(el('p', description, 'quiet'));
     if (items.length) {
       rail.append(...items.map((item, index) => {
-        const card = tile(item, resume, landscape, ratings?.get(keyOf(item)));
+        const card = tile(item, resume, landscape, ratings?.get(keyOf(item)), viewingEntries?.get(keyOf(item)));
         if (manage) {
           const wrap = el('div', null, 'managed-tile');
           const menu = button('', () => libraryMenu(item, menu), 'tile-menu');
@@ -2199,6 +2210,20 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     }
   }
 
+  let refreshingPublicProfile = false;
+  async function refreshPublicProfile() {
+    if (refreshingPublicProfile || document.hidden || page !== 'profile' || !profileName || profileName === account) return;
+    const name = profileName, generation = profileGeneration;
+    refreshingPublicProfile = true;
+    try {
+      const data = await api('/api/profile/' + encodeURIComponent(name));
+      if (page === 'profile' && profileName === name && profileGeneration === generation) renderProfile(data);
+    } catch { /* Preserve the last successful profile while offline. */ }
+    finally { refreshingPublicProfile = false; }
+  }
+  setInterval(refreshPublicProfile, 30000);
+  window.addEventListener('focus', refreshPublicProfile);
+
   let profileShelf = 'watching';
   function renderProfile(data) {
     const host = get('profile-view');
@@ -2239,12 +2264,14 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       const entries = key === 'ratings' ? rated : data.entries.filter(entry => entry.state === key);
       const caption = sections.find(([name]) => name === key)[1];
       if (entries.length) library.replaceChildren(row(caption, entries.map(entry => entry.item),
-        { resume: info.name === account && key === 'watching', manage: info.name === account && key !== 'ratings',
+        { resume: info.name === account && key === 'watching', landscape: key === 'watching', manage: info.name === account && key !== 'ratings',
+          viewingEntries: ['watching','watched'].includes(key) ? new Map(entries.map(entry => [entry.key, entry])) : undefined,
           ratings: key === 'ratings' ? new Map(entries.map(entry => [entry.key, reactionLabels[reaction(entry.rating)]])) : undefined }));
       else library.replaceChildren(el('p', key === 'watching' ? 'No titles in progress.' : 'Nothing saved here yet.', 'quiet'));
     }
     for (const [key, label] of sections) {
-      const control = button(label, () => display(key));
+      const count = key === 'ratings' ? rated.length : data.entries.filter(entry => entry.state === key).length;
+      const control = button(label + ' (' + count + ')', () => display(key));
       control.dataset.shelf = key;
       tabs.append(control);
     }
@@ -2339,6 +2366,13 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       lastSave.delete(key);
       if (!pendingPlayback && owner === account) pendingPlayback = { owner, key, ...payload };
     });
+  }
+
+  function opened(item) {
+    if (!account || !item) return;
+    const saved = entryFor(item);
+    if (saved?.state === 'watched' || (saved?.state === 'watching' && (saved.item.episode || []).join('/') === (item.episode || []).join('/'))) return;
+    saveEntry(item, { opened: true, stamp: Date.now() }).catch(() => {});
   }
 
   function progress(item, position, duration, status) {
@@ -2499,5 +2533,5 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       if (!get('title-dialog').open) openTitle({ ...detail, officialOnly: page === 'anime' || isAnimeTitle(detail) });
     }).catch(() => { get('home-status').textContent = 'This title link couldn’t load.'; });
   }
-  return { onAccount, progress, prepareEpisode, flushPlayback, renderPlayerEpisodes, renderAnimeSources, resolveWatch, watchPosition, subtitles: () => mine?.profile.subtitles || '' };
+  return { onAccount, progress, opened, prepareEpisode, flushPlayback, renderPlayerEpisodes, renderAnimeSources, resolveWatch, watchPosition, subtitles: () => mine?.profile.subtitles || '' };
 }

@@ -89,7 +89,7 @@ function getLists(sql, name, isOwner) {
   return sql.exec('SELECT title_key, item, state, rating, position, duration, changed FROM larp_log WHERE name = ? ORDER BY changed DESC LIMIT 500', name)
     .toArray().filter(row => isOwner || row.state || row.rating).map(row => {
       const entry = { key: row.title_key, item: JSON.parse(row.item), state: row.state, rating: row.rating };
-      return isOwner ? { ...entry, position: row.position, duration: row.duration, changed: row.changed } : { ...entry, item: { ...entry.item, episode: [] } };
+      return { ...entry, position: row.position, duration: row.duration, changed: row.changed };
     });
 }
 
@@ -152,8 +152,23 @@ export async function profiles(sql, request, viewer) {
     const item = safeMedia(data.item);
     if (!item) return error('Invalid title.');
     const key = item.type + ':' + (item.tmdb || item.id);
-    const previous = sql.exec('SELECT state, rating, position, duration, item FROM larp_log WHERE name = ? AND title_key = ?', viewer, key).toArray()[0];
+    const previous = sql.exec('SELECT state, rating, position, duration, item, changed FROM larp_log WHERE name = ? AND title_key = ?', viewer, key).toArray()[0];
     if (data.wantOnly === true && previous?.state && previous.state !== 'want') return view(sql, viewer, viewer);
+    if (data.opened === true) {
+      if (item.type === 'tv' && item.episode.length !== 2) return error('Choose an episode first.');
+      const stamp = Math.min(now, Math.trunc(number(data.stamp))) || now;
+      const manual = sql.exec('SELECT stamp FROM larp_library_action WHERE name = ? AND title_key = ?', viewer, key).toArray()[0];
+      if ((manual && stamp <= manual.stamp) || (previous && stamp < previous.changed) || previous?.state === 'watched') return view(sql, viewer, viewer);
+      const before = previous && JSON.parse(previous.item);
+      const sameEpisode = before && JSON.stringify(before.episode || []) === JSON.stringify(item.episode);
+      if (previous?.state === 'watching' && sameEpisode) return view(sql, viewer, viewer);
+      if (!previous && sql.exec('SELECT count(*) AS total FROM larp_log WHERE name = ? AND (state IS NOT NULL OR rating IS NOT NULL)', viewer).toArray()[0].total >= 500) return error('Your library is full.', 409);
+      const stored = { ...item, poster: item.poster || before?.poster || null, backdrop: item.backdrop || before?.backdrop || null,
+        genres: item.genres.length ? item.genres : before?.genres || [], officialOnly: item.officialOnly || before?.officialOnly === true };
+      sql.exec('INSERT OR REPLACE INTO larp_log VALUES (?, ?, ?, ?, ?, ?, ?, ?)', viewer, key, JSON.stringify(stored),
+        'watching', previous?.rating ?? null, sameEpisode ? previous.position : 0, sameEpisode ? previous.duration : 0, now);
+      return view(sql, viewer, viewer);
+    }
     if (data.playback === true) {
       if (item.type === 'tv' && item.episode.length !== 2) return error('Choose an episode first.');
       if (!previous && sql.exec('SELECT count(*) AS total FROM larp_log WHERE name = ? AND (state IS NOT NULL OR rating IS NOT NULL)', viewer).toArray()[0].total >= 500) {

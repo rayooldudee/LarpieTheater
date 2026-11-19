@@ -456,6 +456,7 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
 }
 
 function watchProvider(element, provider, resume, startPlaying) {
+  accountReady?.then(() => { if (frame === element) catalog.opened(current); });
   providerLifetime = new AbortController();
   const { signal } = providerLifetime;
   let started = false;
