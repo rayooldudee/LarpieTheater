@@ -2210,6 +2210,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     }
   }
 
+  let publicProfileSignature = '';
   let refreshingPublicProfile = false;
   async function refreshPublicProfile() {
     if (refreshingPublicProfile || document.hidden || page !== 'profile' || !profileName || profileName === account) return;
@@ -2217,7 +2218,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     refreshingPublicProfile = true;
     try {
       const data = await api('/api/profile/' + encodeURIComponent(name));
-      if (page === 'profile' && profileName === name && profileGeneration === generation) renderProfile(data);
+      if (page === 'profile' && profileName === name && profileGeneration === generation && JSON.stringify(data) !== publicProfileSignature) renderProfile(data);
     } catch { /* Preserve the last successful profile while offline. */ }
     finally { refreshingPublicProfile = false; }
   }
@@ -2226,6 +2227,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
 
   let profileShelf = 'watching';
   function renderProfile(data) {
+    publicProfileSignature = JSON.stringify(data);
     const host = get('profile-view');
     const info = data.profile;
     const banner = info.banner ? img(info.banner) : el('div');
