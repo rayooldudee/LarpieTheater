@@ -265,3 +265,16 @@ footer{border-color:var(--line)}
 @media(min-width:761px) and (max-width:1024px){
  .feature-screen,.feature-nav{height:390px}
 }
+/* Full-width touch lineup; avoid the retired thumbnail nav's width constraint. */
+@media(max-width:760px){
+ .feature-nav{width:100%;max-width:none;align-self:stretch}
+ .program-heading{align-items:center;padding-block:16px 12px}
+ .program-heading h2{font-size:clamp(1.35rem,5.6vw,1.8rem);text-wrap:balance}
+ .program-heading-right time,.program-rule{display:none}
+ #hero-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #hero-actions:has(#hero-play[hidden]){grid-template-columns:minmax(0,1fr)}
+ #hero-actions :is(.hero-watch,#hero-details){justify-content:center;padding-inline:8px;font-size:.88rem}
+ #seasonal-jump{grid-column:1/-1;padding:7px 0 2px;min-height:36px}
+ .feature-screen{background:#172343}
+ .feature-foot{flex-wrap:wrap}
+}
