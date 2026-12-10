@@ -3,18 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#151922">
+<meta name="theme-color" content="#101521">
 <title>Larpie Theater</title>
 <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
 <link rel="alternate icon" href="/brand/favicon.ico">
 <link rel="apple-touch-icon" href="/brand/app-icon.png">
 <link rel="manifest" href="/app.webmanifest">
-<link rel="stylesheet" href="/style.css?v=theater-watch-10">
-<link rel="stylesheet" href="/cinema.css?v=theater-watch-10">
-<link rel="stylesheet" href="/social.css?v=theater-watch-10">
-<link rel="stylesheet" href="/watch-page.css?v=theater-watch-10">
-<script type="module" src="/app.js?v=theater-watch-10"></script>
-<script type="module" src="/install.js?v=theater-watch-10"></script>
+<link rel="stylesheet" href="/style.css?v=screening-room-1">
+<link rel="stylesheet" href="/cinema.css?v=screening-room-1">
+<link rel="stylesheet" href="/social.css?v=screening-room-1">
+<link rel="stylesheet" href="/watch-page.css?v=screening-room-1">
+<link rel="stylesheet" href="/screening-room.css?v=1">
+<script type="module" src="/app.js?v=screening-room-1"></script>
+<script type="module" src="/install.js?v=screening-room-1"></script>
 </head>
 <body>
 <div id="theater-intro" aria-hidden="true">
@@ -32,7 +33,7 @@
       <button id="header-filters" class="icon-control" type="button" aria-label="Browse with filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16M9 5v4m6 1v4m-6 1v4"/></svg></button>
       <div id="search-suggestions" aria-label="Title suggestions" hidden></div>
     </form>
-    <nav class="primary-nav" aria-label="Browse"><button data-page="movies" aria-label="Movies" title="Movies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg><span>Movies</span></button><button data-page="shows" aria-label="TV" title="TV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg><span>TV</span></button><button data-page="anime" aria-label="Anime" title="Anime"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6L12 2Zm7 14v5m-2.5-2.5h5"/></svg><span>Anime</span></button><button data-page="live" aria-label="Live TV" title="Live TV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h2m2 0v-5h2v5m3 0V9h2v9m3 0V5h2v13"/></svg><span>Live TV</span></button><button data-page="sports" aria-label="Sports" title="Sports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 8 3.8 2.8-1.5 4.5H9.7l-1.5-4.5L12 8Zm0 0V3m3.8 7.8 4.8-1.6m-6.3 6.1 3 4.1m-7.6-4.1-3 4.1m1.5-8.6L3.4 9.2"/></svg><span>Sports</span></button></nav>
+    <nav class="primary-nav" aria-label="Browse"><button data-page="home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg><span>Home</span></button><button data-page="movies" aria-label="Movies" title="Movies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg><span>Movies</span></button><button data-page="shows" aria-label="TV" title="TV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg><span>TV</span></button><button data-page="anime" aria-label="Anime" title="Anime"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6L12 2Zm7 14v5m-2.5-2.5h5"/></svg><span>Anime</span></button><button data-page="live" aria-label="Live TV" title="Live TV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h2m2 0v-5h2v5m3 0V9h2v9m3 0V5h2v13"/></svg><span>Live TV</span></button><button data-page="sports" aria-label="Sports" title="Sports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 8 3.8 2.8-1.5 4.5H9.7l-1.5-4.5L12 8Zm0 0V3m3.8 7.8 4.8-1.6m-6.3 6.1 3 4.1m-7.6-4.1-3 4.1m1.5-8.6L3.4 9.2"/></svg><span>Sports</span></button></nav>
     <div class="account-bar">
       <button id="party-nav" class="header-party" type="button" aria-label="Watch party" title="Watch party"><span>Watch party</span></button>
       <button id="account-name" class="icon-control" aria-label="Open your profile" title="Your profile" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="2.8"/><path d="M6.6 18a5.7 5.7 0 0 1 10.8 0"/></svg></button>
@@ -55,23 +56,32 @@
 <main id="main-content" tabindex="-1">
 <div id="browse-shell">
 <div id="home-view">
+  <div class="program-heading wrap">
+    <div><span class="program-label">Larpie Theater</span><h2>Tonight’s program</h2></div>
+    <div class="program-heading-right"><time id="program-date"></time><span class="program-rule" aria-hidden="true"></span><button type="button" id="program-refresh" aria-label="Refresh featured titles" title="Refresh featured titles">↻</button></div>
+  </div>
   <section class="spotlight" aria-labelledby="hero-title">
-    <picture><source id="hero-mobile" media="(max-width: 640px)"><img id="hero-image" alt="" hidden></picture>
+    <div class="feature-screen"><picture><source id="hero-mobile" media="(max-width: 640px)"><img id="hero-image" alt="" hidden></picture>
     <div class="hero-shade"></div>
-    <div class="wrap spotlight-content">
+    <div class="spotlight-content">
       <div id="hero-info">
         <p class="kicker" id="hero-kicker" hidden></p>
-        <h1 id="hero-title">Larpie Theater</h1>
+        <h1 id="hero-title">Your next favorite.</h1>
         <div id="hero-meta" class="hero-meta"></div>
-        <p id="hero-overview" class="hero-overview"></p>
+        <p id="hero-overview" class="hero-overview">Discover movies, series and anime, or settle in with friends.</p>
         <div id="hero-actions" class="actions" hidden>
           <button id="hero-play" class="primary round-play" aria-label="Watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10-6.5Z" fill="currentColor" stroke="none"/></svg></button>
           <button id="hero-details" class="secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.1"/></svg>See more</button>
           <a id="seasonal-jump" class="seasonal-jump" href="#holiday-feature" hidden>Thanksgiving picks</a>
         </div>
       </div>
-      <div class="feature-nav"><nav id="hero-select" aria-label="Featured titles"></nav><button id="feature-pause" type="button" aria-label="Pause featured rotation" hidden>Ⅱ</button></div>
+      </div>
     </div>
+    <aside class="feature-nav" aria-label="Featured program">
+      <div class="feature-top"><div><span class="program-label">The lineup</span><h3>In the spotlight</h3></div><button id="feature-pause" type="button" aria-label="Pause featured rotation" hidden>Ⅱ</button></div>
+      <nav id="hero-select" aria-label="Featured titles"></nav>
+      <div class="feature-foot"><span id="feature-count" aria-live="off"></span><span>Choose a title to explore</span></div>
+    </aside>
   </section>
 </div>
 <p id="home-status" role="status" class="quiet wrap"></p>
@@ -230,3 +240,4 @@
 </dialog>
 </body>
 </html>
+

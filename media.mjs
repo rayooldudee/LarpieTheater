@@ -73,22 +73,23 @@ export async function media(url, token) {
 
   if (path.length === 1 && path[0] === 'spotlight') {
     const window = { include_adult: 'false', sort_by: 'popularity.desc' };
-    const [films, shows, spotlight] = await Promise.allSettled([
+    const [films, shows, trending] = await Promise.allSettled([
       get('/discover/movie', { ...window, region: 'US', with_release_type: '4|5|6',
         'release_date.gte': isoDate(-35), 'release_date.lte': isoDate() }),
       get('/discover/tv', { ...window, 'air_date.gte': isoDate(-14), 'air_date.lte': isoDate() }),
-      get('/tv/259909')
+      get('/trending/all/week')
     ]);
-    const result = (part, type) => part.status === 'fulfilled' ? clean(part.value.results).map(item => tmdbTitle(item, type)) : [];
-    const movieItems = result(films, 'movie').filter(item => item.backdrop);
-    const tvItems = result(shows, 'tv').filter(item => item.backdrop);
-    const dexter = spotlight.status === 'fulfilled' && spotlight.value;
-    const seasonTwo = isoDate() >= '2026-10-30' && isoDate() <= '2026-12-31';
-    if (dexter?.id && seasonTwo) tvItems.unshift({ ...tmdbTitle(dexter, 'tv'), feature: 'Season 2 now airing' });
-    const blended = Array.from({ length: Math.max(movieItems.length, tvItems.length) }, (_, i) => [tvItems[i], movieItems[i]]).flat().filter(Boolean);
-    if (blended.length < 10) {
-      const backfill = await get('/trending/all/week').catch(() => ({}));
-      blended.push(...mixed(backfill.results).filter(item => item.backdrop));
+    const result = (part, type, feature) => part.status === 'fulfilled'
+      ? clean(part.value.results).map(entry => ({ ...tmdbTitle(entry, type), feature })).filter(item => item.title && item.backdrop && item.releaseDate && item.releaseDate <= isoDate())
+      : [];
+    const movieItems = result(films, 'movie', 'Recent film');
+    const tvItems = result(shows, 'tv', 'Recent TV');
+    const weekly = trending.status === 'fulfilled' ? mixed(trending.value.results).filter(item => item.title && item.backdrop && item.releaseDate && item.releaseDate <= isoDate()).map(item => ({ ...item, feature: 'Trending this week' })) : [];
+    const blend = (a,b) => Array.from({length: Math.max(a.length,b.length)}, (_,i) => [a[i],b[i]]).flat().filter(Boolean);
+    const blended = [...blend(movieItems.slice(0, 4), tvItems.slice(0, 4)), ...weekly, ...blend(movieItems.slice(4), tvItems.slice(4))];
+    if (!blended.length) {
+      if ([films, shows, trending].every(part => part.status === 'rejected')) throw new Error('Featured catalog unavailable.');
+      return {items: []};
     }
     const seen = new Set();
     const picks = blended.filter(item => {
@@ -319,15 +320,7 @@ export async function media(url, token) {
     if (path[0] === 'upcoming') {
       const today = isoDate();
       const upcoming = clean(result.results).filter(item => item.release_date > today);
-      const featured = page === 1 && today < '2026-12-18' ? await Promise.allSettled(
-        ['Avengers: Doomsday', 'Dune: Part Three'].map(async title => {
-          const response = await get('/search/multi', { query: title, include_adult: 'false' });
-          const match = clean(response.results).find(item => item.media_type === 'movie' && item.title === title);
-          return match && { ...match, release_date: '2026-12-18' };
-        })
-      ) : [];
-      const priority = featured.flatMap(part => part.status === 'fulfilled' && part.value ? [part.value] : []);
-      items = movies([...priority, ...upcoming.filter(item => !priority.some(entry => entry.id === item.id))]);
+      items = movies(upcoming);
     }
     return { items, more: page < Math.min(500, Number(result.total_pages)) };
   }
@@ -413,3 +406,4 @@ export async function media(url, token) {
   }
   return null;
 }
+

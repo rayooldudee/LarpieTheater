@@ -1,0 +1,9 @@
+# Larpie / Tonight's program
+Original direction: a small private repertory cinema, not an imitation streaming service. Large image-led screening stage plus a compact program list that gives every feature a title, number and visible selection. The logo already combines a ticket, L and play arrow; amber is the projector light, midnight blue is the theater. Existing approved logo assets remain untouched.
+Tokens: midnight #0c111c, ink #172343, surface #151d2b, border #2c394b, warm paper #fff3de, amber #ffc06e, muted #b5bccb. Existing DM Sans/Bricolage Grotesque fonts. Art from the current metadata service, no downloaded reference branding or assets. 6–10px radii, 44px principal touch controls, responsive gutters 16–56px. Poster captions remain visible, not hover-dependent; program switches with explicitly selected title or opt-in rotation. On mobile use stacked widescreen art and detail, swipeable lineup and horizontal labeled nav; preserve direct tap access. Reduced motion honored. Existing seasonal panels and optional intro remain.
+References: Tubi (genre-aware descriptive featured content), Plex (discover vs. available services, personal library), JustWatch (filtering and accurate availability). Firecrawl extracted page text/branding; not a visual copy. Live Railway baseline inspected in browser on Dec 10, 2026. No reference site UI or brand assets copied.
+
+## Review state
+- Baseline: Railway home page inspected visually; actual GitHub main revision 352d0278de3d43f39580a91e0920bbd7bb449d2e.
+- Local syntax checks, HTML structure check, 18 existing and 4 new Node regression tests passed. Tests use mocked network responses and no production state.
+- Browser layout/interaction verification attempted but Chromium binary is missing in the available executor. Desktop/mobile visual verification, active Railway upstream linkage, real metadata and open-film playback, party synchronization, and authenticated workflows remain pre-release checks.
