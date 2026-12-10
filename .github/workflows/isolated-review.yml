@@ -1,0 +1,33 @@
+name: Isolated Larpie design review
+on:
+  push:
+    branches:
+      - review/screening-room-browser-dec2026
+permissions:
+  contents: read
+jobs:
+  fixture-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned browser test dependency
+        run: |
+          python -m pip install playwright==1.62.0
+          if ! command -v google-chrome && ! command -v google-chrome-stable; then
+            python -m playwright install chromium --with-deps
+          fi
+      - name: Source tests
+        run: node --test tests/*.test.mjs
+      - name: Browser smoke and captures
+        run: python tests/browser-smoke.py
+      - name: Upload isolated fixture screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: larpie-review-screenshots
+          path: review-screenshots/
+          retention-days: 7

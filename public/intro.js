@@ -45,12 +45,7 @@ export function initIntro() {
     animate();
     cue();
   };
-  let seen = false;
-  try {
-    seen = sessionStorage.getItem('larpie-intro-seen') === '1';
-    sessionStorage.setItem('larpie-intro-seen', '1');
-  } catch {}
-  if (!seen && !matchMedia('(prefers-reduced-motion: reduce)').matches) animate();
+  // The branded intro remains explicitly replayable, without delaying access on load.
 }
 
 export function initSearchTyping() {
@@ -81,3 +76,4 @@ export function initSearchTyping() {
     }, 55);
   }, 2250);
 }
+

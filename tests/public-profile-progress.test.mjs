@@ -30,9 +30,9 @@ test('private profiles remain private',async()=>{
  assert.equal(res.status,404);assert.equal((await f.read('alice')).profile.name,'alice');
  } finally{f.db.close();}
 });
-test('opening an embedded player moves want to watching without inventing playback',async()=>{
- const f=setup();try {
- await f.post({state:'want'});await f.post({opened:true,stamp:Date.now()+1});
+test('opening an embedded player moves want to watching without inventing playback',async t=>{
+ const f=setup();let now=Date.now();t.mock.method(Date,'now',()=>now);try {
+ await f.post({state:'want'});now+=10;await f.post({opened:true,stamp:now});
  const e=(await f.read('bob')).entries[0];
  assert.equal(e.state,'watching');assert.deepEqual(e.item.episode,[1,2]);assert.equal(e.position,0);assert.equal(e.duration,0);
  assert.equal(f.db.prepare('SELECT count(*) AS n FROM larp_playback').get().n,0);
@@ -62,3 +62,4 @@ test('unauthenticated writes remain rejected',async()=>{
  assert.equal(res.status,401);assert.equal((await f.read('bob')).entries.length,0);
  } finally{f.db.close();}
 });
+

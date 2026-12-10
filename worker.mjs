@@ -6,7 +6,6 @@ import { parseWatchPath } from './public/watch-route.js';
 export { Accounts } from './accounts.mjs';
 export { Room } from './room.mjs';
 
-const feedOrigins = ['https://vidsrc.sh', 'https://vidsrc2.ru', 'https://vidsrc.ir'];
 const tmdbOrigin = 'https://api.themoviedb.org/3';
 const feeds = { movies: 'movies', shows: 'tvshows', episodes: 'episodes' };
 
@@ -14,26 +13,6 @@ async function getJson(url, headers, timeout = 9000) {
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(timeout) });
   if (!response.ok) throw new Error('Upstream returned ' + response.status);
   return response.json();
-}
-
-async function latest(feed, page) {
-  const path = '/' + feeds[feed] + '/latest/page-' + page + '.json';
-  const read = async origin => {
-    const data = await getJson(origin + path, { Accept: 'application/json' }, 4000);
-    if (!Array.isArray(data.result)) throw new Error('Invalid upstream feed');
-    return data;
-  };
-  const data = await Promise.any(feedOrigins.map(read));
-  const items = data.result.flatMap(entry => {
-    const type = feed === 'movies' ? 'movie' : 'tv';
-    const id = /^tt\d+$/.test(entry.imdb_id) ? entry.imdb_id : String(entry.tmdb_id);
-    if (!/^(tt)?\d+$/.test(id)) return [];
-    const episode = feed === 'episodes' ? [Number(entry.season), Number(entry.episode)] : [];
-    if (episode.some(value => !Number.isInteger(value) || value < 0)) return [];
-    const title = entry.show_title || entry.title || 'Untitled';
-    return [{ title, type, id, episode, quality: entry.quality, tmdb: /^\d+$/.test(entry.tmdb_id) ? String(entry.tmdb_id) : null }];
-  });
-  return { items, more: page < Number(data.pages) };
 }
 
 function dateDaysAgo(days) {
@@ -63,7 +42,7 @@ async function latestFromTmdb(feed, page, token) {
   }
 
   const data = await getJson(tmdbOrigin + '/discover/' + type + '?' + params, headers);
-  const entries = data.results.filter(entry => !entry.adult && Number.isSafeInteger(entry.id));
+  const entries = (Array.isArray(data.results) ? data.results : []).filter(entry => !entry.adult && Number.isSafeInteger(entry.id));
   let items;
   if (feed === 'episodes') {
     const lookups = await Promise.allSettled(entries.slice(0, 6).map(async entry => {
@@ -72,14 +51,14 @@ async function latestFromTmdb(feed, page, token) {
       if (!episode || typeof episode.air_date !== 'string' || episode.air_date < weekAgo ||
           episode.air_date > today || !Number.isInteger(episode.season_number) ||
           !Number.isInteger(episode.episode_number)) return null;
-      return tmdbTitle(entry, type, [episode.season_number, episode.episode_number]);
+      return { ...tmdbTitle(entry, type, [episode.season_number, episode.episode_number]), episodeInfo: { season: episode.season_number, number: episode.episode_number, date: episode.air_date, title: episode.name, still: episode.still_path } };
     }));
     if (lookups.length && lookups.every(result => result.status === 'rejected')) {
       throw new Error('TMDB episode details unavailable');
     }
-    items = lookups.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []);
+    items = lookups.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []).sort((a,b) => b.episodeInfo.date.localeCompare(a.episodeInfo.date));
   } else {
-    items = entries.map(entry => tmdbTitle(entry, type));
+    items = entries.map(entry => tmdbTitle(entry, type)).filter(item => item.releaseDate && item.releaseDate <= today);
   }
   return { items, more: page < Math.min(Number(data.total_pages), 500), source: 'tmdb' };
 }
@@ -327,20 +306,17 @@ export default {
       const query = (url.searchParams.get('q') || '').trim().slice(0, 120);
       const feed = url.searchParams.get('feed') || 'movies';
       const page = Number(url.searchParams.get('page') || '1');
-      if (!Object.hasOwn(feeds, feed) || !Number.isInteger(page) || page < 1 || page > (query ? 500 : 2500)) {
+      if (!Object.hasOwn(feeds, feed) || !Number.isInteger(page) || page < 1 || page > 500) {
         return json({ error: 'Invalid catalog request.' }, 400);
       }
-      if (query && !env.TMDB_READ_TOKEN) return json({ error: 'Search requires a TMDB token.' }, 503);
+      if (!env.TMDB_READ_TOKEN) return json({ error: 'The media catalog is not configured.' }, 503);
       try {
         if (query) return json(await search(query, page, env.TMDB_READ_TOKEN));
-        const cacheKey = new Request(url.origin + '/api/titles?feed=' + feed + '&page=' + page);
+        const cacheKey = new Request(url.origin + '/api/titles?feed=' + feed + '&page=' + page + '&catalog=tmdb-1');
         const cache = globalThis.caches?.default;
         const cached = await cache?.match(cacheKey);
         if (cached) return json(await cached.json());
-        const data = await latest(feed, page).catch(error => {
-          if (!env.TMDB_READ_TOKEN) throw error;
-          return latestFromTmdb(feed, page, env.TMDB_READ_TOKEN);
-        });
+        const data = await latestFromTmdb(feed, page, env.TMDB_READ_TOKEN);
         if (cache && ctx) ctx.waitUntil(cache.put(cacheKey, Response.json(data, {
           headers: { 'Cache-Control': 'public, max-age=120' }
         })).catch(() => {}));
@@ -369,3 +345,4 @@ export default {
     return secured;
   }
 };
+
