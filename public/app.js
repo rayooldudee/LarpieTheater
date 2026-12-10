@@ -1,14 +1,14 @@
 import { initIntro, initSearchTyping } from './intro.js';
 import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
-import { Voice } from './voice.js?v=theater-watch-10';
-import { theater } from './theater.js?v=theater-watch-10';
-import { openFilmCredit, openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=theater-watch-10';
-import { mountNativeControls } from './player-controls.js?v=theater-watch-10';
-import { initAccountSecurity } from './account-security.js?v=theater-watch-10';
+import { Voice } from './voice.js?v=screening-room-3';
+import { theater } from './theater.js?v=screening-room-3';
+import { openFilmCredit, openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=screening-room-3';
+import { mountNativeControls } from './player-controls.js?v=screening-room-3';
+import { initAccountSecurity } from './account-security.js?v=screening-room-3';
 
-import { providerAudioModes, providerSources, providerUrl, parseProviderEvent } from './provider-sources.js?v=theater-watch-10';
-import { parseWatchPath, watchPath } from './watch-route.js?v=theater-watch-10';
+import { providerAudioModes, providerSources, providerUrl, parseProviderEvent } from './provider-sources.js?v=screening-room-3';
+import { parseWatchPath, watchPath } from './watch-route.js?v=screening-room-3';
 
 const get = id => document.getElementById(id);
 const screen = get('screen');
@@ -367,7 +367,7 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
   get('native-speed').hidden = !source || Boolean(roomId);
   const provider = providerChoices[selectedProvider];
   get('player-help').hidden = !official && !provider;
-  get('next-source').hidden = providerChoices.length < 2;
+  get('next-source').hidden = source ? openFilmSources(item).length < 2 : providerChoices.length < 2;
   get('retry-player').hidden = !source && !official && !provider;
   catalog.renderAnimeSources(item);
   const resume = roomId && shared?.media ? positionAt() : item.start || 0;
@@ -663,7 +663,18 @@ get('provider-audio').onchange = () => {
   get('server').replaceChildren(...choices.map((source, index) => new Option(source.label, index)));
   switchProvider(Math.max(0, choices.findIndex(source => source.id === previousId)));
 };
-get('next-source').onclick = () => switchProvider((selectedProvider + 1) % providerChoices.length, { startPlaying: true });
+get('next-source').onclick = () => {
+  if (!current) return;
+  const sources = openFilmSources(current);
+  if (sources.length > 1) {
+    current.start = saveCurrentPlayback(true) ?? current.start;
+    nativeSource = (nativeSource + 1) % sources.length;
+    get('server').value = String(nativeSource);
+    mountFrame({ startPlaying: true });
+  } else if (providerChoices.length > 1) {
+    switchProvider((selectedProvider + 1) % providerChoices.length, { startPlaying: true });
+  }
+};
 get('retry-player').onclick = () => {
   if (!current) return;
   current.start = saveCurrentPlayback(true) ?? current.start;
@@ -1225,3 +1236,4 @@ accountReady = api('/api/auth/session').then(async result => {
   get('home-status').textContent = 'Account service unavailable. Refresh to retry.';
 });
 if (initialRoute && !invitePattern.test(inviteCode)) openWatchRoute(initialRoute);
+
