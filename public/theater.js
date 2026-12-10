@@ -1,8 +1,8 @@
 import { icon } from './icons.js';
 import { initProfileCrop, profileCrops } from './crop.js';
-import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=screening-room-2';
-import { providerTitleId } from './provider-sources.js?v=screening-room-2';
-import { parseWatchPath } from './watch-route.js?v=screening-room-2';
+import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=screening-room-3';
+import { providerTitleId } from './provider-sources.js?v=screening-room-3';
+import { parseWatchPath } from './watch-route.js?v=screening-room-3';
 
 const get = id => document.getElementById(id);
 const paths = { home: '/', movies: '/movies', shows: '/tv', anime: '/anime', live: '/live-tv', sports: '/sports', following: '/following' };
@@ -1334,8 +1334,12 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     get('home-view').hidden = !landing;
     document.body.dataset.page = page;
     document.body.classList.toggle('has-spotlight', landing);
-    if (landing && visibleFeatures().length && !visibleFeatures().includes(selectedHero)) setHero(visibleFeatures()[0]);
-    else if (landing && featured.length && !visibleFeatures().length) emptyFeature();
+    if (landing && visibleFeatures().length) {
+      const items = visibleFeatures();
+      const selected = items.includes(selectedHero) ? selectedHero : items[0];
+      const lineup = get('hero-select');
+      if (selected !== selectedHero || lineup.children.length !== items.length) setHero(selected);
+    } else if (landing && featured.length && !visibleFeatures().length) emptyFeature();
     get('feature-pause').hidden = visibleFeatures().length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches;
     
     get('browse-view').hidden = page === 'profile';
