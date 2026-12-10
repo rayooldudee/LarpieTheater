@@ -247,3 +247,21 @@ footer{border-color:var(--line)}
  .feature-screen,.feature-nav{height:390px}
 }
 
+
+/* Review refinements based on the first fixture capture. */
+.feature-nav{align-items:stretch}
+.feature-top{justify-content:space-between}
+.feature-foot{width:100%}
+#hero-select button[aria-pressed=true],#hero-select button[aria-pressed=true]:has(img){color:var(--text)}
+#hero-select button[aria-pressed=true] .lineup-copy strong{color:#ffcc8e}
+.program-heading h2{margin:0;border-left:3px solid var(--accent);padding-left:13px}
+@media(min-width:761px){
+ .feature-screen,.feature-nav{height:clamp(345px,28vw,455px)}
+ .program-heading{align-items:center;padding-block:14px 12px}
+ .quick-link{min-height:62px}
+ .content{padding-top:19px}
+ #genre-shelf:not([hidden]){margin-bottom:14px}
+}
+@media(min-width:761px) and (max-width:1024px){
+ .feature-screen,.feature-nav{height:390px}
+}

@@ -62,7 +62,7 @@ with sync_playwright() as pw:
     for project,port,width,height in [('review',8892,1440,900),('review',8892,1280,800),('review',8892,1024,768),('review',8892,768,1024),('review',8892,390,844),('review',8892,320,780)]:
         ctx=browser.new_context(viewport={'width':width,'height':height},device_scale_factor=1,reduced_motion='reduce',service_workers='block')
         ctx.route('**/*',interceptor)
-        p=ctx.new_page();errors=[];p.on('pageerror',lambda err:errors.append(str(err)))
+        p=ctx.new_page();p.set_default_timeout(8000);errors=[];p.on('pageerror',lambda err:errors.append(str(err)))
         p.goto(f'http://127.0.0.1:{port}/')
         p.locator('#hero-select button').first.wait_for(timeout=10000)
         p.wait_for_timeout(400)
@@ -90,6 +90,7 @@ with sync_playwright() as pw:
             p.locator('[data-page=home]').click()
             assert p.url.endswith('/')
             assert p.locator('#hero-title').inner_text()=='The Midnight Express'
+            assert p.locator('#hero-select button').count()==8
             assert p.locator('#genre-shelf').is_visible()
             assert p.locator('#genre-shelf .genre').count()>10
             assert p.locator('#quick-library').is_visible()
@@ -97,6 +98,8 @@ with sync_playwright() as pw:
             assert p.locator('.media-tile>.tile-caption').first.is_visible()
             if width in (1440,390):
                 p.locator('#hero-select button').first.click()
+                assert p.locator('#hero-title').inner_text()=='Big Buck Bunny'
+                assert p.locator('#hero-play').is_visible()
                 p.locator('#hero-details').click()
                 p.locator('#title-dialog').wait_for(state='visible')
                 p.wait_for_timeout(100)
