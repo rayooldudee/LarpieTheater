@@ -9,13 +9,13 @@
 <link rel="alternate icon" href="/brand/favicon.ico">
 <link rel="apple-touch-icon" href="/brand/app-icon.png">
 <link rel="manifest" href="/app.webmanifest">
-<link rel="stylesheet" href="/style.css?v=screening-room-1">
-<link rel="stylesheet" href="/cinema.css?v=screening-room-1">
-<link rel="stylesheet" href="/social.css?v=screening-room-1">
-<link rel="stylesheet" href="/watch-page.css?v=screening-room-1">
-<link rel="stylesheet" href="/screening-room.css?v=1">
-<script type="module" src="/app.js?v=screening-room-1"></script>
-<script type="module" src="/install.js?v=screening-room-1"></script>
+<link rel="stylesheet" href="/style.css?v=screening-room-2">
+<link rel="stylesheet" href="/cinema.css?v=screening-room-2">
+<link rel="stylesheet" href="/social.css?v=screening-room-2">
+<link rel="stylesheet" href="/watch-page.css?v=screening-room-2">
+<link rel="stylesheet" href="/screening-room.css?v=2">
+<script type="module" src="/app.js?v=screening-room-2"></script>
+<script type="module" src="/install.js?v=screening-room-2"></script>
 </head>
 <body>
 <div id="theater-intro" aria-hidden="true">
@@ -83,10 +83,16 @@
       <div class="feature-foot"><span id="feature-count" aria-live="off"></span><span>Choose a title to explore</span></div>
     </aside>
   </section>
+  <nav class="quick-access wrap" aria-label="Quick access">
+    <button id="quick-library" class="quick-link" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span><strong>My watchlist</strong><small>Return to what you saved</small></span><span aria-hidden="true">›</span></button>
+    <button id="quick-open-films" class="quick-link" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 8 6 4-6 4z"/></svg><span><strong>Open films</strong><small>Watch in the screening room</small></span><span aria-hidden="true">›</span></button>
+    <button id="quick-party" class="quick-link" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m1-7a5 5 0 0 1 5 5v2M16 5a3 3 0 0 1 0 6"/></svg><span><strong>Watch together</strong><small>Invite friends to a party</small></span><span aria-hidden="true">›</span></button>
+  </nav>
 </div>
 <p id="home-status" role="status" class="quiet wrap"></p>
 <div class="wrap content">
 <div id="browse-view">
+  <div id="genre-shelf" hidden></div>
   <div id="dynamic-sections"></div>
   <div id="holiday-feature" tabindex="-1" hidden></div>
   <div id="discover-layout">
@@ -105,7 +111,6 @@
   </section>
   </div>
   <div id="home-collections" hidden></div>
-  <div id="genre-shelf"></div>
 </div>
 <section id="profile-view" hidden aria-label="Profile"></section>
 <footer><img src="/brand/larpie-theater-on-dark.svg" alt="Larpie Theater" width="140"><p>Movie and TV data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Where-to-watch data from JustWatch.</p></footer>

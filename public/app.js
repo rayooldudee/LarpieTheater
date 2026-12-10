@@ -1,14 +1,14 @@
 import { initIntro, initSearchTyping } from './intro.js';
 import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
-import { Voice } from './voice.js?v=screening-room-1';
-import { theater } from './theater.js?v=screening-room-1';
-import { openFilmCredit, openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=screening-room-1';
-import { mountNativeControls } from './player-controls.js?v=screening-room-1';
-import { initAccountSecurity } from './account-security.js?v=screening-room-1';
+import { Voice } from './voice.js?v=screening-room-2';
+import { theater } from './theater.js?v=screening-room-2';
+import { openFilmCredit, openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=screening-room-2';
+import { mountNativeControls } from './player-controls.js?v=screening-room-2';
+import { initAccountSecurity } from './account-security.js?v=screening-room-2';
 
-import { providerAudioModes, providerSources, providerUrl, parseProviderEvent } from './provider-sources.js?v=screening-room-1';
-import { parseWatchPath, watchPath } from './watch-route.js?v=screening-room-1';
+import { providerAudioModes, providerSources, providerUrl, parseProviderEvent } from './provider-sources.js?v=screening-room-2';
+import { parseWatchPath, watchPath } from './watch-route.js?v=screening-room-2';
 
 const get = id => document.getElementById(id);
 const screen = get('screen');

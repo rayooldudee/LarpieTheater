@@ -1,8 +1,8 @@
 import { icon } from './icons.js';
 import { initProfileCrop, profileCrops } from './crop.js';
-import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=screening-room-1';
-import { providerTitleId } from './provider-sources.js?v=screening-room-1';
-import { parseWatchPath } from './watch-route.js?v=screening-room-1';
+import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=screening-room-2';
+import { providerTitleId } from './provider-sources.js?v=screening-room-2';
+import { parseWatchPath } from './watch-route.js?v=screening-room-2';
 
 const get = id => document.getElementById(id);
 const paths = { home: '/', movies: '/movies', shows: '/tv', anime: '/anime', live: '/live-tv', sports: '/sports', following: '/following' };
@@ -592,7 +592,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
   }
   function genreSection() {
     const section = el('section');
-    section.append(el('h2', 'Genres'));
+    section.append(el('h2', 'Explore by genre'));
     const strip = el('div', null, 'genre-strip quiet');
     strip.append(...genres.map(entry => {
       const control = button('', () => pickGenre(entry), 'genre');
@@ -676,17 +676,30 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     return wrapper;
   }
 
+  get('quick-library').onclick = () => requireAccount(() => {
+    profileShelf = 'want';
+    return showProfile(account);
+  });
+  get('quick-party').onclick = () => get('party-nav').click();
+  get('quick-open-films').onclick = () => {
+    const section = document.getElementById('licensed-film-shelf');
+    if (section) { section.scrollIntoView({block:'start'}); section.querySelector('button')?.focus({preventScroll:true}); }
+    else navigate('movies');
+  };
+
   function renderHome() {
     const host = get('dynamic-sections');
     host.replaceChildren();
     const resume = mine?.entries.filter(entry => entry.state === 'watching' && (entry.duration > 0 || entry.position > 0 || entry.item.episode?.length)).slice(0, 15) || [];
     if (resume.length) host.append(row('Continue watching', resume.map(entry => entry.item), { resume: true }));
+    const saved = mine?.entries.filter(entry => entry.state === 'want' && (page === 'home' || entry.item.type === (page === 'shows' ? 'tv' : 'movie'))).slice(0,15) || [];
+    if (saved.length) host.append(row('Your watchlist', saved.map(entry => entry.item), { viewAll: () => { profileShelf = 'want'; showProfile(account); } }));
     const television = page === 'shows';
     const type = television ? 'tv' : 'movie';
     const picks = recommendations?.filter(item => page === 'home' || item.type === type).slice(0, 24);
     if (picks?.length) host.append(row('Picked for you', picks));
     const catalogPage = television ? 'shows' : 'movies';
-    const used = new Set([...resume.map(entry => keyOf(entry.item)), ...(picks || []).map(keyOf)]);
+    const used = new Set([...resume.map(entry => keyOf(entry.item)), ...saved.map(entry => keyOf(entry.item)), ...(picks || []).map(keyOf)]);
     const addShelf = (heading, options) => {
       const slot = el('div');
       const state = el('p', 'Loading ' + heading.toLowerCase() + '…', 'quiet');
@@ -735,8 +748,13 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       readAnime('/api/titles?feed=shows').then(data => populateShows(data.items.filter(item => !used.has(keyOf(item)))))
         .catch(() => populateShows([]));
     }
-    if (!television) host.append(row('Open films', openMovies, { landscape: true }));
+    if (!television) {
+      const films = row('Open films', openMovies, { landscape: true, description: 'Openly licensed films you can play directly in Larpie.' });
+      films.id = 'licensed-film-shelf';
+      host.append(films);
+    }
     if (!get('genre-shelf').hasChildNodes()) get('genre-shelf').append(genreSection());
+    get('quick-open-films').hidden = television;
   }
 
   async function loadRecommendations() {
@@ -1333,7 +1351,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     if (page === 'profile') return;
     const dynamic = get('dynamic-sections');
     dynamic.replaceChildren();
-    get('genre-shelf').hidden = page !== 'home' || Boolean(query);
+    get('genre-shelf').hidden = !landing;
     get('home-collections').hidden = page !== 'home' || Boolean(query);
     const showHoliday = landing && page !== 'shows' && Boolean(holidayInfo);
     get('holiday-feature').hidden = !showHoliday;

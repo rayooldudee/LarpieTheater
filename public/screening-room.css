@@ -202,3 +202,48 @@ footer{border-color:var(--line)}
   .mast-inner .brand{width:95px}
   .account-bar{gap:0}
 }
+
+/* Program shortcuts and compact genre navigation */
+.quick-access{max-width:1920px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding-block:14px 0}
+.quick-link{display:flex;align-items:center;text-align:left;gap:12px;min-width:0;min-height:68px;padding:10px 13px;background:#111a29;border:1px solid #303d50;border-radius:8px}
+.quick-link:hover{background:#192538;border-color:#b08351}
+.quick-link>svg{width:22px;height:22px;color:var(--accent);flex:0 0 auto}
+.quick-link>span:nth-child(2){display:grid;min-width:0;gap:2px;flex:1}
+.quick-link strong{font-weight:700;font-size:.91rem;color:var(--text)}
+.quick-link small{color:var(--muted);font-size:.77rem}
+.quick-link>span:last-child{font-size:1.45rem;color:var(--accent);flex:none}
+#genre-shelf:not([hidden]){margin-bottom:22px;scroll-margin-top:calc(var(--nav-height) + 16px)}
+#genre-shelf section{display:flex;align-items:center;margin:0;gap:16px;min-width:0}
+#genre-shelf h2{font-size:.85rem;white-space:nowrap;color:var(--muted);letter-spacing:0;font-family:"DM Sans",sans-serif}
+#genre-shelf .genre-strip{flex:1;min-width:0;display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;margin:0;padding:4px 0;gap:8px}
+#genre-shelf .genre{flex:0 0 auto;min-height:44px;white-space:nowrap;background:#121b29;border-color:#303d50;color:var(--text);padding-inline:12px}
+#genre-shelf .genre:hover{border-color:var(--accent)}
+#licensed-film-shelf{scroll-margin-top:calc(var(--nav-height) + 12px)}
+@media(max-width:760px){
+ .quick-access{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-block-start:10px}
+ .quick-link{flex-direction:column;text-align:center;justify-content:center;padding:7px 4px;gap:6px;min-height:76px}
+ .quick-link strong{font-size:.77rem;line-height:1.15}
+ .quick-link small,.quick-link>span:last-child{display:none}
+ .quick-link>svg{width:19px;height:19px}
+ #genre-shelf section{display:grid;gap:5px}
+ #genre-shelf h2{font-size:.85rem}
+ #genre-shelf .genre-strip{width:100%}
+ .rail-heading h2{min-width:0}
+}
+.quick-access:has(#quick-open-films[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* Fit connection to the content shelves into the first desktop viewport. */
+@media(min-width:761px){
+ .feature-screen,.feature-nav{height:clamp(350px,32vw,510px);min-height:0}
+ #hero-select{max-height:none}
+ .program-heading{padding-block:20px 14px}
+ .spotlight-content{padding:clamp(24px,3.3vw,48px)}
+ .feature-top{padding-bottom:8px}
+ .feature-foot{padding-top:8px}
+}
+@media(min-width:761px) and (max-width:1024px){
+ #hero-title{font-size:clamp(2.1rem,4.5vw,3.7rem)}
+ .feature-nav{padding:10px}
+ .feature-screen,.feature-nav{height:390px}
+}
+
