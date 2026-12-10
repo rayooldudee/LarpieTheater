@@ -72,6 +72,8 @@ with sync_playwright() as pw:
         if project=='review':
             assert not overflow
             assert p.locator('.mast-inner').evaluate('(e) => e.scrollWidth <= e.clientWidth + 1')
+            if width <= 760:
+                assert abs(p.locator('.feature-nav').bounding_box()['width']-p.locator('.feature-screen').bounding_box()['width']) <= 1, 'mobile lineup must fill the same width as the feature screen'
             assert not errors
             assert p.locator('.primary-nav [data-page=home]').get_attribute('aria-current')=='page'
             assert p.locator('#hero-title').inner_text()=='Big Buck Bunny'
