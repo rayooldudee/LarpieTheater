@@ -22,7 +22,7 @@ test('invalid or absent mappings fail without guessing',()=>{
  assert.equal(selectAnimeMapping(input(99999999,1,1)),null);
  assert.equal(selectAnimeMapping(input(95479,2,-1)),null);
 });
-test('MAL metadata fallback drives all anime providers',async()=>{
+test('MAL metadata fallback resolves identity without granting playback rights',async()=>{
  const original=globalThis.fetch;
  globalThis.fetch=async url=>{
    if(String(url).startsWith('https://api.jikan.moe/v4/anime/51009'))return Response.json({data:{mal_id:51009,title:'Jujutsu Kaisen Season 2',episodes:23}});
@@ -32,10 +32,9 @@ test('MAL metadata fallback drives all anime providers',async()=>{
    const result=await resolveAnimeEpisode(input(95479,2,2,[{season_number:2,episode_count:23}]));
    assert.deepEqual(result.metadata.sources,['MyAnimeList (Jikan)']);
    const item={id:'95479',type:'tv',episode:[2,2],language:'ja',genres:[16],animePlayback:result.mapping};
-   assert.deepEqual(providerAudioModes(item),['sub','dub','hsub']);
-   const sources=providerSources(item,'dub');assert.equal(sources.length,5);
-   assert.ok(sources.every(s=>providerUrl(s).pathname.endsWith('/145064/2/dub')));
-   assert.ok(!sources.some(s=>s.id.startsWith('vid')));
+   assert.equal(result.mapping.anilistId,145064);
+   assert.deepEqual(providerAudioModes(item),[]);
+   assert.deepEqual(providerSources(item,'dub'),[]);
    assert.equal(providerAudioModes({...item,episode:[2,3]}).length,0);
  } finally {globalThis.fetch=original;}
 });

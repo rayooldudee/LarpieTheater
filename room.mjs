@@ -1,4 +1,5 @@
 const capacity = 8;
+const reactionEmoji = new Set(['👍','❤️','😂','🔥']);
 const sessionCheckInterval = 30000;
 const defaultState = { media: null, position: 0, playing: false, at: 0 };
 const randomCode = () => crypto.randomUUID().replaceAll('-', '');
@@ -49,6 +50,7 @@ export class Room {
       CREATE TABLE IF NOT EXISTS room_access (id INTEGER PRIMARY KEY, owner TEXT NOT NULL, invite TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS bans (name TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS message_reactions (message_id INTEGER NOT NULL, name TEXT NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY (message_id, name, emoji));
     `);
   }
 
@@ -68,9 +70,17 @@ export class Room {
     for (const { socket } of members) send(socket, message);
   }
 
+  host(members = this.members()) {
+    return members.find(member => member.playbackHost) || members[0];
+  }
+
+  reactions(id, name) {
+    return this.sql.exec('SELECT emoji, count(*) AS count, max(CASE WHEN name = ? THEN 1 ELSE 0 END) AS mine FROM message_reactions WHERE message_id = ? GROUP BY emoji', name, id).toArray();
+  }
+
   presence(members = this.members()) {
     this.broadcast({
-      type: 'presence', host: members[0]?.id, owner: this.access()?.owner,
+      type: 'presence', host: this.host(members)?.id, owner: this.access()?.owner,
       members: members.map(({ id, name, voice, muted, deaf }) => ({ id, name, voice, muted, deaf: Boolean(deaf) }))
     }, members);
   }
@@ -182,7 +192,7 @@ export class Room {
     };
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(member);
-    const history = this.sql.exec('SELECT name, text, at FROM messages ORDER BY id DESC LIMIT 50').toArray().reverse();
+    const history = this.sql.exec('SELECT id, name, text, at FROM messages ORDER BY id DESC LIMIT 50').toArray().reverse().map(line => ({ ...line, reactions: this.reactions(line.id, user) }));
     send(server, { type: 'welcome', you: member.id, state, history, now: Date.now(), invite: access.invite });
     this.presence();
     if (await this.ctx.storage.getAlarm() === null) {
@@ -214,7 +224,7 @@ export class Room {
     let message;
     try { message = JSON.parse(raw); } catch { return; }
     if (!message || typeof message !== 'object') return;
-    if (!['chat', 'voice', 'signal', 'playback', 'kick', 'rotate', 'heartbeat'].includes(message.type)) return;
+    if (!['chat', 'voice', 'signal', 'playback', 'kick', 'rotate', 'heartbeat', 'reaction', 'host-transfer'].includes(message.type)) return;
 
     const connected = this.members();
     let active;
@@ -234,9 +244,30 @@ export class Room {
       const text = typeof message.text === 'string' ? message.text.trim().slice(0, 500) : '';
       if (!text || now - latest.chatAt < 450) return;
       socket.serializeAttachment({ ...latest, chatAt: now });
-      this.sql.exec('INSERT INTO messages (name, text, at) VALUES (?, ?, ?)', latest.name, text, now);
+      const created = this.sql.exec('INSERT INTO messages (name, text, at) VALUES (?, ?, ?) RETURNING id', latest.name, text, now).toArray()[0];
       this.sql.exec('DELETE FROM messages WHERE id <= (SELECT max(id) - 50 FROM messages)');
-      this.broadcast({ type: 'chat', name: latest.name, text, at: now }, members);
+      this.sql.exec('DELETE FROM message_reactions WHERE message_id NOT IN (SELECT id FROM messages)');
+      this.broadcast({ type: 'chat', id: created.id, name: latest.name, text, at: now, reactions: [] }, members);
+    } else if (message.type === 'reaction') {
+      const id = message.id, emoji = message.emoji;
+      if (!Number.isSafeInteger(id) || id < 1 || !reactionEmoji.has(emoji) || now - (latest.reactionAt || 0) < 250) return;
+      if (!this.sql.exec('SELECT 1 FROM messages WHERE id = ?', id).toArray().length) return;
+      socket.serializeAttachment({ ...latest, reactionAt: now });
+      const exists = this.sql.exec('SELECT 1 FROM message_reactions WHERE message_id = ? AND name = ? AND emoji = ?', id, latest.name, emoji).toArray().length;
+      if (exists) this.sql.exec('DELETE FROM message_reactions WHERE message_id = ? AND name = ? AND emoji = ?', id, latest.name, emoji);
+      else this.sql.exec('INSERT INTO message_reactions VALUES (?, ?, ?)', id, latest.name, emoji);
+      // Individualized counts preserve each user's toggle state.
+      for (const peer of members) send(peer.socket, { type: 'reaction', id, reactions: this.reactions(id, peer.name) });
+    } else if (message.type === 'heartbeat') {
+      if (typeof message.nonce === 'number' && Number.isFinite(message.nonce)) send(socket, { type: 'pong', nonce: message.nonce });
+    } else if (message.type === 'host-transfer' && this.host(members)?.id === latest.id) {
+      const target = members.find(peer => peer.id === message.target);
+      if (!target) return;
+      for (const peer of members) {
+        const attachment = peer.socket.deserializeAttachment();
+        peer.socket.serializeAttachment({ ...attachment, playbackHost: peer.id === target.id });
+      }
+      this.presence();
     } else if (message.type === 'voice') {
       const voice = message.active === true;
       const deaf = voice && message.deaf === true;
@@ -248,7 +279,7 @@ export class Room {
       const target = members.find(peer => peer.id === message.to && peer.voice && peer.id !== latest.id);
       const signal = validSignal(message.signal);
       if (target && signal) send(target.socket, { type: 'signal', from: latest.id, signal });
-    } else if (message.type === 'playback' && members[0]?.id === latest.id) {
+    } else if (message.type === 'playback' && this.host(members)?.id === latest.id) {
       if (now - latest.controlAt < 180) return;
       const media = validMedia(message.media);
       if (!media || !Number.isFinite(message.position)) return;

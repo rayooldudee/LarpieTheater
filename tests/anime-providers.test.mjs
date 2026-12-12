@@ -1,31 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {providerSources,providerAudioModes,providerUrl} from '../public/provider-sources.js';
-const item={id:'30991',type:'tv',episode:[1,2],language:'ja',genres:[16]};
-test('anime defaults to the five anime sources',()=>{
- const sources=providerSources(item);
- assert.deepEqual(sources.map(s=>s.id),['mega-tcdn','tryembed','mega','novus-hd','mega-bcdn']);
- assert.ok(sources.every(s=>providerUrl(s).pathname.endsWith('/1/2/sub')));
-});
-test('sub, dub and hardcoded subs use correct episode and mode',()=>{
- assert.deepEqual(providerAudioModes(item),['sub','dub','hsub']);
- for(const mode of providerAudioModes(item)) {
- const sources=providerSources(item,mode);
- assert.ok(sources.length);
- assert.ok(sources.every(s=>providerUrl(s).pathname.endsWith('/1/2/'+mode)));
+import { providerSources, providerAudioModes, providerTitleId, providerUrl, embedOrigins, parseProviderEvent } from '../public/provider-sources.js';
+const items = [
+  {id:'30991',type:'tv',episode:[1,2],language:'ja',genres:[16]},
+  {id:'30991',type:'tv',episode:[2,1]}, {id:'299534',type:'movie'}, {id:'259909',type:'tv',episode:[2,2]}
+];
+test('metadata and anime mappings cannot authorize a playback source',()=>{
+ for (const item of items) {
+   for (const mode of ['standard','sub','dub','hsub']) assert.deepEqual(providerSources(item, mode), []);
+   assert.deepEqual(providerAudioModes(item), []);
  }
+ assert.deepEqual(embedOrigins, []);
+ assert.throws(() => providerUrl({origin:'https://example.com',path:'/embed'}), /authorized/);
+ assert.equal(parseProviderEvent({}, { event: 'play', currentTime: 12 }), null);
 });
-test('unmapped anime never falls back to movie or TV providers',()=>{
- assert.deepEqual(providerSources({...item,id:'999999'}),[]);
- assert.deepEqual(providerSources({...item,episode:[2,1]}),[]);
- assert.deepEqual(providerSources({...item,episode:[1,27]}),[]);
- assert.deepEqual(providerSources({id:'999999',type:'movie',officialOnly:true}),[]);
-});
-test('ordinary movie and television sources stay available',()=>{
- assert.equal(providerSources({id:'299534',type:'movie'}).length,13);
- assert.equal(providerSources({id:'259909',type:'tv',episode:[2,2]}).length,13);
- assert.deepEqual(providerSources({id:'259909',type:'tv'},'dub'),[]);
-});
-test('known anime mapping is recognized even without browse metadata',()=>{
- assert.ok(providerSources({id:'30991',type:'tv',episode:[1,1]}).every(s=>!s.id.startsWith('vid')));
+test('catalog ID normalization stays compatible with existing routes',()=>{
+  assert.equal(providerTitleId(items[0]), '30991');
+  assert.equal(providerTitleId({id:'tt1254207',tmdb:'10378'}),'10378');
+  assert.equal(providerTitleId({id:'javascript:'}),null);
 });

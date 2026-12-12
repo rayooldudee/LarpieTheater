@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Voice } from '../public/voice.js';
+test('voice transmission requires active channel, explicit unmute and PTT press',()=>{
+ const frames=[];
+ const voice=new Voice(msg=>{frames.push(msg);return true},()=>{});
+ const track={enabled:false,stop(){this.stopped=true}};
+ voice.stream={getAudioTracks:()=>[track],getTracks:()=>[track]};
+ voice.active=true;voice.muted=true;voice.applyControls();
+ assert.equal(track.enabled,false);
+ voice.mute();assert.equal(track.enabled,true);
+ voice.prefer('ptt',true);assert.equal(track.enabled,false);
+ voice.press(true);assert.equal(track.enabled,true);
+ voice.deafen();assert.equal(track.enabled,false);
+ voice.deafen();voice.press(false);assert.equal(track.enabled,false);
+ const count=frames.length;
+ for(let i=0;i<300;i++) voice.prefer('sensitivity',.01+i/10000);
+ assert.equal(frames.length,count,'local sensitivity must not emit network traffic');
+ voice.suspend();assert.equal(track.enabled,false);
+ voice.leave();assert.ok(track.stopped);assert.equal(voice.active,false);
+});
+test('peer mute and deafen preserve independent volume settings',()=>{
+ const voice=new Voice(()=>true,()=>{});
+ const audio={volume:1,muted:false};
+ voice.peers.set('p',{audio});voice.active=true;
+ voice.setPeerVolume('p',37);assert.equal(audio.volume,.37);
+ voice.setPeerMuted('p',true);assert.equal(audio.muted,true);
+ voice.deafen();voice.deafen();assert.equal(audio.muted,true);
+ voice.setPeerMuted('p',false);assert.equal(audio.muted,false);assert.equal(audio.volume,.37);
+});

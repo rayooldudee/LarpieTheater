@@ -52,6 +52,7 @@ let providerChoices = [];
 let providerLifetime;
 let youtubeAPI;
 let releaseYouTube;
+let youtubeSyncPlayer;
 let releaseNativeControls;
 let playbackSnapshot;
 for (const id of ['autoplay', 'auto-next', 'spoiler-mode']) {
@@ -100,6 +101,18 @@ function watchYouTube(element) {
       recordPlayback(status, target.getCurrentTime(), target.getDuration());
     };
     const player = new YT.Player(element, { events: {
+      onReady({ target }) {
+        if (frame !== element) return;
+        youtubeSyncPlayer = target;
+        refreshPlayerControls();
+        if (roomId) {
+          playbackMessage('Synchronizing the official upload. If playback is blocked, use Sync to host.');
+          syncPlayer(true);
+        }
+      },
+      onAutoplayBlocked() {
+        if (frame === element && roomId) playbackMessage('Your browser blocked autoplay. Use Sync to host when ready.');
+      },
       onStateChange({ data, target }) {
         clearInterval(timer);
         if (data === YT.PlayerState.PLAYING) {
@@ -107,7 +120,7 @@ function watchYouTube(element) {
           started = true;
           ended = false;
           emit(target, 'playing');
-          timer = setInterval(() => emit(target, 'playing'), 5000);
+          timer = setInterval(() => emit(target, 'playing'), roomId ? 1500 : 5000);
         } else if (data === YT.PlayerState.PAUSED) emit(target, 'paused');
         else if (data === YT.PlayerState.ENDED) {
           ended = true;
@@ -115,7 +128,11 @@ function watchYouTube(element) {
         }
       },
       onError() {
-        if (frame === element) playbackMessage('The official upload couldn’t play here. Retry or open it on the provider’s site.', true);
+        if (frame === element) {
+          youtubeSyncPlayer = null;
+          refreshPlayerControls();
+          playbackMessage('The official upload couldn’t play here. Retry or open it on the provider’s site.', true);
+        }
       }
     } });
     playbackSnapshot = () => started && !ended
@@ -126,7 +143,7 @@ function watchYouTube(element) {
     if (frame === element) playbackMessage('The video’s playback controls could not connect. Retry or open the official upload below.', true);
   });
 }
-const syncAvailable = () => Boolean(openFilmSources(current).length);
+const syncAvailable = () => Boolean(openFilmSources(current).length || youtubeSyncPlayer);
 let catalog;
 
 function send(message) {
@@ -137,7 +154,25 @@ function send(message) {
   return false;
 }
 
-const voice = new Voice(send, message => { get('voice-status').textContent = message; });
+const speaking = new Set();
+const voice = new Voice(send, message => {
+  get('voice-status').textContent = message;
+}, (id, active, level) => {
+  if (id === 'test') { get('mic-meter').value = level; return; }
+  const member = id === 'self' ? ownId : id;
+  if (!member) return;
+  if (active) speaking.add(member); else speaking.delete(member);
+  for (const node of document.querySelectorAll('[data-member]')) {
+    if (node.dataset.member === member) {
+      node.classList.toggle('speaking', active);
+      const indicator = node.querySelector('.speaking-state');
+      if (indicator) indicator.textContent = active ? 'Speaking' : '';
+    }
+  }
+}, message => {
+  get('voice-connection').textContent = message;
+  get('dock-connection').textContent = message;
+});
 const isHost = () => Boolean(ownId && ownId === hostId);
 const positionAt = () => shared ? shared.position + (shared.playing ? Math.max(0, Date.now() + clockOffset - shared.at) / 1000 : 0) : 0;
 const sameMedia = (a, b) => a?.type === b?.type && a?.id === b?.id &&
@@ -218,6 +253,14 @@ document.querySelectorAll('[data-close]').forEach(button => {
 });
 
 function syncCommand(action) {
+  if (youtubeSyncPlayer) {
+    try {
+      if (action === 'play') youtubeSyncPlayer.playVideo();
+      else if (action === 'pause') youtubeSyncPlayer.pauseVideo();
+      else if (action.startsWith('seek')) youtubeSyncPlayer.seekTo(Number(action.slice(4)), true);
+    } catch { playbackMessage('Synchronization could not reach the official player. Retry or use provider controls.', true); }
+    return;
+  }
   if (!(frame instanceof HTMLVideoElement)) return;
   if (action === 'play') frame.play().catch(() => {});
   else if (action === 'pause') frame.pause();
@@ -244,6 +287,7 @@ function refreshPlayerControls() {
   get('sync').hidden = !roomId || !sync;
   for (const id of ['play-toggle', 'rewind', 'forward']) get(id).hidden = !roomId || !host || !sync;
   get('play-toggle').textContent = shared?.playing ? 'Pause together' : 'Play together';
+  get('stop-room-playback').hidden = !roomId || !host || !sync || !current;
   get('playback-options').hidden = current?.type !== 'tv' || Boolean(roomId);
   get('watch-settings').hidden = !current || (!sync && !officialAnimeEpisode(current) && !providerChoices.length);
 }
@@ -268,7 +312,7 @@ function dismissWatchPage() {
   }
   watchPage.hidden = watch.hidden = true;
   document.body.classList.remove('watch-view');
-  document.title = 'Larpie Theater';
+  document.title = 'Larpie';
 }
 
 function showPlayer(item, options = {}) {
@@ -288,7 +332,7 @@ function showPlayer(item, options = {}) {
   get('watch-episode-label').textContent = item.episode.length
     ? ['Season ' + item.episode[0], 'Episode ' + item.episode[1], official?.title].filter(Boolean).join(' · ')
     : [item.year, 'Movie'].filter(Boolean).join(' · ');
-  if (!roomId) document.title = [item.title, item.episode.length ? 'S' + item.episode[0] + ' E' + item.episode[1] : '', 'Larpie Theater'].filter(Boolean).join(' · ');
+  if (!roomId) document.title = [item.title, item.episode.length ? 'S' + item.episode[0] + ' E' + item.episode[1] : '', 'Larpie'].filter(Boolean).join(' · ');
   const sources = openFilmSources(item);
   const select = get('server');
   if (!options.keepSource || nativeSource >= sources.length) nativeSource = 0;
@@ -340,6 +384,7 @@ function detachFrame() {
   frame = null;
   providerLifetime?.abort();
   providerLifetime = undefined;
+  youtubeSyncPlayer = null;
   releaseYouTube?.();
   releaseYouTube = null;
   releaseNativeControls?.();
@@ -374,7 +419,7 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
   playbackMessage(provider
     ? [fallback ? 'Trying ' + provider.label + '…' : 'Opening ' + provider.label + '…',
       roomId ? 'Each viewer controls playback in their own player.' : 'If playback doesn’t start, try another source.'].join(' ')
-    : roomId && official ? 'This upload plays independently in each browser.' : '');
+    : roomId && official ? 'Waiting for the official player to connect. Availability may differ by region.' : '');
   let next;
   if (source) {
     next = document.createElement('video');
@@ -432,9 +477,7 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
     next.allow += "; camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'";
   } else {
     next = document.createElement('p');
-    next.textContent = isAnimeTitle(item)
-      ? item.animeMappingError || 'No anime episode mapping is available for this title yet.'
-      : 'Larpie has no playback source for this title.';
+    next.textContent = 'This title has no authorized in-app playback source. Explore its provider listings from title details.';
   }
   frame = next;
   observedAt = Date.now();
@@ -600,7 +643,7 @@ async function openWatchRoute(route) {
     get('watch-episode-label').textContent = '';
     playbackMessage('');
     const message = document.createElement('p');
-    message.textContent = 'Larpie has no playback source for this title or episode.';
+    message.textContent = 'No authorized in-app source for this title or episode.';
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.textContent = 'Retry';
@@ -609,7 +652,7 @@ async function openWatchRoute(route) {
     unavailable.className = 'watch-empty';
     unavailable.append(message, retry);
     screen.replaceChildren(unavailable);
-    document.title = 'Playback unavailable · Larpie Theater';
+    document.title = 'Playback unavailable · Larpie';
     return;
   }
   const path = watchPath(item);
@@ -792,6 +835,7 @@ function personName(name) {
 function appendMessage(message) {
   const line = document.createElement('article');
   line.className = 'party-message';
+  if (Number.isSafeInteger(message.id)) line.dataset.messageId = String(message.id);
   const body = document.createElement('div');
   const meta = document.createElement('div');
   const time = document.createElement('time');
@@ -804,12 +848,29 @@ function appendMessage(message) {
   const text = document.createElement('p');
   text.textContent = message.text;
   body.append(meta, text);
+  if (line.dataset.messageId) body.append(reactionControls(message.id, message.reactions || []));
   line.append(avatar(message.name, roomPeople.get(message.name)?.avatar), body);
   const log = get('messages');
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 50;
   log.append(line);
   while (log.childElementCount > 50) log.firstElementChild.remove();
   if (atBottom) log.scrollTop = log.scrollHeight;
+}
+
+function reactionControls(id, reactions) {
+  const row = document.createElement('div');
+  row.className = 'message-reactions';
+  for (const [emoji, name] of [['👍','Like'],['❤️','Love'],['😂','Laugh'],['🔥','Fire']]) {
+    const reaction = reactions.find(entry => entry.emoji === emoji);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-label', name + ' reaction' + (reaction?.count ? ', ' + reaction.count : ''));
+    button.setAttribute('aria-pressed', String(Boolean(reaction?.mine)));
+    button.textContent = emoji + (reaction?.count ? ' ' + reaction.count : '');
+    button.onclick = () => send({ type: 'reaction', id, emoji });
+    row.append(button);
+  }
+  return row;
 }
 
 function iconButton(control, glyph, label) {
@@ -827,6 +888,20 @@ function updateVoiceButtons() {
   iconButton(get('deafen'), voice.deaf ? 'deaf' : 'headphones', voice.deaf ? 'Undeafen' : 'Deafen');
   get('deafen').setAttribute('aria-pressed', String(voice.deaf));
   get('enable-audio').hidden = !voice.active;
+  get('push-to-talk').hidden = !voice.active || !voice.settings.ptt;
+  get('push-to-talk').disabled = voice.muted || voice.deaf || !voice.stream;
+  for (const [id, source] of [['dock-mute','mute'],['dock-deafen','deafen']]) {
+    const target = get(id), main = get(source);
+    target.hidden = main.hidden;
+    target.disabled = main.disabled;
+    target.setAttribute('aria-pressed', main.getAttribute('aria-pressed'));
+    target.setAttribute('aria-label', main.getAttribute('aria-label'));
+    target.title = main.title;
+    target.replaceChildren(...Array.from(main.childNodes).map(node => node.cloneNode(true)));
+  }
+  get('dock-voice').textContent = voice.active ? 'Leave voice' : 'Join voice';
+  get('dock-ptt').hidden = get('push-to-talk').hidden;
+  get('dock-ptt').disabled = get('push-to-talk').disabled;
 }
 
 async function applyRoomState(message) {
@@ -901,6 +976,7 @@ function receive(event) {
     voice.resume();
     updateVoiceButtons();
     get('room-status').textContent = 'Connected';
+    send({ type: 'heartbeat', nonce: performance.now() });
     get('messages').replaceChildren();
     for (const line of message.history) appendMessage(line);
     loadRoomPeople();
@@ -913,13 +989,23 @@ function receive(event) {
     const owner = message.owner === user;
     get('rotate-invite').hidden = !owner;
     get('room-status').textContent = message.members.length + ' online';
+    for (const member of message.members) voice.memberNames.set(member.id, member.name);
+    const previousOpen = get('members').querySelector('details[open]')?.closest('[data-member]')?.dataset.member;
+    const focused = document.activeElement?.closest('#members [data-member]')?.dataset.member;
+    const focusRole = document.activeElement?.dataset.control;
     get('members').replaceChildren(...message.members.map(member => {
       const line = document.createElement('li');
+      line.dataset.member = member.id;
+      line.classList.toggle('speaking', speaking.has(member.id));
       const identity = document.createElement('div');
       identity.append(personName(member.name));
       const state = document.createElement('small');
       state.textContent = member.id === hostId ? 'Host' : member.id === ownId ? 'You' : '';
       if (state.textContent) identity.append(state);
+      const speakingState = document.createElement('small');
+      speakingState.className = 'speaking-state';
+      speakingState.textContent = speaking.has(member.id) ? 'Speaking' : '';
+      identity.append(speakingState);
       const voiceBadge = document.createElement('span');
       voiceBadge.className = member.muted || member.deaf ? 'member-voice muted' : 'member-voice';
       const status = member.deaf ? 'Deafened' : member.muted ? 'Muted' : member.voice ? 'Voice connected' : 'Voice off';
@@ -929,20 +1015,56 @@ function receive(event) {
       if (member.voice) voiceBadge.append(icon(member.deaf ? 'deaf' : member.muted ? 'mute' : 'mic'));
       if (member.deaf) voiceBadge.append(icon('mute'));
       line.append(avatar(member.name, roomPeople.get(member.name)?.avatar), identity, voiceBadge);
-      if (owner && member.name !== user) {
-        const kick = document.createElement('button');
-        kick.type = 'button';
-        kick.className = 'kick';
-        kick.textContent = 'Remove';
-        kick.setAttribute('aria-label', 'Remove ' + member.name + ' from room');
-        kick.onclick = () => {
-          if (confirm('Remove ' + member.name + ' and reset the room invite?')) {
-            send({ type: 'kick', target: member.id });
-          }
-        };
-        line.append(kick);
+      if (member.id !== ownId) {
+        const menu = document.createElement('details');
+        menu.className = 'member-menu';
+        menu.open = previousOpen === member.id;
+        const summary = document.createElement('summary');
+        summary.setAttribute('aria-label', 'Options for ' + member.name);
+        summary.dataset.control = 'options';
+        summary.textContent = '⋯';
+        const panel = document.createElement('div');
+        const preference = voice.peerPreference(member.id);
+        const label = document.createElement('label');
+        label.textContent = 'Volume ' + preference.volume + '%';
+        const slider = document.createElement('input');
+        slider.type = 'range'; slider.min = '0'; slider.max = '100'; slider.value = preference.volume; slider.dataset.control = 'volume';
+        slider.setAttribute('aria-label', member.name + ' volume');
+        slider.oninput = () => { voice.setPeerVolume(member.id, Number(slider.value)); label.firstChild.textContent = 'Volume ' + slider.value + '%'; };
+        label.append(slider);
+        const localMute = document.createElement('button');
+        localMute.type = 'button'; localMute.dataset.control = 'local-mute';
+        localMute.textContent = preference.muted ? 'Unmute locally' : 'Mute locally';
+        localMute.onclick = () => { voice.setPeerMuted(member.id, !preference.muted); localMute.textContent = preference.muted ? 'Unmute locally' : 'Mute locally'; };
+        panel.append(label, localMute);
+        if (isHost()) {
+          const transfer = document.createElement('button');
+          transfer.type = 'button'; transfer.textContent = 'Transfer playback host';
+          transfer.onclick = () => send({ type: 'host-transfer', target: member.id });
+          panel.append(transfer);
+        }
+        if (owner && member.name !== user) {
+          const kick = document.createElement('button');
+          kick.type = 'button'; kick.className = 'remove-member'; kick.textContent = 'Remove from party';
+          kick.onclick = () => { if (confirm('Remove ' + member.name + ' and reset the invite?')) send({ type: 'kick', target: member.id }); };
+          panel.append(kick);
+        }
+        menu.append(summary, panel); line.append(menu);
       }
       return line;
+    }));
+    if (focused && focusRole) [...get('members').querySelectorAll('[data-member]')].find(node => node.dataset.member === focused)?.querySelector('[data-control="' + focusRole + '"]')?.focus({ preventScroll: true });
+    get('party-participants').replaceChildren(...message.members.map(member => {
+      const tile = document.createElement('div');
+      tile.className = 'participant-tile';
+      tile.dataset.member = member.id;
+      tile.classList.toggle('speaking', speaking.has(member.id));
+      const label = document.createElement('small');
+      label.textContent = member.id === hostId ? 'Playback host' : member.voice ? (member.muted ? 'Muted' : 'In voice') : 'Voice off';
+      const activity = document.createElement('small'); activity.className = 'speaking-state';
+      activity.textContent = speaking.has(member.id) ? 'Speaking' : '';
+      tile.append(avatar(member.name, roomPeople.get(member.name)?.avatar), personName(member.name), label, activity);
+      return tile;
     }));
     loadRoomPeople();
     if (isHost() && initialMedia && !shared?.media) {
@@ -958,6 +1080,22 @@ function receive(event) {
     updateInvite(message.invite);
     get('room-status').textContent = 'Invite updated';
   } else if (message.type === 'chat') { appendMessage(message); loadRoomPeople(); }
+  else if (message.type === 'reaction' && Number.isSafeInteger(message.id)) {
+    const row = [...get('messages').children].find(line => line.dataset.messageId === String(message.id));
+    const old = row?.querySelector('.message-reactions');
+    if (old) {
+      const focused = [...old.children].indexOf(document.activeElement);
+      const next = reactionControls(message.id, message.reactions);
+      old.replaceWith(next);
+      if (focused >= 0) next.children[focused]?.focus({ preventScroll: true });
+    }
+  } else if (message.type === 'pong' && Number.isFinite(message.nonce)) {
+    const rtt = Math.round(performance.now() - message.nonce);
+    if (rtt >= 0 && rtt < 60000) {
+      get('room-status').title = 'Room signaling round trip: ' + rtt + ' ms';
+      get('room-status').dataset.latency = rtt + ' ms';
+    }
+  }
   else if (message.type === 'signal') voice.signal(message.from, message.signal);
   else if (message.type === 'state') applyRoomState(message);
 }
@@ -967,10 +1105,15 @@ function connect(id) {
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const connection = new WebSocket(url, ['larpie-v2', 'invite.' + roomInvite]);
   socket = connection;
+  delete get('room-status').dataset.latency;
+  get('room-status').removeAttribute('title');
   get('room-status').textContent = 'Connecting…';
   connection.onmessage = event => { if (connection === socket) receive(event); };
   connection.onclose = event => {
     if (connection !== socket) return;
+    speaking.clear();
+    delete get('room-status').dataset.latency;
+    get('room-status').removeAttribute('title');
     ownId = hostId = null;
     if (event.code === 4001) {
       endRoomSession();
@@ -1012,6 +1155,10 @@ function enterRoom(id, invite, media) {
   if (!watchDialog.open && !roomMinimized) watchDialog.showModal();
   get('social').hidden = false;
   get('party-members').hidden = false;
+  get('room-fullscreen').hidden = !document.fullscreenEnabled;
+  get('party-dock').hidden = true;
+  get('voice-connection').textContent = 'Voice off';
+  get('watch').classList.add('party-view');
   get('minimize-room').hidden = false;
   get('party-nav').classList.add('party-active');
   const pick = document.createElement('button');
@@ -1019,7 +1166,12 @@ function enterRoom(id, invite, media) {
   pick.className = 'primary';
   pick.textContent = 'Browse titles';
   pick.onclick = () => get('minimize-room').click();
-  screen.replaceChildren(pick);
+  const empty = document.createElement('div');
+  empty.className = 'empty-screen';
+  const heading = document.createElement('h2'); heading.textContent = 'Choose what to watch';
+  const explanation = document.createElement('p'); explanation.textContent = 'Browse the catalog while your party stays connected. The playback host can select an authorized title.';
+  empty.append(heading, explanation, pick);
+  screen.replaceChildren(empty);
   get('player-party').hidden = true;
   get('copy-room').hidden = false;
   get('room-label').textContent = 'WATCH PARTY';
@@ -1041,6 +1193,14 @@ function leaveRoom() {
   get('watch').classList.remove('theater-mode');
   get('theater-mode').setAttribute('aria-pressed', 'false');
   voice.leave();
+  if (get('voice-settings-dialog').open) get('voice-settings-dialog').close();
+  get('party-dock').hidden = true;
+  get('room-fullscreen').hidden = true;
+  get('stop-room-playback').hidden = true;
+  get('party-participants').hidden = true;
+  get('people-grid').setAttribute('aria-pressed', 'false');
+  get('watch').classList.remove('party-view');
+  speaking.clear();
   updateVoiceButtons();
   clearTimeout(reconnectTimer);
   const previous = socket;
@@ -1082,13 +1242,17 @@ function leaveRoom() {
 function returnToParty() {
   if (!roomId) return;
   roomMinimized = false;
+  get('party-dock').hidden = true;
   if (!watchDialog.open) watchDialog.showModal();
   get('watch-title').focus();
 }
 get('minimize-room').onclick = () => {
   if (!roomId) return;
   roomMinimized = true;
+  voice.press(false);
+  if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   watchDialog.close();
+  get('party-dock').hidden = false;
   get('party-nav').focus();
 };
 get('party-nav').prepend(icon('users'));
@@ -1140,7 +1304,7 @@ get('copy-room').onclick = async () => {
 };
 watchDialog.addEventListener('cancel', event => {
   event.preventDefault();
-  get('close-player').click();
+  get('minimize-room').click();
 });
 get('close-player').onclick = () => {
   leaveRoom();
@@ -1154,7 +1318,7 @@ get('chat-form').onsubmit = event => {
 };
 get('voice-join').onclick = async () => {
   const button = get('voice-join');
-  if (socket?.readyState !== WebSocket.OPEN) return;
+  if (!voice.active && socket?.readyState !== WebSocket.OPEN) return;
   button.disabled = true;
   try {
     if (voice.active) voice.leave();
@@ -1165,6 +1329,80 @@ get('voice-join').onclick = async () => {
 get('mute').onclick = () => { voice.mute(); updateVoiceButtons(); };
 get('deafen').onclick = () => { voice.deafen(); updateVoiceButtons(); };
 get('enable-audio').onclick = () => voice.enableAudio();
+get('dock-return').onclick = returnToParty;
+get('dock-mute').onclick = () => get('mute').click();
+get('dock-deafen').onclick = () => get('deafen').click();
+get('dock-voice').onclick = () => get('voice-join').click();
+get('dock-leave').onclick = () => { if (confirm('Leave the party? Voice and playback will disconnect on this device.')) leaveRoom(); };
+get('room-chat-jump').onclick = () => { get('chat').focus(); get('social').scrollIntoView({block:'nearest'}); };
+get('room-voice-jump').onclick = () => get('voice-join').focus();
+get('people-grid').onclick = () => {
+  const grid = get('party-participants'); grid.hidden = !grid.hidden;
+  get('people-grid').setAttribute('aria-pressed', String(!grid.hidden));
+};
+get('room-fullscreen').onclick = async () => {
+  try { if (document.fullscreenElement) await document.exitFullscreen(); else await get("watch").requestFullscreen(); }
+  catch { get('room-status').textContent = 'Fullscreen unavailable.'; }
+};
+get('stop-room-playback').onclick = () => {
+  if (!isHost() || !syncAvailable()) return;
+  suppressUntil = Date.now() + 1200;
+  syncCommand('pause');
+  syncCommand('seek0');
+  control(0, false);
+};
+const audioDialog = get('voice-settings-dialog');
+async function populateDevices() {
+  const status = get('device-status');
+  try {
+    const devices = await voice.devices();
+    for (const [id, kind, selected] of [['voice-input','audioinput',voice.settings.input],['voice-output','audiooutput',voice.settings.output]]) {
+      const select = get(id);
+      select.replaceChildren(new Option('System default', ''));
+      let index = 0;
+      for (const device of devices.filter(d => d.kind === kind && d.deviceId && d.deviceId !== 'default')) select.append(new Option(device.label || (kind === 'audioinput' ? 'Microphone ' : 'Speaker ') + ++index, device.deviceId));
+      select.value = selected;
+    }
+    get('voice-output').disabled = typeof HTMLMediaElement.prototype.setSinkId !== 'function';
+    status.textContent = get('voice-output').disabled ? 'This browser uses the system output device.' : 'Device names become available after microphone permission.';
+  } catch (error) { status.textContent = error.message; }
+}
+get('audio-settings').onclick = () => {
+  get('voice-mode').value = voice.settings.ptt ? 'ptt' : 'activity';
+  get('voice-sensitivity').value = Math.round(voice.settings.sensitivity * 1000);
+  audioDialog.showModal(); populateDevices();
+};
+get('voice-input').onchange = async event => {
+  const selected = event.target.value;
+  event.target.disabled = true;
+  try { voice.stopTest(); get('mic-test').textContent = 'Test microphone'; await voice.changeInput(selected); updateVoiceButtons(); }
+  catch (error) { get('device-status').textContent = error.message; event.target.value = voice.settings.input; }
+  finally { event.target.disabled = false; }
+};
+get('voice-output').onchange = event => voice.prefer('output', event.target.value);
+get('voice-mode').onchange = event => { voice.prefer('ptt', event.target.value === 'ptt'); updateVoiceButtons(); };
+get('voice-sensitivity').oninput = event => voice.prefer('sensitivity', Number(event.target.value) / 1000);
+get('mic-test').onclick = async () => {
+  const button = get('mic-test');
+  if (voice.testing) { voice.stopTest(); button.textContent = 'Test microphone'; return; }
+  button.disabled = true;
+  try { await voice.startTest(); if (voice.testing) { button.textContent = 'Stop test'; populateDevices(); } }
+  catch (error) { get('device-status').textContent = error.message; }
+  finally { button.disabled = false; }
+};
+audioDialog.addEventListener('close', () => { voice.stopTest(); get('mic-test').textContent = 'Test microphone'; });
+for (const ptt of [get('push-to-talk'),get('dock-ptt')]) {
+  ptt.addEventListener('pointerdown', event => { if (!ptt.disabled) { ptt.setPointerCapture(event.pointerId); voice.press(true); } });
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) ptt.addEventListener(type, () => voice.press(false));
+}
+document.addEventListener('keydown', event => {
+  if (event.code !== 'KeyV' || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.target?.closest?.('input,textarea,select,[contenteditable],dialog#voice-settings-dialog')) return;
+  if (voice.active && voice.settings.ptt) { event.preventDefault(); voice.press(true); }
+});
+document.addEventListener('keyup', event => { if (event.code === 'KeyV') voice.press(false); });
+window.addEventListener('blur', () => voice.press(false));
+document.addEventListener('visibilitychange', () => { if (document.hidden) voice.press(false); });
+
 
 document.addEventListener('dragstart', event => {
   if (event.target instanceof HTMLImageElement) event.preventDefault();
@@ -1219,7 +1457,7 @@ if (loginNotice) {
   clean.searchParams.delete('signin');
   history.replaceState(null, '', clean);
 }
-setInterval(() => { if (roomId) send({ type: 'heartbeat' }); }, 20000);
+setInterval(() => { if (roomId) send({ type: 'heartbeat', nonce: performance.now() }); }, 20000);
 const initialUrl = new URL(location.href);
 const initialRoute = parseWatchPath(initialUrl.pathname);
 const inviteCode = initialUrl.hash.replace(/^#room=/, '');

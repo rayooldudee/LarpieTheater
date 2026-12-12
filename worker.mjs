@@ -331,7 +331,7 @@ export default {
     if (url.pathname.startsWith('/api/')) return json({ error: 'Not found.' }, 404);
     const offline = ['/offline', '/offline.html'].includes(url.pathname);
     const pageRequest = offline ? new Request(new URL('/offline', url), { method: request.method, headers }) :
-      (/^\/(anime|movies|tv|live-tv|sports|following)\/?$/.test(url.pathname) || parseWatchPath(url.pathname))
+      (/^\/(anime|movies|tv|live-tv|sports|following)\/?$/.test(url.pathname) || /^\/(?:title\/(?:movie|tv)\/|person\/)\d{1,12}\/?$/.test(url.pathname) || parseWatchPath(url.pathname))
       ? new Request(new URL('/', url), { method: request.method, headers })
       : new Request(request, { headers });
     const response = await env.ASSETS.fetch(pageRequest);

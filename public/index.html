@@ -3,10 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101521">
-<title>Larpie Theater</title>
+<meta name="theme-color" content="#141312">
+<title>Larpie</title>
 <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
-<link rel="alternate icon" href="/brand/favicon.ico">
 <link rel="apple-touch-icon" href="/brand/app-icon.png">
 <link rel="manifest" href="/app.webmanifest">
 <link rel="stylesheet" href="/style.css?v=screening-room-3">
@@ -14,18 +13,19 @@
 <link rel="stylesheet" href="/social.css?v=screening-room-3">
 <link rel="stylesheet" href="/watch-page.css?v=screening-room-3">
 <link rel="stylesheet" href="/screening-room.css?v=4">
+<link rel="stylesheet" href="/phase5.css?v=1">
 <script type="module" src="/app.js?v=screening-room-3"></script>
 <script type="module" src="/install.js?v=screening-room-3"></script>
 </head>
 <body>
 <div id="theater-intro" aria-hidden="true">
   <div class="intro-beam"></div>
-  <div class="intro-brand"><img src="/brand/larpie-mark-amber.svg" alt="" width="128"><span>LARPIE THEATER</span></div>
+  <div class="intro-brand"><img src="/brand/larpie-white.svg" alt="" width="128"></div>
 </div>
 <a class="skip-link" href="#main-content">Skip to content</a>
 <header class="masthead">
   <div class="mast-inner">
-    <a class="brand" href="/" aria-label="Larpie Theater home"><img src="/brand/larpie-theater-on-dark.svg" alt="" width="558" height="128"></a>
+    <a class="brand" href="/" aria-label="Larpie home"><img src="/brand/larpie-white.svg" alt="" width="892" height="356"></a>
     <button id="mobile-search" class="icon-control" type="button" aria-expanded="false" aria-controls="search-form" aria-label="Search titles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button>
     <form id="search-form" role="search">
       <button class="search-submit icon-control" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button>
@@ -44,7 +44,7 @@
           <button data-page="following">Following</button>
           <button id="friends-nav">Friends</button>
           <button id="replay-intro">Replay intro with sound</button>
-          <button id="install-app" type="button" hidden>Install Larpie Theater</button>
+          <button id="install-app" type="button" hidden>Install Larpie</button>
           <a href="/offline">Offline player</a>
           <button id="account-security" type="button" hidden>Account security</button>
           <button id="sign-out" hidden>Sign out</button>
@@ -57,7 +57,7 @@
 <div id="browse-shell">
 <div id="home-view">
   <div class="program-heading wrap">
-    <h2>Tonight’s program</h2>
+    <h2>Featured</h2>
     <div class="program-heading-right"><time id="program-date"></time><span class="program-rule" aria-hidden="true"></span><button type="button" id="program-refresh" aria-label="Refresh featured titles" title="Refresh featured titles">↻</button></div>
   </div>
   <section class="spotlight" aria-labelledby="hero-title">
@@ -66,9 +66,9 @@
     <div class="spotlight-content">
       <div id="hero-info">
         <p class="kicker" id="hero-kicker" hidden></p>
-        <h1 id="hero-title">Your next favorite.</h1>
+        <h1 id="hero-title">Featured titles</h1>
         <div id="hero-meta" class="hero-meta"></div>
-        <p id="hero-overview" class="hero-overview">Discover movies, series and anime, or settle in with friends.</p>
+        <p id="hero-overview" class="hero-overview">Loading the featured catalog…</p>
         <div id="hero-actions" class="actions" hidden>
           <button id="hero-play" class="primary round-play" aria-label="Watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10-6.5Z" fill="currentColor" stroke="none"/></svg></button>
           <button id="hero-details" class="secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.1"/></svg>See more</button>
@@ -78,22 +78,22 @@
       </div>
     </div>
     <aside class="feature-nav" aria-label="Featured program">
-      <div class="feature-top"><h3>The lineup</h3><button id="feature-pause" type="button" aria-label="Pause featured rotation" hidden>Ⅱ</button></div>
+      <div class="feature-top"><h3>Now featuring</h3><button id="feature-pause" type="button" aria-label="Pause featured rotation" hidden>Ⅱ</button></div>
       <nav id="hero-select" aria-label="Featured titles"></nav>
-      <div class="feature-foot"><span id="feature-count" aria-live="off"></span><span>Choose a title to explore</span></div>
+      <div class="feature-foot"><span id="feature-count" aria-live="off"></span></div>
     </aside>
   </section>
   <nav class="quick-access wrap" aria-label="Quick access">
-    <button id="quick-library" class="quick-link" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span><strong>My watchlist</strong><small>Return to what you saved</small></span><span aria-hidden="true">›</span></button>
-    <button id="quick-open-films" class="quick-link" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 8 6 4-6 4z"/></svg><span><strong>Open films</strong><small>Watch in the screening room</small></span><span aria-hidden="true">›</span></button>
-    <button id="quick-party" class="quick-link" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m1-7a5 5 0 0 1 5 5v2M16 5a3 3 0 0 1 0 6"/></svg><span><strong>Watch together</strong><small>Invite friends to a party</small></span><span aria-hidden="true">›</span></button>
+    <button id="quick-library" class="quick-link" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span><strong>My library</strong></span><span aria-hidden="true">›</span></button>
+    <button id="quick-open-films" class="quick-link" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 8 6 4-6 4z"/></svg><span><strong>Open films</strong></span><span aria-hidden="true">›</span></button>
+    <button id="quick-party" class="quick-link" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m1-7a5 5 0 0 1 5 5v2M16 5a3 3 0 0 1 0 6"/></svg><span><strong>Watch together</strong></span><span aria-hidden="true">›</span></button>
   </nav>
 </div>
 <p id="home-status" role="status" class="quiet wrap"></p>
 <div class="wrap content">
 <div id="browse-view">
-  <div id="genre-shelf" hidden></div>
   <div id="dynamic-sections"></div>
+  <div id="genre-shelf" hidden></div>
   <div id="holiday-feature" tabindex="-1" hidden></div>
   <div id="discover-layout">
   <aside id="catalog-filters" hidden></aside>
@@ -113,7 +113,7 @@
   <div id="home-collections" hidden></div>
 </div>
 <section id="profile-view" hidden aria-label="Profile"></section>
-<footer><img src="/brand/larpie-theater-on-dark.svg" alt="Larpie Theater" width="140"><p>Movie and TV data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Where-to-watch data from JustWatch.</p></footer>
+<footer><img src="/brand/larpie-white.svg" alt="Larpie" width="140"><p>Movie and TV data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Where-to-watch data from JustWatch.</p></footer>
 </div>
 </div>
 <div id="watch-page" hidden>
@@ -128,12 +128,13 @@
       <button id="copy-room" hidden>Copy invite</button><button id="minimize-room" hidden>Browse titles</button><button id="rotate-invite" hidden>Reset invite</button>
       <button id="player-party" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="7" r="3.2"/><path d="M2 20v-2a4.8 4.8 0 0 1 4.8-4.8h4.4A4.8 4.8 0 0 1 16 18v2m2-6.6a4.8 4.8 0 0 1 4 4.6v2M16 4a3.2 3.2 0 0 1 0 6.4"/></svg>Watch party</button>
       <button id="theater-mode" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>Theater</button>
-      <button id="close-player" hidden>Leave party</button>
+      <button id="room-fullscreen" hidden type="button">Fullscreen</button><button id="stop-room-playback" hidden type="button">Stop playback</button><button id="close-player" hidden>Leave party</button>
     </div>
   </div>
   <div class="watch-layout">
     <div class="watch-main">
       <div id="screen"><p>Pick a title below to get started.</p></div>
+      <div id="party-participants" class="participant-grid" aria-label="Participant tiles" hidden></div>
       <div id="source-row" class="player-controls" hidden>
         <label for="provider-audio" hidden>Audio / subtitles</label><select id="provider-audio" hidden></select>
         <label for="server">Source</label><select id="server"></select><span id="official-source" hidden></span>
@@ -163,10 +164,14 @@
     </div>
     <aside id="player-episodes" aria-label="Episodes" hidden></aside>
     <aside id="party-members" aria-label="Watch party members" hidden>
-      <div class="party-channel"><strong>Screening room</strong><span>Voice chat</span></div>
-      <p class="member-label">IN THE ROOM</p><ul id="members" aria-label="People in this room"></ul>
-      <div class="voice-controls"><button id="voice-join">Join voice</button><button id="mute" hidden>Mute</button><button id="deafen" hidden>Deafen</button><button id="enable-audio" hidden>Enable audio</button></div>
-      <p id="voice-status" role="status" class="quiet">Voice off</p><div id="voice-audio" hidden></div>
+      <div class="party-channel"><strong>Screening room</strong><span>Private party</span></div>
+      <div class="party-channel-list"><span class="channel-section">CHANNELS</span><button type="button" id="room-chat-jump"><span aria-hidden="true">#</span> Party chat</button><button type="button" id="room-voice-jump"><span aria-hidden="true">◖</span> Voice lounge</button></div>
+      <div class="members-heading"><p class="member-label">IN THE ROOM</p><button id="people-grid" type="button" aria-pressed="false" title="Toggle participant tiles" aria-label="Toggle participant tiles">▦</button></div>
+      <ul id="members" aria-label="People in this room"></ul>
+      <div class="voice-dock"><strong id="voice-connection">Voice off</strong><p id="voice-status" role="status" class="quiet">Join voice to talk with the room.</p>
+        <div class="voice-controls"><button id="voice-join">Join voice</button><button id="mute" hidden>Mute</button><button id="deafen" hidden>Deafen</button><button id="enable-audio" hidden>Enable audio</button><button id="audio-settings" type="button" aria-label="Voice settings" title="Voice settings">⚙</button></div>
+        <button id="push-to-talk" type="button" aria-keyshortcuts="V" hidden>Hold to talk (V)</button>
+      </div><div id="voice-audio" hidden></div>
     </aside>
     <aside id="social" aria-label="Watch party chat" hidden>
       <div class="social-head"><h3><span aria-hidden="true">#</span> Party chat</h3><span id="room-status" role="status" class="quiet"></span></div>
@@ -177,6 +182,22 @@
 </section>
 </div>
 <dialog id="watch-dialog" aria-labelledby="watch-title"></dialog>
+<aside id="party-dock" aria-label="Active watch party" hidden>
+  <div><strong>Watch party</strong><small id="dock-connection">Voice off</small></div>
+  <button id="dock-return" type="button">Return</button><button id="dock-mute" type="button" hidden>Mute</button><button id="dock-deafen" type="button" hidden>Deafen</button><button id="dock-ptt" type="button" aria-keyshortcuts="V" hidden>Hold to talk</button><button id="dock-voice" type="button">Join voice</button><button id="dock-leave" type="button" aria-label="Leave watch party">Leave party</button>
+</aside>
+<dialog id="voice-settings-dialog" aria-labelledby="audio-heading">
+  <header class="dialog-heading"><h2 id="audio-heading">Voice settings</h2><button type="button" data-close="voice-settings-dialog" aria-label="Close voice settings">×</button></header>
+  <div class="audio-settings-body">
+    <label for="voice-input">Input device</label><select id="voice-input"><option value="">System default</option></select>
+    <label for="voice-output">Output device</label><select id="voice-output"><option value="">System default</option></select>
+    <p id="device-status" class="quiet" role="status"></p>
+    <label for="voice-mode">Input mode</label><select id="voice-mode"><option value="activity">Voice activity</option><option value="ptt">Push to talk (V)</option></select>
+    <label for="voice-sensitivity">Speaking indicator sensitivity</label><input id="voice-sensitivity" type="range" min="5" max="150" value="26">
+    <p class="quiet">Push to talk works with the V key or the hold button. Unmute first; typing never transmits.</p>
+    <div class="audio-test"><button id="mic-test" type="button">Test microphone</button><meter id="mic-meter" min="0" max=".25" value="0" aria-label="Microphone input level"></meter><p class="quiet">Private input-level test. Your test audio is not sent to the room.</p></div>
+  </div>
+</dialog>
 </main>
 <dialog id="holiday-dialog" class="holiday-dialog" aria-labelledby="holiday-dialog-title">
   <header class="dialog-heading">

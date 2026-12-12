@@ -178,12 +178,22 @@ export async function media(url, token) {
 
   if (path[0] === 'person' && path.length === 2 && idPattern.test(path[1])) {
     const person = await get('/person/' + path[1], { append_to_response: 'combined_credits,images' });
-    const credits = mixed(person.combined_credits?.cast).filter(item => item.poster);
+    const combined = person.combined_credits || {};
+    const unique = entries => [...new Map(mixed(entries).map(item => [item.type + ':' + item.id, item])).values()].slice(0, 60);
+    const crew = clean(combined.crew);
+    const director = crew.filter(item => item.job === 'Director' || item.job === 'Series Director');
+    const creator = crew.filter(item => ['Creator', 'Writer', 'Screenplay', 'Story', 'Original Story', 'Executive Producer'].includes(item.job));
+    const credits = [
+      { label: 'Acting', items: unique(combined.cast) },
+      { label: 'Directing', items: unique(director) },
+      { label: 'Writing & creation', items: unique(creator) },
+      { label: 'Other crew credits', items: unique(crew.filter(item => !director.includes(item) && !creator.includes(item))) }
+    ];
     return {
       name: person.name, biography: person.biography, portrait: person.profile_path, knownFor: person.known_for_department,
       birthday: person.birthday, birthplace: person.place_of_birth,
       images: (person.images?.profiles || []).slice(0, 12).map(image => image.file_path),
-      items: [...new Map(credits.map(item => [item.type + ':' + item.id, item])).values()].slice(0, 30)
+      credits, items: unique([...clean(combined.cast), ...crew])
     };
   }
 
