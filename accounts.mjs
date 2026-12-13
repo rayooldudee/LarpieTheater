@@ -1,3 +1,4 @@
+import { matchesExpectedUser, accountChanged } from './session-guard.mjs';
 import { profileSchema, profiles } from './profile.mjs';
 import { friendsSchema, friends } from './friends.mjs';
 import { discussionSchema, discussion } from './discussion.mjs';
@@ -145,6 +146,11 @@ export class Accounts {
     const now = Date.now();
     const token = (request.headers.get('Cookie') || '').match(/(?:^|;\s*)__Host-larpie=([a-f0-9]{64})(?=;|$)/)?.[1];
 
+    if (request.method === 'POST' && ['password','logout'].includes(action)) {
+      const current = token && this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?', await digest(token), Date.now()).toArray()[0]?.name;
+      if (!matchesExpectedUser(request.headers.get('X-Larpie-Expected-User'), current)) return reply({ error: accountChanged }, 409);
+    }
+
     if (action === 'password') {
       return request.method === 'POST' ? this.changePassword(request, token, now) : reply({}, 405);
     }
@@ -192,6 +198,7 @@ export class Accounts {
     if (action.startsWith('profile/') || action.startsWith('discussion/') || action.startsWith('friends/')) {
       const viewer = token && this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?',
         await digest(token), now).toArray()[0]?.name;
+      if (request.method === 'POST' && !matchesExpectedUser(request.headers.get('X-Larpie-Expected-User'), viewer)) return reply({ error: accountChanged }, 409);
       if (action.startsWith('friends/')) return friends(this.storage, request, viewer);
       return action.startsWith('discussion/') ? discussion(this.sql, request, viewer) : profiles(this.sql, request, viewer);
     }

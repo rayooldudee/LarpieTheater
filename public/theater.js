@@ -2227,8 +2227,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     get('display').value = profile.display || '';
     get('bio').value = profile.bio || '';
     get('subtitles').value = profile.subtitles || '';
-    get('publish-legacy').hidden = profile.public;
-    get('publish-profile').checked = false;
+    get('publish-legacy').hidden = false;
+    get('publish-profile').checked = Boolean(profile.public);
     for (const key of ['avatar','banner']) {
       get(key + '-upload').value = '';
       get(key + '-remove').checked = false;
@@ -2246,7 +2246,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     get('profile-status').textContent = 'Saving profile…';
     try {
       const data = { display: get('display').value, bio: get('bio').value,
-        subtitles: get('subtitles').value, publish: get('publish-profile').checked, ...profileCrops() };
+        subtitles: get('subtitles').value, public: get('publish-profile').checked, ...profileCrops() };
       await save('settings', data);
       get('profile-dialog').close();
     } catch (error) { get('profile-status').textContent = error.message; }
@@ -2302,7 +2302,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     pendingPlayback = null;
     if (exit) {
       fetch('/api/profile-actions/entry', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Larpie-Expected-User': owner },
         body: JSON.stringify({ ...payload, quiet: true }), keepalive: true
       }).catch(() => {});
       return;

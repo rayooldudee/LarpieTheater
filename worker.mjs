@@ -1,3 +1,4 @@
+import { matchesExpectedUser, accountChanged } from './session-guard.mjs';
 import { download } from './downloads.mjs';
 import { oauth } from './oauth.mjs';
 import { media, tmdbTitle } from './media.mjs';
@@ -134,12 +135,15 @@ export default {
       if (!await allowed(env.ROOM_LIMIT)) return rateError();
       if (voice && request.method !== 'POST') return json({}, 405);
       let invite;
+      let expectedUser = request.headers.get('X-Larpie-Expected-User');
       if (room) {
         if (!isLocalOrigin || request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
           return json({ error: 'Invalid room connection.' }, 403);
         }
         const protocols = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(value => value.trim());
         invite = protocols.find(value => /^invite\.[a-f0-9]{32}$/.test(value))?.slice(7);
+        const identity = protocols.find(value => /^user\.[a-z0-9_]{3,24}$/.test(value));
+        if (identity) expectedUser = identity.slice(5);
         if (!invite || !protocols.includes('larpie-v2')) return json({ error: 'A current invite is required.' }, 403);
       }
       const response = await account.fetch('https://accounts/validate', {
@@ -147,6 +151,7 @@ export default {
       });
       const { user, id: sessionId, expires } = await response.json();
       if (!user) return json({ error: 'Sign in to join a room.' }, 401);
+      if (!matchesExpectedUser(expectedUser, user)) return json({ error: accountChanged }, 409);
       const member = { 'X-Larpie-User': user, 'X-Larpie-Session': sessionId, 'X-Larpie-Expires': String(expires) };
       if (room) {
         const headers = { ...member, Upgrade: 'websocket', 'X-Larpie-Invite': invite, 'X-Larpie-Room': room[1] };
@@ -190,7 +195,8 @@ export default {
       const write = request.method === 'POST' && url.pathname === '/api/friends';
       if (request.method !== 'GET' && !write) return json({}, 405);
       if (!await allowed(write ? env.ACCOUNT_LIMIT : env.CATALOG_LIMIT)) return rateError();
-      const headers = { Cookie: request.headers.get('Cookie') || '', 'Content-Type': 'application/json' };
+      const headers = new Headers({ Cookie: request.headers.get('Cookie') || '', 'Content-Type': 'application/json' });
+      if (request.headers.has('X-Larpie-Expected-User')) headers.set('X-Larpie-Expected-User', request.headers.get('X-Larpie-Expected-User'));
       const init = { method: request.method, headers };
       if (write) {
         const reader = request.body?.getReader();
@@ -214,7 +220,8 @@ export default {
     if (comments) {
       if (!['GET', 'POST'].includes(request.method)) return json({}, 405);
       if (!await allowed(request.method === 'POST' ? env.ACCOUNT_LIMIT : env.CATALOG_LIMIT)) return rateError();
-      const headers = { Cookie: request.headers.get('Cookie') || '', 'Content-Type': 'application/json' };
+      const headers = new Headers({ Cookie: request.headers.get('Cookie') || '', 'Content-Type': 'application/json' });
+      if (request.headers.has('X-Larpie-Expected-User')) headers.set('X-Larpie-Expected-User', request.headers.get('X-Larpie-Expected-User'));
       const init = { method: request.method, headers };
       if (request.method === 'POST') {
         const reader = request.body?.getReader();
@@ -265,9 +272,11 @@ export default {
         }
         chunks.push(value);
       }
+      const headers = new Headers({ Cookie: request.headers.get('Cookie') || '', 'Content-Type': 'application/json' });
+      if (request.headers.has('X-Larpie-Expected-User')) headers.set('X-Larpie-Expected-User', request.headers.get('X-Larpie-Expected-User'));
       const result = await account.fetch('https://accounts/profile/' + action, {
         method: 'POST',
-        headers: { Cookie: request.headers.get('Cookie') || '', 'Content-Type': 'application/json' },
+        headers,
         body: new Blob(chunks)
       });
       return json(await result.json(), result.status);

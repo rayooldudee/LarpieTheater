@@ -185,7 +185,8 @@ const sameMedia = (a, b) => a?.type === b?.type && a?.id === b?.id &&
 
 async function api(path, body) {
   const response = await fetch(path, body === undefined ? {} : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    method: 'POST', headers: { 'Content-Type': 'application/json',
+      'X-Larpie-Expected-User': user || '-' }, body: JSON.stringify(body)
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'Request failed.');
@@ -1128,7 +1129,9 @@ function receive(event) {
 function connect(id) {
   const url = new URL('/api/room/' + id, location.href);
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const connection = new WebSocket(url, ['larpie-v2', 'invite.' + roomInvite]);
+  const protocols = ['larpie-v2', 'invite.' + roomInvite];
+  if (user) protocols.push('user.' + user);
+  const connection = new WebSocket(url, protocols);
   socket = connection;
   delete get('room-status').dataset.latency;
   get('room-status').removeAttribute('title');

@@ -131,11 +131,14 @@ export async function profiles(sql, request, viewer) {
       avatar = Object.hasOwn(data, 'avatar') ? picture(data.avatar, 100000) : row.avatar;
       banner = Object.hasOwn(data, 'banner') ? picture(data.banner, 270000) : row.banner;
     } catch (e) { return error(e.message); }
-    const display = trimmed(data.display, 40);
-    const bio = trimmed(data.bio, 300);
-    const subtitles = /^[a-z]{2}$/.test(data.subtitles || '') ? data.subtitles : '';
+    const display = Object.hasOwn(data, 'display') ? trimmed(data.display, 40) : row.display;
+    const bio = Object.hasOwn(data, 'bio') ? trimmed(data.bio, 300) : row.bio;
+    const subtitles = Object.hasOwn(data, 'subtitles') ? (/^[a-z]{2}$/.test(data.subtitles || '') ? data.subtitles : '') : row.subtitles;
+    // Keep the legacy publish-only action compatible; the new explicit boolean can also hide a profile.
+    if (Object.hasOwn(data, 'public') && typeof data.public !== 'boolean') return error('Invalid profile visibility.');
+    const visibility = typeof data.public === 'boolean' ? Number(data.public) : (row.public || data.publish === true ? 1 : 0);
     sql.exec('INSERT OR REPLACE INTO profiles VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      viewer, display, bio, row.public || data.publish === true ? 1 : 0, avatar, banner, subtitles, now);
+      viewer, display, bio, visibility, avatar, banner, subtitles, now);
   } else if (action === 'follow') {
     const id = Number(data.id);
     if (!kinds.includes(data.kind) || !Number.isSafeInteger(id) || id <= 0) return error('Invalid follow.');

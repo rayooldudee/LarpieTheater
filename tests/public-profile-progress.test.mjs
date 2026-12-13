@@ -63,3 +63,19 @@ test('unauthenticated writes remain rejected',async()=>{
  } finally{f.db.close();}
 });
 
+
+test('visibility can be switched off and on without losing profile settings or library',async()=>{
+ const f=setup();try{
+  await f.post({state:'want'});
+  const change=async data=>profiles(f.sql,new Request('https://accounts/profile/settings',{method:'POST',body:JSON.stringify(data)}),'alice');
+  assert.equal((await change({public:false})).status,200);
+  assert.equal((await profiles(f.sql,new Request('https://accounts/profile/view/alice'),'bob')).status,404);
+  const owner=await f.read('alice');
+  assert.equal(owner.profile.display,'Alice');assert.equal(owner.profile.subtitles,'es');assert.equal(owner.entries.length,1);
+  assert.equal((await change({display:'New name'})).status,200);
+  assert.equal((await f.read('alice')).profile.public,false);
+  assert.equal((await change({public:'false'})).status,400);
+  assert.equal((await change({public:true})).status,200);
+  assert.equal((await f.read('bob')).entries.length,1);
+ }finally{f.db.close();}
+});
