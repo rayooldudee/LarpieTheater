@@ -18,3 +18,7 @@ Base: bfe0db54fd12eb218e20ef5315186bc0aeba91f9. This branch reconstructs only th
 
 ## Verification limits
 No authenticated hosting session or Worker runtime available in this Chat environment. The configuration and source changes are not a deployed environment; real-network voice, authenticated staging, full integration tests, and production release remain open. The old Work workspace must be recovered separately if available.
+
+## Local end-to-end harness
+
+From a checkout of this recovery branch, start a disposable Worker using `npx wrangler dev --config wrangler.staging.toml --local --persist-to .wrangler/phase6-smoke`. In another terminal install the Python `websocket-client` package in a virtual environment and run `python tests/phase6-worker-smoke.py`. The script refuses remote origins. It checks two actual upgrades, presence, chat, reaction, playback state, host transfer, voice signaling, ICE configuration and logout, as well as privacy and stale writes. It creates disposable accounts; never use production. It intentionally does not claim microphone delivery or actual synchronized video decoding. This environment cannot install Wrangler (package registry DNS unavailable); the harness is added but has not run against a Worker.
