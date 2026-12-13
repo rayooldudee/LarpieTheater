@@ -1,6 +1,6 @@
 const prefix = 'larpie-offline-';
-const cacheName = prefix + '2';
-const shell = ['/offline', '/offline.css', '/offline.js', '/brand/larpie-white.svg'];
+const cacheName = prefix + '3';
+const shell = ['/offline', '/offline.css', '/offline.js', '/brand/larpie-white.svg', '/brand/favicon.svg', '/dm-sans-latin-wght-normal.woff2', '/bricolage-grotesque-latin.woff2'];
 const pages = new Set(['/', '/movies', '/tv', '/anime', '/live-tv', '/sports', '/following', '/offline', '/offline.html']);
 
 self.addEventListener('install', event => {

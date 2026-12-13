@@ -25,7 +25,7 @@ export function paintAvatar(node, photo) {
   }
 }
 
-export function friendsDialog(api, requireAccount) {
+export function friendsDialog(api, requireAccount, showProfile) {
   const dialog = get('friends-dialog');
   const field = get('friend-name');
   const list = get('friends-list');
@@ -75,6 +75,12 @@ export function friendsDialog(api, requireAccount) {
         row.className = 'friend-row';
         const profile = document.createElement('a');
         profile.href = '/#profile=' + person.name;
+        profile.addEventListener('click', event => {
+          if (event.metaKey || event.shiftKey || event.ctrlKey || event.altKey || event.button !== 0) return;
+          event.preventDefault();
+          dialog.close();
+          showProfile(person.name);
+        });
         profile.append(avatar(person.name, person.avatar));
         const text = document.createElement('span');
         text.textContent = person.display;

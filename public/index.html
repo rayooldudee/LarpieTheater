@@ -3,19 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#141312">
+<meta name="theme-color" content="#0c0e12">
 <title>Larpie</title>
 <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/brand/app-icon.png">
 <link rel="manifest" href="/app.webmanifest">
-<link rel="stylesheet" href="/style.css?v=screening-room-3">
-<link rel="stylesheet" href="/cinema.css?v=screening-room-3">
-<link rel="stylesheet" href="/social.css?v=screening-room-3">
-<link rel="stylesheet" href="/watch-page.css?v=screening-room-3">
-<link rel="stylesheet" href="/screening-room.css?v=4">
-<link rel="stylesheet" href="/phase5.css?v=1">
-<script type="module" src="/app.js?v=screening-room-3"></script>
-<script type="module" src="/install.js?v=screening-room-3"></script>
+<link rel="preload" href="/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/ui/core.css">
+<link rel="stylesheet" href="/ui/catalog.css">
+<link rel="stylesheet" href="/ui/detail.css">
+<link rel="stylesheet" href="/ui/player.css">
+<link rel="stylesheet" href="/ui/party.css">
+<script type="module" src="/app.js?v=51"></script>
+<script type="module" src="/install.js?v=51"></script>
 </head>
 <body>
 <div id="theater-intro" aria-hidden="true">
@@ -29,11 +30,11 @@
     <button id="mobile-search" class="icon-control" type="button" aria-expanded="false" aria-controls="search-form" aria-label="Search titles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button>
     <form id="search-form" role="search">
       <button class="search-submit icon-control" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button>
-      <input id="query" type="search" aria-label="Search movies and shows" placeholder="Search titles" maxlength="120"><span id="search-type" aria-hidden="true"></span>
+      <input id="query" type="search" aria-label="Search movies and shows" placeholder="Search titles" maxlength="120">
       <button id="header-filters" class="icon-control" type="button" aria-label="Browse with filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16M9 5v4m6 1v4m-6 1v4"/></svg></button>
       <div id="search-suggestions" aria-label="Title suggestions" hidden></div>
     </form>
-    <nav class="primary-nav" aria-label="Browse"><button data-page="home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg><span>Home</span></button><button data-page="movies" aria-label="Movies" title="Movies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg><span>Movies</span></button><button data-page="shows" aria-label="TV" title="TV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg><span>TV</span></button><button data-page="anime" aria-label="Anime" title="Anime"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6L12 2Zm7 14v5m-2.5-2.5h5"/></svg><span>Anime</span></button><button data-page="live" aria-label="Live TV" title="Live TV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h2m2 0v-5h2v5m3 0V9h2v9m3 0V5h2v13"/></svg><span>Live TV</span></button><button data-page="sports" aria-label="Sports" title="Sports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 8 3.8 2.8-1.5 4.5H9.7l-1.5-4.5L12 8Zm0 0V3m3.8 7.8 4.8-1.6m-6.3 6.1 3 4.1m-7.6-4.1-3 4.1m1.5-8.6L3.4 9.2"/></svg><span>Sports</span></button></nav>
+    <nav class="primary-nav" aria-label="Browse"><button data-page="home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg><span>Home</span></button><button data-page="movies" aria-label="Movies" title="Movies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg><span>Movies</span></button><button data-page="shows" aria-label="TV" title="TV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg><span>TV Shows</span></button><button data-page="anime" aria-label="Anime" title="Anime"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6L12 2Zm7 14v5m-2.5-2.5h5"/></svg><span>Anime</span></button><button id="quick-library" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>Library</span></button></nav>
     <div class="account-bar">
       <button id="party-nav" class="header-party" type="button" aria-label="Watch party" title="Watch party"><span>Watch party</span></button>
       <button id="account-name" class="icon-control" aria-label="Open your profile" title="Your profile" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="2.8"/><path d="M6.6 18a5.7 5.7 0 0 1 10.8 0"/></svg></button>
@@ -41,6 +42,9 @@
       <details id="site-menu">
         <summary class="icon-control" aria-label="More options" title="More options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></summary>
         <div class="menu-popover">
+          <button data-page="live" aria-label="Live TV" title="Live TV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h2m2 0v-5h2v5m3 0V9h2v9m3 0V5h2v13"/></svg><span>Live TV</span></button><button data-page="sports" aria-label="Sports" title="Sports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 8 3.8 2.8-1.5 4.5H9.7l-1.5-4.5L12 8Zm0 0V3m3.8 7.8 4.8-1.6m-6.3 6.1 3 4.1m-7.6-4.1-3 4.1m1.5-8.6L3.4 9.2"/></svg><span>Sports</span></button><button id="quick-open-films">Open films</button>
+          <a id="seasonal-jump" href="#holiday-feature" hidden>Holiday picks</a>
+          <button id="program-refresh" type="button">Refresh featured titles</button>
           <button data-page="following">Following</button>
           <button id="friends-nav">Friends</button>
           <button id="replay-intro">Replay intro with sound</button>
@@ -56,38 +60,25 @@
 <main id="main-content" tabindex="-1">
 <div id="browse-shell">
 <div id="home-view">
-  <div class="program-heading wrap">
-    <h2>Featured</h2>
-    <div class="program-heading-right"><time id="program-date"></time><span class="program-rule" aria-hidden="true"></span><button type="button" id="program-refresh" aria-label="Refresh featured titles" title="Refresh featured titles">↻</button></div>
-  </div>
   <section class="spotlight" aria-labelledby="hero-title">
-    <div class="feature-screen"><picture><source id="hero-mobile" media="(max-width: 640px)"><img id="hero-image" alt="" hidden></picture>
-    <div class="hero-shade"></div>
-    <div class="spotlight-content">
-      <div id="hero-info">
-        <p class="kicker" id="hero-kicker" hidden></p>
-        <h1 id="hero-title">Featured titles</h1>
-        <div id="hero-meta" class="hero-meta"></div>
-        <p id="hero-overview" class="hero-overview">Loading the featured catalog…</p>
-        <div id="hero-actions" class="actions" hidden>
-          <button id="hero-play" class="primary round-play" aria-label="Watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10-6.5Z" fill="currentColor" stroke="none"/></svg></button>
-          <button id="hero-details" class="secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.1"/></svg>See more</button>
-          <a id="seasonal-jump" class="seasonal-jump" href="#holiday-feature" hidden>Thanksgiving picks</a>
-        </div>
-      </div>
+    <picture><source id="hero-mobile" media="(max-width: 640px)"><img id="hero-image" fetchpriority="high" alt="" hidden></picture>
+    <div class="feature-copy">
+      <p id="hero-kicker" hidden></p>
+      <h1 id="hero-title">Featured titles</h1>
+      <div id="hero-meta"></div>
+      <p id="hero-overview">Loading the featured catalog…</p>
+      <div id="hero-actions" class="actions" hidden>
+        <button id="hero-play" class="primary">Watch</button>
+        <button id="hero-details" class="secondary">See more</button>
+        <button id="hero-save" aria-label="Manage featured title in your library" title="Manage in library"></button>
       </div>
     </div>
-    <aside class="feature-nav" aria-label="Featured program">
-      <div class="feature-top"><h3>Now featuring</h3><button id="feature-pause" type="button" aria-label="Pause featured rotation" hidden>Ⅱ</button></div>
+    <div class="cue">
+      <span id="feature-count" aria-live="off"></span>
       <nav id="hero-select" aria-label="Featured titles"></nav>
-      <div class="feature-foot"><span id="feature-count" aria-live="off"></span></div>
-    </aside>
+      <button id="feature-pause" type="button" aria-label="Pause featured rotation" hidden>Ⅱ</button>
+    </div>
   </section>
-  <nav class="quick-access wrap" aria-label="Quick access">
-    <button id="quick-library" class="quick-link" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span><strong>My library</strong></span><span aria-hidden="true">›</span></button>
-    <button id="quick-open-films" class="quick-link" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 8 6 4-6 4z"/></svg><span><strong>Open films</strong></span><span aria-hidden="true">›</span></button>
-    <button id="quick-party" class="quick-link" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m1-7a5 5 0 0 1 5 5v2M16 5a3 3 0 0 1 0 6"/></svg><span><strong>Watch together</strong></span><span aria-hidden="true">›</span></button>
-  </nav>
 </div>
 <p id="home-status" role="status" class="quiet wrap"></p>
 <div class="wrap content">
@@ -123,11 +114,13 @@
   </div>
 <section id="watch" aria-labelledby="watch-title" hidden>
   <div class="watch-heading">
+    <div class="channel-brand"><img src="/brand/larpie-white.svg" alt="Larpie"><span>Watch party</span></div>
+    <button id="toggle-people" aria-label="Show or hide channels" aria-controls="party-members" aria-expanded="true"></button>
     <div class="watch-title-group"><p class="eyebrow" id="room-label" hidden>Watch party</p><h1 id="watch-title" tabindex="-1">Pick a title</h1><p id="watch-episode-label"></p></div>
     <div class="actions watch-actions">
-      <button id="copy-room" hidden>Copy invite</button><button id="minimize-room" hidden>Browse titles</button><button id="rotate-invite" hidden>Reset invite</button>
+      <button id="toggle-chat" aria-label="Show or hide party chat" aria-controls="social" aria-expanded="true"></button><button id="copy-room" hidden>Copy invite</button><button id="minimize-room" hidden>Browse titles</button><button id="rotate-invite" hidden>Reset invite</button>
       <button id="player-party" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="7" r="3.2"/><path d="M2 20v-2a4.8 4.8 0 0 1 4.8-4.8h4.4A4.8 4.8 0 0 1 16 18v2m2-6.6a4.8 4.8 0 0 1 4 4.6v2M16 4a3.2 3.2 0 0 1 0 6.4"/></svg>Watch party</button>
-      <button id="theater-mode" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>Theater</button>
+      <button id="theater-mode" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h20v14H2zM3 9h18M3 15h18"/></svg>Theater</button>
       <button id="room-fullscreen" hidden type="button">Fullscreen</button><button id="stop-room-playback" hidden type="button">Stop playback</button><button id="close-player" hidden>Leave party</button>
     </div>
   </div>
@@ -136,10 +129,6 @@
       <div id="screen"><p>Pick a title below to get started.</p></div>
       <div id="party-participants" class="participant-grid" aria-label="Participant tiles" hidden></div>
       <div id="source-row" class="player-controls" hidden>
-        <label for="provider-audio" hidden>Audio / subtitles</label><select id="provider-audio" hidden></select>
-        <label for="server">Source</label><select id="server"></select><span id="official-source" hidden></span>
-        <button id="next-source" type="button" hidden>Next source</button>
-        <button id="retry-player" type="button">Retry</button><a id="player-download" class="button" hidden>Download</a>
         <button id="previous-episode" type="button" hidden>Previous episode</button>
         <button id="next-episode" type="button" hidden>Next episode</button>
         <button id="sync" hidden>Sync to host</button>
@@ -149,7 +138,13 @@
       </div>
       <p id="play-status" class="quiet" role="status"></p>
       <details id="watch-settings" hidden>
-        <summary>Playback settings</summary>
+        <summary>Sources &amp; playback settings</summary>
+        <div class="player-controls source-options">
+        <label for="provider-audio" hidden>Audio / subtitles</label><select id="provider-audio" hidden></select>
+        <label for="server">Source</label><select id="server"></select><span id="official-source" hidden></span>
+        <button id="next-source" type="button" hidden>Next source</button>
+        <button id="retry-player" type="button">Retry</button><a id="player-download" class="button" hidden>Download</a>
+        </div>
         <div class="player-controls">
           <p id="player-help" class="quiet" hidden>Audio, captions, and playback controls vary by source. Check the player’s settings.</p>
           <label id="native-speed" hidden>Speed <select id="speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
@@ -164,24 +159,24 @@
     </div>
     <aside id="player-episodes" aria-label="Episodes" hidden></aside>
     <aside id="party-members" aria-label="Watch party members" hidden>
-      <div class="party-channel"><strong>Screening room</strong><span>Private party</span></div>
-      <div class="party-channel-list"><span class="channel-section">CHANNELS</span><button type="button" id="room-chat-jump"><span aria-hidden="true">#</span> Party chat</button><button type="button" id="room-voice-jump"><span aria-hidden="true">◖</span> Voice lounge</button></div>
-      <div class="members-heading"><p class="member-label">IN THE ROOM</p><button id="people-grid" type="button" aria-pressed="false" title="Toggle participant tiles" aria-label="Toggle participant tiles">▦</button></div>
+
+      <div class="party-channel-list"><span class="channel-section">Private channels</span><button type="button" id="room-chat-jump"><span aria-hidden="true">#</span> party-chat</button><button type="button" id="room-voice-jump"><span aria-hidden="true">◖</span> Screening room</button></div>
+      <div class="members-heading"><p class="member-label">Participants</p><button id="people-grid" type="button" aria-pressed="false" title="Toggle participant tiles" aria-label="Toggle participant tiles">▦</button></div>
       <ul id="members" aria-label="People in this room"></ul>
       <div class="voice-dock"><strong id="voice-connection">Voice off</strong><p id="voice-status" role="status" class="quiet">Join voice to talk with the room.</p>
-        <div class="voice-controls"><button id="voice-join">Join voice</button><button id="mute" hidden>Mute</button><button id="deafen" hidden>Deafen</button><button id="enable-audio" hidden>Enable audio</button><button id="audio-settings" type="button" aria-label="Voice settings" title="Voice settings">⚙</button></div>
+        <div class="voice-controls"><button id="voice-join">Join voice</button><button id="listen-only">Listen only</button><button id="mute" hidden>Mute</button><button id="deafen" hidden>Deafen</button><button id="enable-audio" hidden>Enable audio</button><button id="audio-settings" type="button" aria-label="Voice settings" title="Voice settings">⚙</button></div>
         <button id="push-to-talk" type="button" aria-keyshortcuts="V" hidden>Hold to talk (V)</button>
       </div><div id="voice-audio" hidden></div>
     </aside>
     <aside id="social" aria-label="Watch party chat" hidden>
-      <div class="social-head"><h3><span aria-hidden="true">#</span> Party chat</h3><span id="room-status" role="status" class="quiet"></span></div>
+      <div class="social-head"><h3><span aria-hidden="true">#</span> party-chat</h3><span id="room-status" role="status" class="quiet"></span></div>
       <div id="messages" role="log" aria-label="Messages" tabindex="0"></div>
-      <form id="chat-form"><input id="chat" aria-label="Message" placeholder="Message the room" maxlength="500" required><button>Send</button></form>
+      <form id="chat-form"><input id="chat" aria-label="Message" placeholder="Message #party-chat" maxlength="500" required><button>Send</button></form>
     </aside>
   </div>
 </section>
 </div>
-<dialog id="watch-dialog" aria-labelledby="watch-title"></dialog>
+<section id="party-workspace" aria-label="Watch party" hidden></section>
 <aside id="party-dock" aria-label="Active watch party" hidden>
   <div><strong>Watch party</strong><small id="dock-connection">Voice off</small></div>
   <button id="dock-return" type="button">Return</button><button id="dock-mute" type="button" hidden>Mute</button><button id="dock-deafen" type="button" hidden>Deafen</button><button id="dock-ptt" type="button" aria-keyshortcuts="V" hidden>Hold to talk</button><button id="dock-voice" type="button">Join voice</button><button id="dock-leave" type="button" aria-label="Leave watch party">Leave party</button>
@@ -193,8 +188,11 @@
     <label for="voice-output">Output device</label><select id="voice-output"><option value="">System default</option></select>
     <p id="device-status" class="quiet" role="status"></p>
     <label for="voice-mode">Input mode</label><select id="voice-mode"><option value="activity">Voice activity</option><option value="ptt">Push to talk (V)</option></select>
-    <label for="voice-sensitivity">Speaking indicator sensitivity</label><input id="voice-sensitivity" type="range" min="5" max="150" value="26">
-    <p class="quiet">Push to talk works with the V key or the hold button. Unmute first; typing never transmits.</p>
+    <label class="check"><input type="checkbox" id="voice-auto"> Automatic input sensitivity</label><small>In automatic mode, stay quiet for the first half second after unmuting while Larpie measures the room.</small>
+    <label for="voice-sensitivity">Input threshold <output id="threshold-value"></output></label><input id="voice-sensitivity" type="range" min="5" max="150" value="26">
+    <p class="quiet">Push to talk works with the V key or the hold button. Unmute first. Lower thresholds pick up quieter sounds.</p>
+    <label class="check"><input type="checkbox" id="voice-echo"> Echo cancellation</label>
+    <label class="check"><input type="checkbox" id="voice-noise"> Noise suppression</label>
     <div class="audio-test"><button id="mic-test" type="button">Test microphone</button><meter id="mic-meter" min="0" max=".25" value="0" aria-label="Microphone input level"></meter><p class="quiet">Private input-level test. Your test audio is not sent to the room.</p></div>
   </div>
 </dialog>
@@ -237,7 +235,7 @@
     <p id="profile-status" class="quiet" role="status"></p><button class="primary">Save profile</button>
   </form>
 </dialog>
-<dialog id="auth-dialog">
+<dialog id="auth-dialog" aria-labelledby="auth-title">
   <form id="auth-form">
     <div class="dialog-heading"><h2 id="auth-title">Sign in</h2><button type="button" data-close="auth-dialog" aria-label="Close sign-in dialog">✕</button></div>
     <div id="provider-signin" class="social-signin" hidden></div>
@@ -257,7 +255,7 @@
   <p id="friends-status" role="status" class="quiet"></p>
   <div id="friends-list"></div>
 </dialog>
-<dialog id="join-dialog">
+<dialog id="join-dialog" aria-label="Join a watch party">
   <form id="join-form">
     <div class="dialog-heading"><h2>Join a watch party</h2><button type="button" data-close="join-dialog" aria-label="Close join dialog">✕</button></div>
     <label for="invite">Invite link or room code</label><input id="invite" required maxlength="500">

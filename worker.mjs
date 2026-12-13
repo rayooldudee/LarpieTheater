@@ -338,7 +338,7 @@ export default {
     const secured = new Response(response.body, response);
     for (const [name, value] of Object.entries(privateHeaders)) secured.headers.set(name, value);
     secured.headers.set('Content-Security-Policy', offline
-      ? "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+      ? "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
       : `default-src 'self'; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; style-src 'self'; img-src 'self' https://image.tmdb.org; frame-src https://www.youtube-nocookie.com ${embedOrigins.join(' ')}; media-src 'self' https://video.blender.org https://upload.wikimedia.org; connect-src 'self' ${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`);
     if (url.protocol === 'https:') secured.headers.set('Strict-Transport-Security', 'max-age=31536000');
     secured.headers.set('Permissions-Policy', 'microphone=(self), camera=()');

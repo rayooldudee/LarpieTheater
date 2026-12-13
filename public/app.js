@@ -1,18 +1,19 @@
-import { initIntro, initSearchTyping } from './intro.js';
+import { initIntro } from './intro.js';
 import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
-import { Voice } from './voice.js?v=screening-room-3';
-import { theater } from './theater.js?v=screening-room-3';
-import { openFilmCredit, openFilmSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=screening-room-3';
-import { mountNativeControls } from './player-controls.js?v=screening-room-3';
-import { initAccountSecurity } from './account-security.js?v=screening-room-3';
+import { Voice } from './voice.js?v=51';
+import { theater } from './theater.js?v=51';
+import { openFilmCredit, playbackSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=51';
+import { mountNativeControls } from './player-controls.js?v=51';
+import { initAccountSecurity } from './account-security.js?v=51';
 
-import { providerAudioModes, providerSources, providerUrl, parseProviderEvent } from './provider-sources.js?v=screening-room-3';
-import { parseWatchPath, watchPath } from './watch-route.js?v=screening-room-3';
+import { providerAudioModes, providerSources, providerUrl, parseProviderEvent } from './provider-sources.js?v=51';
+import { parseWatchPath, watchPath } from './watch-route.js?v=51';
 
 const get = id => document.getElementById(id);
 const screen = get('screen');
-const watchDialog = get('watch-dialog');
+import { partyWorkspace } from './party-ui.js';
+const workspace = partyWorkspace();
 const watchPage = get('watch-page');
 const watch = get('watch');
 const localPositionKey = 'larpie:watch-positions';
@@ -143,6 +144,7 @@ function watchYouTube(element) {
     if (frame === element) playbackMessage('The video’s playback controls could not connect. Retry or open the official upload below.', true);
   });
 }
+const openFilmSources = item => playbackSources(item, Boolean(roomId));
 const syncAvailable = () => Boolean(openFilmSources(current).length || youtubeSyncPlayer);
 let catalog;
 
@@ -157,6 +159,8 @@ function send(message) {
 const speaking = new Set();
 const voice = new Voice(send, message => {
   get('voice-status').textContent = message;
+  get('enable-audio').hidden = !voice.blocked;
+  updateVoiceButtons();
 }, (id, active, level) => {
   if (id === 'test') { get('mic-meter').value = level; return; }
   const member = id === 'self' ? ownId : id;
@@ -171,6 +175,7 @@ const voice = new Voice(send, message => {
   }
 }, message => {
   get('voice-connection').textContent = message;
+  get('party-members').classList.toggle('voice-on', voice.active && !voice.suspended && !message.startsWith('0/'));
   get('dock-connection').textContent = message;
 });
 const isHost = () => Boolean(ownId && ownId === hostId);
@@ -262,7 +267,7 @@ function syncCommand(action) {
     return;
   }
   if (!(frame instanceof HTMLVideoElement)) return;
-  if (action === 'play') frame.play().catch(() => {});
+  if (action === 'play') frame.play().catch(() => playbackMessage('Press play to join synchronized playback.'));
   else if (action === 'pause') frame.pause();
   else if (action.startsWith('seek') && frame.readyState > 0) frame.currentTime = Number(action.slice(4));
 }
@@ -324,7 +329,7 @@ function showPlayer(item, options = {}) {
   get('room-label').hidden = !roomId;
   get('player-party').hidden = Boolean(roomId);
   get('theater-mode').hidden = false;
-  if (roomId && !watchDialog.open && !roomMinimized) watchDialog.showModal();
+  if (roomId && !workspace.open && !roomMinimized) workspace.show();
   get('watch-settings').open = false;
   get('source-row').hidden = false;
   get('watch-title').textContent = item.title;
@@ -452,7 +457,7 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
       });
     }
     next.addEventListener('error', () => {
-      if (frame === next) playbackMessage('This source couldn’t load. Try again or choose another source.', true);
+      if (frame === next) playbackMessage(roomId ? 'This party source couldn’t load. Retry under Sources & playback settings.' : 'This source couldn’t load. Try again or choose another source.', true);
     });
   } else if (official) {
     next = document.createElement('iframe');
@@ -802,7 +807,7 @@ function recordPlayback(status, position, duration) {
 }
 
 function roomIdentityNodes() {
-  return [...watchDialog.querySelectorAll('.person-avatar[data-user], .person-label[data-user]')];
+  return [...watch.querySelectorAll('.person-avatar[data-user], .person-label[data-user]')];
 }
 function paintRoomPeople() {
   for (const node of roomIdentityNodes()) {
@@ -851,6 +856,13 @@ function appendMessage(message) {
   if (line.dataset.messageId) body.append(reactionControls(message.id, message.reactions || []));
   line.append(avatar(message.name, roomPeople.get(message.name)?.avatar), body);
   const log = get('messages');
+  const prev = log.lastElementChild;
+  line.dataset.author = message.name;
+  line.dataset.time = message.at;
+  if (prev?.dataset.author === message.name && message.at - Number(prev.dataset.time) < 300000) {
+    line.classList.add('continuation');
+    line.title = time.textContent;
+  }
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 50;
   log.append(line);
   while (log.childElementCount > 50) log.firstElementChild.remove();
@@ -866,6 +878,7 @@ function reactionControls(id, reactions) {
     button.type = 'button';
     button.setAttribute('aria-label', name + ' reaction' + (reaction?.count ? ', ' + reaction.count : ''));
     button.setAttribute('aria-pressed', String(Boolean(reaction?.mine)));
+    if (!reaction?.count) button.classList.add('add-reaction');
     button.textContent = emoji + (reaction?.count ? ' ' + reaction.count : '');
     button.onclick = () => send({ type: 'reaction', id, emoji });
     row.append(button);
@@ -879,16 +892,23 @@ function iconButton(control, glyph, label) {
   control.setAttribute('aria-label', label);
 }
 function updateVoiceButtons() {
-  get('voice-join').textContent = voice.active ? 'Disconnect voice' : 'Join voice';
+  get('listen-only').hidden = voice.active;
+  const join = get('voice-join');
+  if (voice.active) iconButton(join,'phone','Disconnect voice');
+  else {
+    join.textContent = 'Join voice';
+    join.removeAttribute('aria-label');
+    join.title = 'Join muted with microphone';
+  }
   get('mute').hidden = !voice.stream;
   iconButton(get('mute'), voice.muted || voice.deaf ? 'mute' : 'mic', voice.muted ? 'Unmute microphone' : 'Mute microphone');
   get('mute').setAttribute('aria-pressed', String(voice.muted || voice.deaf));
-  get('mute').disabled = voice.deaf;
+  get('mute').disabled = voice.deaf || voice.suspended || voice.testing;
   get('deafen').hidden = !voice.active;
   iconButton(get('deafen'), voice.deaf ? 'deaf' : 'headphones', voice.deaf ? 'Undeafen' : 'Deafen');
   get('deafen').setAttribute('aria-pressed', String(voice.deaf));
-  get('enable-audio').hidden = !voice.active;
-  get('push-to-talk').hidden = !voice.active || !voice.settings.ptt;
+  get('enable-audio').hidden = !voice.active || !voice.blocked;
+  get('push-to-talk').hidden = !voice.active || !voice.stream || !voice.settings.ptt;
   get('push-to-talk').disabled = voice.muted || voice.deaf || !voice.stream;
   for (const [id, source] of [['dock-mute','mute'],['dock-deafen','deafen']]) {
     const target = get(id), main = get(source);
@@ -934,14 +954,14 @@ async function applyRoomState(message) {
       return;
     }
     showPlayer(item);
-    if (isHost() && watchDialog.open) get('watch-title').focus();
+    if (isHost() && workspace.open) get('watch-title').focus();
   } else syncPlayer();
   refreshPlayerControls();
 }
 
 function updateInvite(invite) {
   roomInvite = invite;
-  const url = new URL(location.href);
+  const url = new URL('/', location.origin);
   url.searchParams.delete('room');
   url.hash = 'room=' + roomId + '.' + roomInvite;
   history.replaceState(null, '', url);
@@ -993,9 +1013,11 @@ function receive(event) {
     const previousOpen = get('members').querySelector('details[open]')?.closest('[data-member]')?.dataset.member;
     const focused = document.activeElement?.closest('#members [data-member]')?.dataset.member;
     const focusRole = document.activeElement?.dataset.control;
+    const memberRows = new Map();
     get('members').replaceChildren(...message.members.map(member => {
       const line = document.createElement('li');
       line.dataset.member = member.id;
+      memberRows.set(member.id, line);
       line.classList.toggle('speaking', speaking.has(member.id));
       const identity = document.createElement('div');
       identity.append(personName(member.name));
@@ -1064,6 +1086,9 @@ function receive(event) {
       const activity = document.createElement('small'); activity.className = 'speaking-state';
       activity.textContent = speaking.has(member.id) ? 'Speaking' : '';
       tile.append(avatar(member.name, roomPeople.get(member.name)?.avatar), personName(member.name), label, activity);
+      const row = memberRows.get(member.id);
+      const menu = row.querySelector('details');
+      if (menu) workspace.memberMenu(row, tile, menu);
       return tile;
     }));
     loadRoomPeople();
@@ -1146,13 +1171,14 @@ function enterRoom(id, invite, media) {
     history.replaceState(null, '', back.pathname + back.search + back.hash);
     dispatchEvent(new PopStateEvent('popstate'));
   }
-  watchDialog.append(watch);
+  get('party-workspace').append(watch);
+  workspace.reset();
   initialMedia = media;
   roomId = id;
   retryCount = 0;
   updateInvite(invite);
   get('watch').hidden = false;
-  if (!watchDialog.open && !roomMinimized) watchDialog.showModal();
+  if (!workspace.open && !roomMinimized) workspace.show();
   get('social').hidden = false;
   get('party-members').hidden = false;
   get('room-fullscreen').hidden = !document.fullscreenEnabled;
@@ -1199,7 +1225,7 @@ function leaveRoom() {
   get('stop-room-playback').hidden = true;
   get('party-participants').hidden = true;
   get('people-grid').setAttribute('aria-pressed', 'false');
-  get('watch').classList.remove('party-view');
+  get('watch').classList.remove('party-view','channels-hidden','chat-hidden');
   speaking.clear();
   updateVoiceButtons();
   clearTimeout(reconnectTimer);
@@ -1221,7 +1247,7 @@ function leaveRoom() {
   roomId = roomInvite = ownId = hostId = shared = current = initialMedia = null;
   receivedPosition = undefined;
   get('watch').hidden = true;
-  if (watchDialog.open) watchDialog.close();
+  if (workspace.open) workspace.close();
   get('source-row').hidden = true;
   get('watch-settings').hidden = true;
   get('social').hidden = true;
@@ -1243,7 +1269,7 @@ function returnToParty() {
   if (!roomId) return;
   roomMinimized = false;
   get('party-dock').hidden = true;
-  if (!watchDialog.open) watchDialog.showModal();
+  if (!workspace.open) workspace.show();
   get('watch-title').focus();
 }
 get('minimize-room').onclick = () => {
@@ -1251,7 +1277,7 @@ get('minimize-room').onclick = () => {
   roomMinimized = true;
   voice.press(false);
   if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
-  watchDialog.close();
+  workspace.close();
   get('party-dock').hidden = false;
   get('party-nav').focus();
 };
@@ -1296,16 +1322,14 @@ get('rotate-invite').onclick = () => {
 };
 get('copy-room').onclick = async () => {
   try {
-    await navigator.clipboard.writeText(location.href);
+    const url = new URL('/', location.origin);
+    url.hash = 'room=' + roomId + '.' + roomInvite;
+    await navigator.clipboard.writeText(url.href);
     get('room-status').textContent = 'Invite copied';
   } catch {
     get('room-status').textContent = 'Copy the invite from your address bar.';
   }
 };
-watchDialog.addEventListener('cancel', event => {
-  event.preventDefault();
-  get('minimize-room').click();
-});
 get('close-player').onclick = () => {
   leaveRoom();
   if (lastPlayed?.isConnected) lastPlayed.focus();
@@ -1316,13 +1340,16 @@ get('chat-form').onsubmit = event => {
   const input = get('chat');
   if (input.value.trim() && send({ type: 'chat', text: input.value })) input.value = '';
 };
-get('voice-join').onclick = async () => {
+get('listen-only').onclick = () => toggleVoice(true);
+get('voice-join').onclick = () => toggleVoice(false);
+async function toggleVoice(listenOnly) {
   const button = get('voice-join');
+  if (button.disabled) return;
   if (!voice.active && socket?.readyState !== WebSocket.OPEN) return;
   button.disabled = true;
   try {
     if (voice.active) voice.leave();
-    else await voice.join(roomId);
+    else await voice.join(roomId, listenOnly);
   } catch (error) { get('voice-status').textContent = error.message; }
   finally { button.disabled = false; updateVoiceButtons(); }
 };
@@ -1334,8 +1361,6 @@ get('dock-mute').onclick = () => get('mute').click();
 get('dock-deafen').onclick = () => get('deafen').click();
 get('dock-voice').onclick = () => get('voice-join').click();
 get('dock-leave').onclick = () => { if (confirm('Leave the party? Voice and playback will disconnect on this device.')) leaveRoom(); };
-get('room-chat-jump').onclick = () => { get('chat').focus(); get('social').scrollIntoView({block:'nearest'}); };
-get('room-voice-jump').onclick = () => get('voice-join').focus();
 get('people-grid').onclick = () => {
   const grid = get('party-participants'); grid.hidden = !grid.hidden;
   get('people-grid').setAttribute('aria-pressed', String(!grid.hidden));
@@ -1367,7 +1392,15 @@ async function populateDevices() {
     status.textContent = get('voice-output').disabled ? 'This browser uses the system output device.' : 'Device names become available after microphone permission.';
   } catch (error) { status.textContent = error.message; }
 }
+function refreshInputSettings() {
+  for (const key of ['auto','echo','noise']) get('voice-' + key).checked = voice.settings[key];
+  get('voice-sensitivity').disabled = voice.settings.auto || voice.settings.ptt;
+  get('voice-auto').disabled = voice.settings.ptt;
+  get('threshold-value').textContent = voice.settings.ptt ? '· hold to talk' : voice.settings.auto ? '· auto' :
+    Math.round(20 * Math.log10(voice.settings.sensitivity)) + ' dBFS';
+}
 get('audio-settings').onclick = () => {
+  refreshInputSettings();
   get('voice-mode').value = voice.settings.ptt ? 'ptt' : 'activity';
   get('voice-sensitivity').value = Math.round(voice.settings.sensitivity * 1000);
   audioDialog.showModal(); populateDevices();
@@ -1380,8 +1413,24 @@ get('voice-input').onchange = async event => {
   finally { event.target.disabled = false; }
 };
 get('voice-output').onchange = event => voice.prefer('output', event.target.value);
-get('voice-mode').onchange = event => { voice.prefer('ptt', event.target.value === 'ptt'); updateVoiceButtons(); };
-get('voice-sensitivity').oninput = event => voice.prefer('sensitivity', Number(event.target.value) / 1000);
+get('voice-mode').onchange = event => { voice.prefer('ptt', event.target.value === 'ptt'); refreshInputSettings(); updateVoiceButtons(); };
+get('voice-sensitivity').oninput = event => {
+  voice.prefer('sensitivity', Number(event.target.value) / 1000);
+  refreshInputSettings();
+};
+for (const key of ['auto','noise','echo']) get('voice-' + key).onchange = async event => {
+  const previous = voice.settings[key];
+  voice.prefer(key, event.target.checked);
+  if (key !== 'auto') {
+    try {
+      voice.stopTest();
+      get('mic-test').textContent = 'Test microphone';
+      await voice.changeInput(voice.settings.input);
+    } catch (error) { voice.prefer(key, previous); get('device-status').textContent = error.message; }
+  }
+  refreshInputSettings();
+  updateVoiceButtons();
+};
 get('mic-test').onclick = async () => {
   const button = get('mic-test');
   if (voice.testing) { voice.stopTest(); button.textContent = 'Test microphone'; return; }
@@ -1392,7 +1441,16 @@ get('mic-test').onclick = async () => {
 };
 audioDialog.addEventListener('close', () => { voice.stopTest(); get('mic-test').textContent = 'Test microphone'; });
 for (const ptt of [get('push-to-talk'),get('dock-ptt')]) {
-  ptt.addEventListener('pointerdown', event => { if (!ptt.disabled) { ptt.setPointerCapture(event.pointerId); voice.press(true); } });
+  ptt.addEventListener('keydown', event => {
+    if (event.code !== 'Space' && event.code !== 'Enter') return;
+    event.preventDefault();
+    if (!event.repeat) voice.press(true);
+  });
+  ptt.addEventListener('keyup', event => {
+    if (event.code === 'Space' || event.code === 'Enter') voice.press(false);
+  });
+  ptt.addEventListener('blur', () => voice.press(false));
+  ptt.addEventListener('pointerdown', event => { if (event.button === 0 && !ptt.disabled) { ptt.setPointerCapture(event.pointerId); voice.press(true); } });
   for (const type of ['pointerup','pointercancel','lostpointercapture']) ptt.addEventListener(type, () => voice.press(false));
 }
 document.addEventListener('keydown', event => {
@@ -1408,8 +1466,7 @@ document.addEventListener('dragstart', event => {
   if (event.target instanceof HTMLImageElement) event.preventDefault();
 });
 initIntro();
-initSearchTyping();
-const openFriends = friendsDialog(api, requireAccount);
+const openFriends = friendsDialog(api, requireAccount, name => catalog.showProfile(name));
 get('friends-nav').onclick = () => openFriends();
 catalog = theater({ api, play: choose, requireAccount, inRoom: () => Boolean(roomId), openFriends,
   onBrowse: dismissWatchPage });

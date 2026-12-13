@@ -73,16 +73,18 @@ with sync_playwright() as pw:
             assert not overflow
             assert p.locator('.mast-inner').evaluate('(e) => e.scrollWidth <= e.clientWidth + 1')
             if width <= 760:
-                assert abs(p.locator('.feature-nav').bounding_box()['width']-p.locator('.feature-screen').bounding_box()['width']) <= 1, 'mobile lineup must fill the same width as the feature screen'
+                assert p.locator('.spotlight').bounding_box()['height'] < 390
             assert not errors
             assert p.locator('.primary-nav [data-page=home]').get_attribute('aria-current')=='page'
             assert p.locator('#hero-title').inner_text()=='Big Buck Bunny'
             assert p.locator('#hero-select button').count()==8
-            # switch to another verified public-domain fixture; no external players invoked
+            # switch to another credited open film; no external players invoked
             p.locator('#hero-select button').nth(1).click()
             assert p.locator('#hero-title').inner_text()=='Sintel'
             assert p.locator('#hero-play').is_visible()
+            p.locator('#site-menu summary').click()
             p.locator('#program-refresh').click()
+            p.locator('#site-menu summary').click()
             p.wait_for_function("!document.querySelector('#program-refresh').disabled")
             p.locator('#hero-select button').nth(1).wait_for()
             assert p.locator('#hero-title').inner_text()=='Sintel'
@@ -96,7 +98,7 @@ with sync_playwright() as pw:
             assert p.locator('#genre-shelf').is_visible()
             assert p.locator('#genre-shelf .genre').count()>10
             assert p.locator('#quick-library').is_visible()
-            assert p.locator('#quick-party').is_visible()
+            assert p.locator('#party-nav').is_visible()
             assert p.locator('.media-tile>.tile-caption').first.is_visible()
             if width in (1440,390):
                 p.locator('#hero-select button').first.click()
@@ -112,6 +114,8 @@ with sync_playwright() as pw:
                 p.locator('#watch-page').wait_for(state='visible')
                 p.wait_for_timeout(200)
                 assert '/watch/movie/' in p.url
+                assert not p.locator("#browse-shell").is_visible()
+                p.locator("#watch-settings summary").click()
                 assert p.locator('#next-source').is_visible()
                 prev=p.locator('#server').input_value()
                 p.locator('#next-source').click()

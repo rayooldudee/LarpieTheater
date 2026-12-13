@@ -1,8 +1,10 @@
-# LarpieTheater
+# Larpie
+
+**Development only.** Read [the current verification record](PHASE5-1-VERIFICATION.md) and [design decisions](DESIGN.md) before release. Run `node --test tests/*.test.mjs` with Node 24. For local Worker development, use `npx wrangler dev --local` with disposable storage and separate development credentials. Keep production resources disconnected.
 
 A public movie and TV catalog with individual accounts and invite-link watch parties. The browser handles the player and voice. One Cloudflare Worker keeps account sessions, room playback state and the last 50 chat messages per room in SQLite-backed Durable Objects.
 
-## Deploy once
+## Deployment reference for an approved release
 
 1. Put the extracted contents in the root of a GitHub repo. In Cloudflare, open **Workers & Pages → Create application → GitHub**, then connect the repo. Use Worker name `larpietheater`, leave the build command blank, and use `npx wrangler deploy` as the deploy command. You can also deploy with Wrangler from a clone. The first deployment creates both storage bindings automatically.
 2. Under the Worker's **Settings → Variables and Secrets**, add your TMDB API Read Access Token as `TMDB_READ_TOKEN` to enable title search. The latest feeds are available without it.
@@ -25,13 +27,13 @@ Room links place the invite in a URL fragment. Treat it like a password and only
 
 Home rotates through featured films and series from TMDB, with open films in a separate shelf. Recent Movies, TV Shows, and Episodes check addition feeds and fall back to TMDB. Anime is Japanese animation from the TMDB TV catalog. A title’s details show credits and US provider listings when available.
 
-**Watch** opens a shareable page with native open films, official anime uploads, or a choice of external embed players. Episodes sit beside the player on desktop and below it on mobile. A title listing can offer source choices before playable video has been confirmed. Selected anime seasons have AniList-mapped Sub, Dub, and Hardcoded Subs choices. Availability varies by provider and episode. Native film sources support Watch Party sync. Embedded episodes and films play independently in each participant’s browser. Live TV and sports listings link to official broadcasts.
+**Watch** opens native open films or selected official anime uploads. Title and series listings point to outside services. A provider may offer only some seasons or require a subscription. Room sync requires a supported, ready player on each device. Live TV and sports link to broadcasters.
 
 Open films use browser-native playback. **Keyboard shortcuts** shows the keys available for that video. Caption, alternate audio, picture-in-picture and AirPlay controls appear when the browser and source support them. The film details and player link to the creator and the applicable license.
 
 ## Web app and offline files
 
-Use **Install Larpie Theater** from the site menu when your browser offers installation. The offline player is also available from the menu. It plays a file already saved on the device and keeps it local to that page. A service worker caches the offline page and its assets after an online visit. Catalog queries, account data and video streams are outside that cache.
+Use **Install Larpie** from the site menu when your browser offers installation. The offline player is also available from the menu. It plays a file already saved on the device and keeps it local to that page. A service worker caches the offline page and its assets after an online visit. Catalog queries, account data and video streams are outside that cache.
 
 ## Profiles and libraries
 
@@ -51,7 +53,7 @@ On managed ChromeOS, microphone policy and network rules can affect WebRTC or em
 - [Discord redesign](https://www.youtube.com/@juxtopposed) informed the separate member, voice, and conversation areas next to playback.
 - [VLC redesign](https://www.youtube.com/watch?v=ERFeOgqk324) informed the compact row of playback and source controls. The layout stacks on narrow screens.
 
-The current layout follows the supplied 1Shows desktop and phone reference for the header, feature artwork, rails, title view, and player. Use the five supplied videos as the design reference for future updates. They informed hierarchy and image overlays (Kole Jain, 0:56 and 8:29), artwork prominence and visible filter context (uxpeak, 0:49 and 11:46), compact search and playback (Juxtopposed’s Apple Music redesign, 7:36 and 18:40), keeping the main menu centered on content (Toxiquid, 2:28), and media-led title pages and filters beside results (Juxtopposed’s IMDb redesign, 7:51 and 11:23).
+The current visual system is documented in [DESIGN.md](DESIGN.md).
 
 ## Anime and episode browsing
 
@@ -84,4 +86,4 @@ An existing username and password account can attach a provider through Edit pro
 
 ## Watch progress
 
-Use the plus button to save a title to Wants to Larp. A supported player moves it to Currently Larping as it plays. A movie moves to Larped on completion. For ended series, Larped requires completion of all regular episodes known to TMDB. Returning series can stay in Currently Larping between seasons. Progress is saved periodically and on pause, page exit and player close. External servers that do not report playback cannot save reliable progress. VidSrc and the native film player support both progress and seeking back to a timestamp.
+Use the bookmark or title menu to save a title to Wants to Larp. A supported player moves it to Currently Larping as it plays. A movie moves to Larped on completion. For ended series, Larped requires completion of all regular episodes known to TMDB. Returning series can stay in Currently Larping between seasons. Progress is saved periodically and on pause, page exit and player close. External provider sites manage their own history.

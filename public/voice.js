@@ -4,7 +4,7 @@ export class Voice {
     this.status = status;
     this.activity = activity;
     this.connection = connection;
-    this.settings = { input: '', output: '', ptt: false, sensitivity: 0.026, echo: true, noise: true, gain: true };
+    this.settings = { input: '', output: '', ptt: false, auto: false, sensitivity: 0.026, echo: true, noise: true, gain: true };
     try {
       const saved = JSON.parse(localStorage.getItem('larpie:voice-preferences') || '{}');
       for (const key of Object.keys(this.settings)) if (typeof saved[key] === typeof this.settings[key]) this.settings[key] = saved[key];
@@ -24,7 +24,8 @@ export class Voice {
     this.generation = 0;
   }
 
-  async join(roomId) {
+  async join(roomId, listenOnly = false) {
+    if (this.active) return;
     const generation = ++this.generation;
     let ice;
     try {
@@ -36,31 +37,28 @@ export class Voice {
       return;
     }
     if (this.generation !== generation) return;
-    let stream = null;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: this.constraints(), video: false
-      });
-    } catch {}
-    if (this.generation !== generation) {
-      stream?.getTracks().forEach(track => track.stop());
-      return;
+    this.listenOnly = listenOnly;
+    if (!listenOnly) {
+      try { await this.capture(generation, this.settings.input); }
+      catch { /* No raw microphone fallback when processing or consent fails. */ }
     }
+    if (this.generation !== generation) return;
     this.ice = ice;
-    this.stream = stream;
     this.active = true;
     this.muted = true; // Consent to enter voice is not consent to transmit automatically.
     this.pressed = false;
     this.applyControls();
-    this.startMeter('self', stream);
+    this.startMeter('self', this.stream);
     this.timer = setInterval(() => this.poll(), 110);
     this.connection('Voice joined · waiting for peers');
-    this.status(stream ? 'Microphone muted · connected to voice' : 'Listening only · microphone unavailable');
+    this.status(this.stream ? 'Microphone muted' : listenOnly ? 'Listening only' : 'Listening only · microphone unavailable');
   }
 
   mute() {
-    if (!this.stream) return;
+    if (!this.stream || this.switching || this.testing || this.suspended) return;
+    this.pressed = false;
     this.muted = !this.muted;
+    if (!this.muted) this.context?.resume().catch(()=>{});
     this.applyControls();
   }
 
@@ -74,18 +72,24 @@ export class Voice {
 
   deafen() {
     if (!this.active) return;
+    this.pressed = false;
     this.deaf = !this.deaf;
+    if (this.deaf) this.muted = true;
     for (const id of this.peers.keys()) this.applyPeer(id);
     this.applyControls();
   }
 
   applyControls() {
-    for (const track of this.stream?.getAudioTracks() || []) track.enabled = this.transmitting();
-    if (this.suspended) return;
+    const enabled = this.transmitting();
+    for (const track of this.stream?.getAudioTracks() || []) track.enabled = enabled;
+    for (const track of this.raw?.getAudioTracks() || []) track.enabled = enabled;
+    this.gate?.port.postMessage({ enabled, ptt: this.settings.ptt,
+      sensitivity: this.settings.sensitivity, auto: this.settings.auto });
+    if (this.suspended || !this.active) return;
     this.announce();
     const microphone = this.stream
-      ? (this.testing ? 'Microphone test · not transmitting' : this.muted ? 'Microphone muted' : this.settings.ptt ? (this.pressed ? 'Transmitting' : 'Hold V to talk') : 'Microphone on')
-      : 'Listening only · microphone unavailable';
+      ? (this.testing ? 'Microphone test · not transmitting' : this.muted ? 'Microphone muted' : this.settings.ptt ? (this.pressed ? 'Transmitting' : 'Hold V to talk') : 'Voice activation on')
+      : this.listenOnly ? 'Listening only' : 'Listening only · microphone unavailable';
     this.status(this.deaf ? 'Deafened' : microphone);
   }
 
@@ -93,6 +97,8 @@ export class Voice {
     this.generation++;
     if (!this.active) return;
     this.suspended = true;
+    this.stopTest();
+    this.muted = true;
     this.pressed = false;
     this.connection('Reconnecting voice…');
     for (const id of this.peers.keys()) this.drop(id);
@@ -104,6 +110,7 @@ export class Voice {
     if (!this.suspended) return;
     this.suspended = false;
     this.lastAnnouncement = null;
+    this.connection("Voice rejoined · waiting for peers");
     this.applyControls();
   }
 
@@ -112,6 +119,7 @@ export class Voice {
     if (!peer) return;
     this.peers.delete(id);
     this.stopMeter(id);
+    clearTimeout(peer.retry);
     peer.pc.close();
     peer.audio.srcObject = null;
     peer.audio.remove();
@@ -120,6 +128,11 @@ export class Voice {
   leave(announce = true) {
     this.generation++;
     for (const id of this.peers.keys()) this.drop(id);
+    this.active = false;
+    this.inputSource?.disconnect();
+    this.gate?.disconnect();
+    this.raw?.getTracks().forEach(track => track.stop());
+    this.raw = this.inputSource = this.gate = this.destination = this.gateReady = null;
     this.stream?.getTracks().forEach(track => track.stop());
     this.stream = null;
     this.stopTest();
@@ -130,11 +143,11 @@ export class Voice {
     this.peerPreferences.clear();
     this.memberNames.clear();
     this.lastAnnouncement = null;
-    this.active = false;
     this.suspended = false;
     this.muted = false;
     this.deaf = false;
     this.pressed = false;
+    this.blocked = false;
     this.connection('Voice off');
     if (announce) this.send({ type: 'voice', active: false });
     this.status('Voice off');
@@ -151,9 +164,14 @@ export class Voice {
     this.peers.set(id, peer);
     const isCurrent = () => this.peers.get(id) === peer;
     const track = this.stream?.getAudioTracks()[0];
-    peer.transceiver = track
-      ? pc.addTransceiver(track, { direction: 'sendrecv', streams: [this.stream] })
-      : pc.addTransceiver('audio', { direction: 'sendrecv' });
+    // addTrack allows the answerer to reuse the incoming audio m-line.
+    // Pre-creating a transceiver on both ends can leave the answerer's sender unpaired.
+    if (track) pc.addTrack(track, this.stream);
+    else if (this.ownId < id) pc.addTransceiver('audio', { direction: 'recvonly' });
+    pc.onicegatheringstatechange = () => {
+      if (!isCurrent() || pc.iceGatheringState !== 'complete' || peer.hasCandidate) return;
+      this.status('No audio route found. Check your connection and rejoin voice.');
+    };
     this.applyPeer(id);
     this.applyOutput(audio);
     pc.ontrack = event => {
@@ -161,15 +179,39 @@ export class Voice {
       audio.srcObject = event.streams[0] || new MediaStream([event.track]);
       this.startMeter(id, audio.srcObject);
       audio.play().catch(() => {
-        if (isCurrent()) this.status('Click Enable audio to hear the room.');
+        if (isCurrent()) { this.blocked = true; this.status('Click Enable audio to hear the room.'); }
       });
     };
     pc.onicecandidate = event => {
+      if (event.candidate) peer.hasCandidate = true;
       if (event.candidate && isCurrent()) this.send({ type: 'signal', to: id, signal: { candidate: event.candidate.toJSON() } });
     };
     pc.onconnectionstatechange = () => {
       if (!isCurrent()) return;
-      if (pc.connectionState === 'failed') this.status('Voice connection failed. Rejoin voice or check the network.');
+      if (pc.connectionState === 'connected') {
+        clearTimeout(peer.retry);
+        peer.attempts = 0;
+      } else if (['disconnected','failed'].includes(pc.connectionState)) {
+        this.status('Reconnecting audio…');
+        // The original offerer alone restarts ICE, avoiding simultaneous offers.
+        if (this.ownId < id) {
+          clearTimeout(peer.retry);
+          const restart = async () => {
+            if (!isCurrent() || pc.connectionState === 'connected') return;
+            if ((peer.attempts || 0) >= 3) { this.status('Voice failed. Disconnect and rejoin voice.'); return; }
+            peer.attempts = (peer.attempts || 0) + 1;
+            try {
+              if (pc.signalingState === 'stable') {
+                pc.restartIce();
+                await pc.setLocalDescription();
+                if (isCurrent()) this.send({ type: 'signal', to: id, signal: { description: pc.localDescription.toJSON() } });
+              }
+            } catch { /* Retry with bounded backoff. */ }
+            if (isCurrent()) peer.retry = setTimeout(restart, 5000 * peer.attempts);
+          };
+          peer.retry = setTimeout(restart, 2500);
+        }
+      }
       this.reportConnection();
     };
     return peer;
@@ -177,6 +219,7 @@ export class Voice {
 
   update(members, ownId) {
     if (!this.active || this.suspended || !members.some(member => member.id === ownId && member.voice)) return;
+    this.ownId = ownId;
     for (const member of members) this.memberNames.set(member.id, member.name);
     const wanted = new Set(members.filter(member => member.voice && member.id !== ownId).map(member => member.id));
     for (const id of this.peers.keys()) if (!wanted.has(id)) this.drop(id);
@@ -236,13 +279,14 @@ export class Voice {
     if (!Object.hasOwn(this.settings, key)) return;
     this.settings[key] = value;
     try { localStorage.setItem('larpie:voice-preferences', JSON.stringify(this.settings)); } catch {}
-    if (key === 'ptt') this.pressed = false;
+    if (key === 'ptt') { this.pressed = false; this.muted = true; }
     if (key === 'output') for (const { audio } of this.peers.values()) this.applyOutput(audio);
-    if (key !== 'output' && key !== 'sensitivity') this.applyControls();
+    if (this.active && key !== 'output') this.applyControls();
   }
 
   press(down) {
     if (!this.settings.ptt || !this.active || this.pressed === down) return;
+    if (down && (this.suspended || this.testing || this.deaf || this.muted)) return;
     this.pressed = down;
     this.applyControls();
   }
@@ -251,36 +295,71 @@ export class Voice {
     if (!navigator.mediaDevices?.enumerateDevices) throw new Error('Audio device selection is not supported in this browser.');
     return (await navigator.mediaDevices.enumerateDevices()).filter(d => ['audioinput', 'audiooutput'].includes(d.kind));
   }
-  async changeInput(deviceId) {
-    const previous = this.settings.input;
-    this.settings.input = deviceId;
-    const generation = this.generation;
-    if (!this.active) { this.prefer('input', deviceId); return; }
-    let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: this.constraints(), video: false }); }
-    catch (error) { this.settings.input = previous; throw new Error('Could not access the selected microphone.'); }
-    if (generation !== this.generation || !this.active) { stream.getTracks().forEach(t=>t.stop()); return; }
-    const track = stream.getAudioTracks()[0];
+  // Only the processed destination is attached to a peer. Keep its track stable
+  // across device swaps so a late negotiation cannot bypass the gate.
+  async capture(generation, deviceId) {
+    const media = await navigator.mediaDevices.getUserMedia({ audio: {
+      ...this.constraints(), deviceId: deviceId ? { exact: deviceId } : undefined
+    }, video: false });
+    const track = media.getAudioTracks()[0];
     track.enabled = false;
     try {
-      const replaced = new Set();
-      // A peer can join while replaceTrack resolves. Check the live set again before committing.
-      while (true) {
-        const pending = [...this.peers.values()].filter(peer => !replaced.has(peer));
-        if (!pending.length) break;
-        await Promise.all(pending.map(peer => peer.transceiver.sender.replaceTrack(track).then(() => replaced.add(peer))));
-        if (generation !== this.generation || !this.active) { stream.getTracks().forEach(t=>t.stop()); return; }
+      if (generation !== this.generation) return;
+      if (!this.context) this.context = new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = this.context;
+      this.gateReady ||= ctx.audioWorklet.addModule('/voice-gate.js?v=51').catch(error => {
+        if (this.context === ctx) this.gateReady = null;
+        throw error;
+      });
+      await this.gateReady;
+      if (generation !== this.generation) return;
+      const source = ctx.createMediaStreamSource(media);
+      if (!this.gate) {
+        const gate = new AudioWorkletNode(ctx, 'larpie-input', {
+          channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1]
+        });
+        const destination = ctx.createMediaStreamDestination();
+        gate.connect(destination);
+        destination.stream.getAudioTracks()[0].enabled = false;
+        this.gate = gate;
+        this.destination = destination;
+        this.stream = destination.stream;
+        gate.onprocessorerror = () => {
+          if (gate !== this.gate) return;
+          this.muted = true;
+          this.applyControls();
+          this.status('Audio processing stopped. Disconnect and rejoin voice.');
+        };
       }
-    } catch {
-      await Promise.allSettled([...this.peers.values()].map(peer => peer.transceiver.sender.replaceTrack(this.stream?.getAudioTracks()[0] || null)));
-      stream.getTracks().forEach(t=>t.stop());
-      this.settings.input = previous;
-      throw new Error('Could not switch microphone. Disconnect and rejoin voice.');
+      source.connect(this.gate);
+      this.inputSource?.disconnect();
+      this.raw?.getTracks().forEach(t=>t.stop());
+      this.inputSource = source;
+      this.raw = media;
+      track.onended = () => {
+        if (this.raw !== media) return;
+        this.muted = true;
+        this.applyControls();
+        this.status('Microphone disconnected. Select an input in settings.');
+      };
+    } finally {
+      if (media !== this.raw) media.getTracks().forEach(t => t.stop());
     }
-    if (generation !== this.generation || !this.active) { stream.getTracks().forEach(t=>t.stop()); return; }
-    this.stream?.getTracks().forEach(t=>t.stop());
-    this.stream = stream;
-    this.startMeter('self', stream);
+  }
+
+  async changeInput(deviceId) {
+    if (this.switching) throw new Error('Wait for the microphone switch to finish.');
+    if (this.active && this.stream) {
+      this.switching = true;
+      this.muted = true;
+      this.pressed = false;
+      this.applyControls();
+      const generation = this.generation;
+      try { await this.capture(generation, deviceId); }
+      catch { throw new Error('Could not switch microphone. Check microphone permission.'); }
+      finally { this.switching = false; }
+      if (generation !== this.generation) return;
+    }
     this.prefer('input', deviceId);
   }
 
@@ -339,7 +418,7 @@ export class Voice {
       meter.analyser.getByteTimeDomainData(meter.buffer);
       const level = Math.sqrt(meter.buffer.reduce((sum,x) => sum + ((x - 128) / 128) ** 2, 0) / meter.buffer.length);
       const audible = id === 'self' ? this.transmitting() : id === 'test' ? false : !this.deaf && !this.peerPreference(id).muted;
-      if (audible && level > this.settings.sensitivity) meter.lastHeard = now;
+      if (audible && level > .004) meter.lastHeard = now;
       const speaking = Boolean(audible && now - meter.lastHeard < 350);
       if (id === 'test') this.activity(id, false, level);
       else if (meter.speaking !== speaking) { meter.speaking = speaking; this.activity(id,speaking,level); }
@@ -367,6 +446,8 @@ export class Voice {
     this.stopTest();
     const token = this.testToken = Symbol();
     this.testing = true;
+    this.muted = true;
+    this.pressed = false;
     this.applyControls();
     try {
       // Separate capture stream: the test is never added to a peer connection.
@@ -375,7 +456,7 @@ export class Voice {
       this.testStream = stream;
       this.startMeter('test',stream);
       this.testTimer = setInterval(()=>this.poll(), 110);
-    } catch { this.stopTest(); throw new Error('Microphone test could not access the selected device.'); }
+    } catch { if (this.testToken !== token) return; this.stopTest(); throw new Error('Microphone test could not access the selected device.'); }
   }
   stopTest() {
     this.testToken = null;
@@ -389,6 +470,11 @@ export class Voice {
   }
 
   enableAudio() {
-    for (const { audio } of this.peers.values()) audio.play().catch(() => {});
+    this.blocked = false;
+    this.applyControls();
+    for (const { audio } of this.peers.values()) audio.play().catch(() => {
+      this.blocked = true;
+      this.status('Click Enable audio to hear the room.');
+    });
   }
 }

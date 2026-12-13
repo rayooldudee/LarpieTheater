@@ -48,32 +48,3 @@ export function initIntro() {
   // The branded intro remains explicitly replayable, without delaying access on load.
 }
 
-export function initSearchTyping() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const input = document.getElementById('query');
-  const layer = document.getElementById('search-type');
-  let interval;
-  let delay;
-  function stop() {
-    clearInterval(interval);
-    clearTimeout(delay);
-    input.classList.remove('type-ready');
-    layer.textContent = '';
-  }
-  input.addEventListener('focus', stop);
-  input.addEventListener('input', stop);
-  delay = setTimeout(() => {
-    if (document.activeElement === input || input.value || input.getClientRects().length === 0) return;
-    const value = input.placeholder;
-    let index = 0;
-    input.classList.add('type-ready');
-    interval = setInterval(() => {
-      layer.textContent = value.slice(0, ++index);
-      if (index === value.length) {
-        clearInterval(interval);
-        delay = setTimeout(stop, 450);
-      }
-    }, 55);
-  }, 2250);
-}
-

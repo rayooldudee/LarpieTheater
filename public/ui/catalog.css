@@ -1,0 +1,155 @@
+/* Feature and its indexed strip. The still is the frame. */
+.spotlight,.anime-hero{position:relative;isolation:isolate;display:flex;align-items:center;min-height:clamp(325px,27.5vw,456px);padding:36px var(--gutter) 42px}
+.spotlight picture,.anime-hero>img,.spotlight:before,.anime-hero:before{position:absolute;inset:0;width:100%;height:100%;z-index:-2;object-fit:cover}
+#hero-image{width:79%;height:100%;margin-left:auto;object-fit:cover;object-position:50% 36%}
+#hero-image.poster-crop{width:44%;object-position:50% 34%;mask-image:linear-gradient(90deg,transparent,black 35%)}
+.spotlight:has(#hero-actions[hidden]){min-height:170px}
+.spotlight:has(#hero-actions[hidden]) #hero-title{font-size:clamp(26px,3vw,40px)}
+.spotlight:has(#hero-actions[hidden]) #hero-overview{display:block;font-size:14px}
+.spotlight:before,.anime-hero:before{content:"";z-index:-1;background:linear-gradient(90deg,var(--ink) 8%,#0c0e12fa 21%,#0c0e12bc 36%,transparent 72%),linear-gradient(0deg,var(--ink),transparent 30%)}
+.feature-copy,.anime-hero-copy{width:min(49vw,760px)}
+#hero-kicker,.holiday-count{color:var(--key);font-weight:720;letter-spacing:.155em;font-size:12px;text-transform:uppercase;display:flex;gap:12px;align-items:center}
+#hero-kicker:before,.personal-picks h2:before{content:"";display:inline-block;background:linear-gradient(90deg,var(--key) 0 25%,transparent 25% 38%,var(--key) 38% 63%,transparent 63% 76%,var(--key) 76%);width:18px;height:14px;transform:skew(-19deg);flex:none}
+#hero-title,.anime-hero-copy h2{font-size:clamp(52px,5.6vw,102px);line-height:.96;letter-spacing:-.036em;font-weight:730;margin:14px 0 16px -.045em;text-wrap:balance}
+#hero-title.long-title{font-size:clamp(38px,4.2vw,68px)}
+#hero-title img{max-height:clamp(80px,8vw,135px);width:auto;max-width:85%;object-fit:contain}
+#hero-meta,.hero-meta{display:flex;flex-wrap:wrap;align-items:center;font-size:14px;line-height:1.6;font-weight:570;color:#e0e2e6}
+#hero-meta span+span:before{content:"·";color:var(--muted);padding:0 10px}
+.hero-score{color:var(--key)}
+#hero-overview,.anime-feature-summary{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:47ch;margin:12px 0 22px;color:#e1e2e7;font-size:16px;text-shadow:0 1px 6px #000}
+#hero-actions button{height:45px;padding-inline:20px;font-size:15px;border-radius:24px}
+#hero-actions #hero-save{padding:0;width:45px;border:1px solid #ffffff59;background:#191c23a6}
+#hero-save:hover{color:var(--key)}
+.cue,#hero-select{display:flex;align-items:center}
+.cue{position:absolute;right:var(--gutter);bottom:26px;gap:12px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px black}
+.cue button{padding:0;width:32px;height:40px;background:none;color:white}
+#hero-select button:before{content:"";display:block;background:#fff7;width:85%;height:4px;transform:skew(-20deg)}
+#hero-select button[aria-pressed=true]:before,#hero-select button:hover:before{background:var(--key)}
+#home-status:not(:empty),#status:not(:empty){margin-block:18px}
+.content{padding-top:28px}
+.has-spotlight .content{padding-top:4px}
+.media-section,#genre-shelf,#discover-layout,.anime-calendar,.seasonal-panel,.anime-genre,.anime-official,.anime-modes,.anime-alphabet,.anime-ranks,.live-directory{margin-bottom:36px}
+.rail-heading h2{flex:0 1 auto}
+.personal-picks h2{display:flex;align-items:center;gap:12px}
+.rail-actions{margin-left:auto;gap:4px}
+.rail-actions:has(button:disabled+button:disabled){visibility:hidden}
+.rail-arrow{padding:0;background:transparent;color:var(--paper);font:26px/1 DM;width:36px;min-height:34px}
+.view-all,.synopsis-more{background:none;color:var(--muted);font-size:13px;padding:4px 8px}
+.poster-rail,.resume-rail,.title-grid,.stream-grid{display:grid;gap:var(--gap);--count:7;--width:calc((100% + var(--gap)) / var(--count) - var(--gap))}
+.poster-rail,.resume-rail{grid-auto-flow:column;grid-auto-columns:var(--width);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding-block:4px;margin-block:-4px}
+.resume-rail{--count:4}
+.rail-dragging{scroll-snap-type:none;cursor:grabbing;user-select:none}
+.title-grid{grid-template-columns:repeat(var(--count),minmax(0,1fr));row-gap:26px}
+.stream-grid{grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr))}
+.media-tile,.stream-card{background:none;text-align:left;display:block;padding:0;min-width:0;width:100%;align-self:start;scroll-snap-align:start}
+.media-tile:enabled:hover,.stream-card:enabled:hover{background:none;color:var(--key)}
+.media-tile:focus-visible{outline-offset:-2px}
+.poster-box,.resume-image,.stream-card-art{position:relative;display:block;isolation:isolate;aspect-ratio:2/3;overflow:hidden;background:#222732;border-radius:9px}
+.resume-image,.stream-card-art{aspect-ratio:16/8.5}
+.poster-box img,.resume-image img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .35s}
+.media-tile:hover img{transform:scale(1.045)}
+.art-missing,.stream-card-art{display:flex;flex-direction:column;align-items:start;justify-content:end;padding:12%;font:650 clamp(16px,1.65vw,30px)/1.05 var(--display);letter-spacing:-.03em;background:linear-gradient(145deg,#384559,#1a1f2a)}
+.tile-caption,.stream-card-meta{display:block;padding:10px 1px 0}
+.tile-title,.stream-card-meta strong{display:block;font-size:15px;letter-spacing:-.012em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tile-caption small,.stream-card-meta small{display:inline;font-weight:450}
+.remaining:before{content:" · "}
+.tile-menu,.tile-score,.tile-affordance,.playable-badge,.tile-reaction,.rank-number,.resume-image>svg{position:absolute;z-index:1;background:#070a10db;color:white}
+.managed-tile,.ranked-rail .media-tile{position:relative;scroll-snap-align:start}
+.tile-menu,.resume-image>svg{border-radius:50%;padding:6px;width:34px;height:34px;min-height:0;right:8px;top:8px}
+.resume-image>svg{left:10px;top:auto;bottom:12px;fill:white;padding:9px}
+.tile-menu{background:#090c11b8}
+.tile-score,.playable-badge,.tile-reaction,.rank-number{font-size:12px;border-radius:5px;padding:3px 7px;left:8px;bottom:8px}
+.tile-score{top:8px;left:auto;right:8px;bottom:auto;color:var(--key)}
+.playable-badge[data-kind=direct],.rank-number{background:var(--key);color:var(--action)}
+.rank-number{top:8px;bottom:auto}
+.resume-image:has(>svg) .playable-badge{left:auto;right:10px;bottom:14px}
+#home-status:empty{display:none}
+.media-section>p{margin-bottom:14px}
+.in-progress{margin-bottom:26px}
+.rail-heading h2{letter-spacing:-.025em}
+.loading-shelf{height:clamp(130px,20vw,280px);margin-bottom:24px;background:linear-gradient(100deg,#191e26,#11141a);padding:18px;border-radius:10px}
+#hero-title{overflow-wrap:anywhere}
+
+progress{appearance:none;border:0;position:absolute;bottom:0;left:0;width:100%;height:4px;background:#ffffff56}
+progress::-webkit-progress-bar{background:#ffffff56}
+progress::-webkit-progress-value{background:var(--key)}
+progress::-moz-progress-bar{background:var(--key)}
+#more{display:block;margin:24px auto}
+.with-filters{display:grid;grid-template-columns:240px 1fr;gap:30px}
+.catalog-filter-form,.advanced-filter-grid,.anime-official,.anime-calendar,.anime-genre,#genre-shelf section,.live-directory,.sports-directory{display:grid;gap:16px}
+.catalog-filter-form label{display:grid;gap:6px}
+.advanced-filter-grid{margin-top:14px}
+#feed-switch,.genre-strip,.anime-genres,.anime-days,.anime-alphabet,.calendar-list,.follow-strip,.anime-episode-grid,.holiday-previews{display:flex;gap:8px;flex-wrap:wrap}
+.genre-strip small,.anime-episode small,.calendar-entry span,.holiday-collection-copy small{display:block}
+.follow-strip{margin:20px 0 10px}
+.follow-strip+button{margin-bottom:26px}
+#dynamic-sections>h2+.quiet{margin:12px 0 24px}
+.anime-hero-copy h1{font:700 13px DM,sans-serif;text-transform:uppercase;letter-spacing:.13em;color:var(--key);margin-bottom:10px}
+.anime-hero-copy h2{margin-bottom:12px}
+.anime-hero{margin: -28px calc(-1 * var(--gutter)) 20px}
+.anime-hero-copy h2{font-size:clamp(38px,4vw,72px)}
+.anime-feature-tabs{display:flex;position:absolute;right:var(--gutter);bottom:32px;gap:8px;max-width:42%;overflow:auto}
+.anime-feature-tabs button{flex:none;width:78px;padding:3px}
+.anime-feature-tabs img,.holiday-preview img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:5px}
+.anime-modes{flex-wrap:nowrap;overflow:auto;padding-block:5px}
+.anime-modes button{flex:none}
+.stream-card-meta>span{display:block;font-weight:400}
+.seasonal-panel{background:#172637;border-radius:12px;padding:24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.holiday-count,.holiday-description{margin-block:6px}
+.holiday-collection-button{margin-top:14px}
+.holiday-mini{display:none}
+.holiday-previews{flex:1;flex-wrap:nowrap;overflow:auto}
+.holiday-preview{min-width:85px;padding:0}
+.holiday-preview img{aspect-ratio:2/3}
+.live-screen iframe,.preview-video{width:100%;aspect-ratio:16/9;min-height:200px}
+@media(max-width:1150px){
+ .poster-rail,.title-grid{--count:6}.resume-rail{--count:3}
+ .with-filters .title-grid{--count:4}
+ .cue{gap:5px}.cue button{width:25px}
+}
+@media(max-width:950px){
+ .poster-rail,.title-grid{--count:5}
+ .feature-copy{width:60vw}.with-filters{display:block}
+ .catalog-filter-form,.advanced-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:24px}
+ .advanced-filters{grid-column:1/-1}
+}
+@media(max-width:760px){
+ .spotlight,.anime-hero{padding-top:92px;padding-bottom:12px;min-height:302px;display:flex;flex-direction:column;align-items:start;justify-content:end}
+ #hero-image{width:100%;object-position:center 30%}
+ .spotlight:before,.anime-hero:before{background:linear-gradient(0deg,var(--ink) 1%,#0c0e12de 26%,#0c0e1280 58%,#0c0e120f),linear-gradient(80deg,#0c0e12ab,transparent 65%)}
+ .feature-copy,.anime-hero-copy{width:100%}
+ #hero-title,#hero-title.long-title,.anime-hero-copy h2{font-size:clamp(35px,9vw,54px);margin-block:8px 10px;line-height:1;letter-spacing:-.027em;text-wrap:pretty}
+ #hero-title.long-title{font-size:30px}
+ #hero-title img{max-height:62px}
+ #hero-overview,.anime-feature-summary{display:none}
+ #hero-kicker{font-size:10px}
+ #hero-meta{font-size:12px}
+ #hero-meta span+span:before{padding:0 6px}
+ #hero-actions,.anime-hero-copy button{margin-top:14px;gap:7px}
+ #hero-actions button{font-size:13px;padding-inline:13px;height:42px}
+ #hero-actions #hero-save{width:42px}
+ .cue,.anime-feature-tabs{position:static;align-self:center;max-width:100%;overflow:auto;margin-top:4px}
+ #feature-count{display:none}
+ .cue button{width:28px;height:36px}
+ .poster-rail{--count:3.35}.resume-rail{--count:2.2}
+ .title-grid,.with-filters .title-grid{--count:3}
+ .tile-title{font-size:14px}.tile-caption small{font-size:12px}
+ .media-section,#discover-layout{margin-bottom:24px}
+ .rail-actions:not(:focus-within){position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .view-all{margin-left:auto}
+ .playable-badge{font-size:10px;left:4px;bottom:4px}
+ .anime-feature-tabs button{width:55px}
+}
+@media(max-width:500px){
+ .resume-rail{--count:1.62}.poster-rail{--count:2.55}
+ .title-grid,.with-filters .title-grid{--count:2}
+ .in-progress .tile-caption small:first-of-type:has(+.remaining){display:none}
+ .remaining:before{content:none}
+}
+.tile-caption .resume-availability{display:block;color:var(--key);font-size:12px}
+@media(max-width:355px){
+ #hero-actions{gap:5px}
+ #hero-actions button{padding-inline:9px;font-size:12px;gap:5px}
+ #hero-actions svg{width:17px}
+ .primary-nav button{padding-inline:1px}
+}

@@ -1,0 +1,30 @@
+.watch-view #browse-shell{display:none}
+#watch-page{margin:20px var(--gutter) 112px}
+.watch-page-bar,.watch-heading,.watch-actions,.player-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.watch-page-bar,.watch-heading{justify-content:space-between;margin-bottom:20px}
+.watch-page-bar a{font-size:14px;color:var(--muted);text-decoration:none}
+.watch-title-group{flex:1}
+#watch-title{font-size:clamp(23px,2.6vw,44px)}
+#watch-episode-label{font-size:14px;color:var(--muted)}
+.watch-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
+#watch-page .watch-layout:has(#player-episodes:not([hidden])){grid-template-columns:minmax(0,1fr) min(32vw,440px)}
+#screen{width:100%;display:grid;place-items:center;text-align:center;border-radius:12px;background:black;overflow:hidden;aspect-ratio:16/9;min-height:200px}
+#screen video,#screen iframe{width:100%;height:100%;object-fit:contain}
+#screen:has(video,iframe){grid-template-columns:100%;grid-template-rows:100%}
+.empty-screen,.watch-empty{display:grid;justify-items:center;gap:14px;max-width:52ch;padding:18px}
+.empty-screen p{color:var(--muted)}
+.player-controls,#play-status,#watch-settings,.native-player-credit{margin-top:14px}
+.player-controls select{width:auto}
+.native-shortcut-list{display:grid;grid-template-columns:auto 1fr}
+#player-episodes{max-height:78vh;overflow:auto}
+#player-episodes .episode-row{grid-template-columns:78px 1fr}
+#player-episodes .episode-row>button{grid-column:1/-1}
+#watch-page .theater-mode .watch-layout{display:block}
+#watch-page:has(.theater-mode){margin-inline:0}
+#watch-page .theater-mode #screen{max-height:81dvh}
+#watch-page :is(#toggle-people,#toggle-chat,.channel-brand){display:none}
+@media(max-width:950px){
+ #watch-page .watch-layout:has(#player-episodes:not([hidden])){grid-template-columns:minmax(0,1fr)}
+ #player-episodes{max-height:none}
+ .watch-title-group{flex-basis:100%}
+}

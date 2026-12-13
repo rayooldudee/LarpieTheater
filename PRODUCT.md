@@ -1,3 +1,3 @@
-# Larpie Theater
+# Larpie
 Private, friend-oriented media discovery and screening room. Existing Cloudflare Worker storage, account/session behavior, profiles, friends, ratings, lists, progress, watch routes and group chat remain intact. The active Railway front door is the owner-provided nginx deployment; its relationship to the Worker must be verified before release. The catalog uses TMDB metadata. Playback availability is separate from catalog inclusion and should be described transparently.
 Primary tasks: find a title, explore information, resume a screening, select an episode, start or join a party, manage a personal list. Do not add new unverified streaming providers or change authentication/storage infrastructure.

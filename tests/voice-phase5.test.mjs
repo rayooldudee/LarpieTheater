@@ -9,7 +9,7 @@ test('voice transmission requires active channel, explicit unmute and PTT press'
  voice.active=true;voice.muted=true;voice.applyControls();
  assert.equal(track.enabled,false);
  voice.mute();assert.equal(track.enabled,true);
- voice.prefer('ptt',true);assert.equal(track.enabled,false);
+ voice.prefer('ptt',true);assert.equal(track.enabled,false);voice.mute();
  voice.press(true);assert.equal(track.enabled,true);
  voice.deafen();assert.equal(track.enabled,false);
  voice.deafen();voice.press(false);assert.equal(track.enabled,false);
