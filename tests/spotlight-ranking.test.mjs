@@ -14,7 +14,7 @@ test('daily and weekly momentum rank eligible releases; older viral films never 
  assert.equal(new Set(picks.map(x=>x.key)).size,10);
  assert.ok(picks.every(x=>x.entry.id<996));
 });
-test('an older series needs a verified episode in the past 14 days',()=>{
+test('an older series needs a verified episode in the past seven days',()=>{
  const old=item(1,'tv',{first_air_date:'2022-01-01'});
  assert.equal(rankSpotlight({weekly:[old]},today).length,0);
  assert.equal(rankSpotlight({tv:[{...old,last_episode_to_air:{air_date:'2026-11-15'}}]},today).length,0);
@@ -29,4 +29,13 @@ test('dwell grows with synopsis but stays bounded',()=>{
  assert.equal(spotlightDwell({overview:''}),5000);
  assert.ok(spotlightDwell({overview:'word '.repeat(20)})>5000);
  assert.equal(spotlightDwell({overview:'word '.repeat(100)}),7000);
+});
+
+test('seven-day hard limit applies to films, premieres and returning episodes',()=>{
+ const titles=[item(1,'movie',{release_date:'2026-12-06'}),item(2,'movie',{release_date:'2026-12-05',popularity:99999}),item(3,'tv',{first_air_date:'2026-12-05'}),item(4,'tv',{first_air_date:'2020-01-01',last_episode_to_air:{air_date:'2026-12-06'}}),item(5,'tv',{first_air_date:'2020-01-01',last_episode_to_air:{air_date:'2026-12-05'}})];
+ assert.deepEqual(new Set(rankSpotlight({daily:titles},today).map(x=>x.entry.id)),new Set([1,4]));
+});
+test('daily trending outranks weekly and discovery-only candidates',()=>{
+ const picks=rankSpotlight({movie:[item(3,'movie',{popularity:99999})],weekly:[item(2,'movie')],daily:[item(1,'movie')]},today);
+ assert.deepEqual(picks.map(x=>x.entry.id),[1,2,3]);
 });
