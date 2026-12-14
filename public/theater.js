@@ -74,6 +74,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
   let featured = [];
   let featureRequest = 0;
   let featuredAt = 0;
+  const featureRefreshMs=15*60*1000;
   let selectedHero;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let rotationPaused = reducedMotion.matches;
@@ -350,7 +351,11 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       const data = await api('/api/media/spotlight?layout=6');
       if (request !== featureRequest) return;
       const items = (data.items || []).filter(item => item.backdrop && item.title).slice(0, 10);
-      if (!items.length) throw new Error('No featured titles');
+      if (!items.length) {
+        featured=[];featuredAt=Date.now();emptyFeature();
+        get('home-status').textContent='Featured titles: no recent eligible releases right now.';
+        return;
+      }
       featured = items;
       featuredAt = Date.now();
 
@@ -369,7 +374,11 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
         get('home-status').textContent = 'Live catalog is unavailable. Showing credited open films.';
         get('feature-pause').hidden=pool.length<2||reducedMotion.matches;
         restartRotation();
-      } else get('home-status').textContent = 'Featured titles could not refresh. Showing the previous lineup.';
+      } else {
+        // Do not keep yesterday's or older releases indefinitely when the feed fails.
+        if(Date.now()-featuredAt>60*60*1000){featured=[];emptyFeature();}
+        get('home-status').textContent='Featured titles could not refresh. Try again shortly.';
+      }
     } finally {
       if (request === featureRequest) {
         refresh.disabled = false;
@@ -380,8 +389,11 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
   refresh.onclick = initHero;
   document.addEventListener('visibilitychange', () => {
     restartRotation();
-    if (!document.hidden && !get('home-view').hidden && Date.now() - featuredAt > 15 * 60 * 1000) initHero();
+    if (!document.hidden && !get('home-view').hidden && Date.now() - featuredAt > featureRefreshMs && !refresh.disabled) initHero();
   });
+  setInterval(()=>{
+    if(!document.hidden&&!get('home-view').hidden&&!refresh.disabled&&Date.now()-featuredAt>=featureRefreshMs)initHero();
+  },60000);
   reducedMotion.addEventListener('change',()=>{
     if(reducedMotion.matches)rotationPaused=true;
     get('feature-pause').hidden=visibleFeatures().length<2||reducedMotion.matches;

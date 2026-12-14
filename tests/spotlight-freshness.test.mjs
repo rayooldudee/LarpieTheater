@@ -32,7 +32,7 @@ test('spotlight uses weekly catalog when both recent discovery endpoints fail',a
   });
   const data=await media(new URL('https://test.invalid/api/media/spotlight'), 'fixture-token');
   assert.equal(data.items[0].title,'Weekly film');
-  assert.equal(data.items[0].feature,'Trending this week');
+  assert.equal(data.items[0].feature,'Recent film');
 });
 test('spotlight reports a catalog failure rather than silently returning a stale title',async t=>{
   t.mock.method(globalThis,'fetch',async()=>new Response('',{status:502}));
@@ -49,4 +49,19 @@ test('upcoming feed uses returned release dates without manually fabricated over
   assert.equal(response.items[0].releaseDate,future);
   assert.equal(response.items[0].score,null);
   assert.ok(calls.every(p=>!p.includes('/search/')));
+});
+
+test('daily trends do not admit old films and old TV needs an actual recent episode',async t=>{
+ const recent=new Date(Date.now()-4*86400000).toISOString().slice(0,10);
+ t.mock.method(globalThis,'fetch',async url=>{
+  const p=new URL(url).pathname;
+  if(p.endsWith('/discover/movie'))return Response.json({results:[movie(81,'Old blockbuster','2020-01-01')]});
+  if(p.endsWith('/discover/tv'))return Response.json({results:[tv(82,'Old show','2021-01-01'),tv(83,'Returning series','2022-01-01')]});
+  if(p.includes('/trending/'))return Response.json({results:[movie(81,'Old blockbuster','2020-01-01'),movie(84,'New movie',recent)]});
+  if(p.endsWith('/tv/82'))return Response.json({last_episode_to_air:{air_date:'2021-02-01'}});
+  if(p.endsWith('/tv/83'))return Response.json({last_episode_to_air:{air_date:recent}});
+  return Response.json({images:{logos:[],posters:[]}});
+ });
+ const {items}=await media(new URL('https://test.invalid/api/media/spotlight'),'fixture-token');
+ assert.deepEqual(new Set(items.map(x=>x.id)),new Set(['83','84']));
 });
