@@ -362,7 +362,7 @@ function showPlayer(item, options = {}) {
   get('watch-settings').open = false;
   get('source-row').hidden = false;
   get('watch-title').textContent = item.title;
-  const official = providerAudioModes(item).length ? null : officialAnimeEpisode(item);
+  const official = officialAnimeEpisode(item);
   get('watch-episode-label').textContent = item.episode.length
     ? ['Season ' + item.episode[0], 'Episode ' + item.episode[1], official?.title].filter(Boolean).join(' · ')
     : [item.year, 'Movie'].filter(Boolean).join(' · ');
@@ -442,7 +442,7 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
   const item = current;
   const source = openFilmSources(item)[nativeSource];
   if (source) get('player-download').href = '/api/download/' + item.id + '/' + nativeSource;
-  const official = providerAudioModes(item).length ? null : officialAnimeEpisode(item);
+  const official = officialAnimeEpisode(item);
   get('native-speed').hidden = !source || Boolean(roomId);
   const provider = providerChoices[selectedProvider];
   get('player-help').hidden = !official && !provider;
@@ -506,7 +506,8 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
     next.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
     next.allowFullscreen = true;
     next.referrerPolicy = 'strict-origin-when-cross-origin';
-    // Cross-origin providers may reject sandboxed embeds.
+    // Do not grant popups, top navigation or downloads to external players.
+    next.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
     // Keep sensitive device permissions disabled for the player only.
     next.allow += "; camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'";
   } else {
@@ -553,7 +554,7 @@ function watchProvider(element, provider, resume, startPlaying) {
   element.addEventListener('load', () => {
     if (frame === element && !started) playbackMessage(roomId
       ? 'Each viewer controls playback in their own player.'
-      : 'Use the player to start watching. If it doesn’t play, try another source.');
+      : 'Player frame loaded; video playback is not confirmed. If it doesn’t play, try another source.');
   }, { signal, once: true });
   window.addEventListener('message', event => {
     if (frame !== element || event.source !== element.contentWindow || event.origin !== provider.origin) return;

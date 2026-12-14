@@ -1,4 +1,5 @@
 import { openMovies, officialAnimeEpisode, animeViewingOptions, isAnimeTitle } from './program.js?v=51';
+import { hasProviderSource } from './provider-sources.js?v=51';
 
 // A generic availability lookup is not evidence of an available provider.
 export const openFilm = item => item.type === 'movie' && openMovies.find(movie => movie.id === item.id || movie.catalogId === (item.tmdb || item.id));
@@ -10,6 +11,7 @@ export function playbackStatus(item) {
     if (Number.isFinite(+date)) return { kind: 'upcoming', label: 'Upcoming', date: dateFormat.format(date) };
   }
   if (openFilm(item) || officialAnimeEpisode(item)) return { kind: 'direct', label: 'Plays on Larpie' };
+  if (hasProviderSource(item)) return { kind: 'direct', label: 'Embedded player' };
   const options = isAnimeTitle(item) ? animeViewingOptions(item).filter(option => option.url !== item.watchLink) : [];
   const provider = options.find(source => source.label === 'Crunchyroll');
   if (options.length || item.providers?.length) {
