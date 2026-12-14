@@ -1,5 +1,5 @@
 /* Channel palette is scoped to the party and its persistent controls. */
-#party-workspace,#voice-settings-dialog,#party-dock,#party-lobby,#join-dialog{
+#party-workspace,#voice-settings-dialog,#party-dock,#party-lobby,#join-dialog,#create-party-dialog{
  --ink:#121316;--surface:#232429;--button:#34363d;--paper:#f3f4f6;--muted:#bbbfc8;--key:#acb6ff;--live:#54d792;
  background:var(--surface);color:var(--paper);font:14px/1.4 DM,sans-serif
 }
@@ -184,3 +184,13 @@
 }
 
 @media(max-width:760px){.party-view .watch-heading button{min-height:40px}.voice-controls button{min-width:42px;min-height:44px}.party-view .voice-dock{padding-bottom:max(12px,env(safe-area-inset-bottom))}}
+
+#party-lobby{width:min(540px,calc(100vw - 24px));max-height:85dvh;overflow:auto}
+.party-directory-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px}
+#party-directory-list{display:grid;gap:6px;max-height:38dvh;overflow:auto}
+.party-directory-row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#303138;border-radius:8px;padding:10px 12px}
+.party-directory-row>div{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+.party-directory-row small{color:#bbbfc8}
+.party-directory-row button{flex:none;background:#535fc4;color:white}
+#party-password-form:not([hidden]){display:grid;gap:8px;margin-top:16px;border-top:1px solid #ffffff26;padding-top:12px}
+#create-party-dialog{width:min(440px,calc(100vw - 24px))}

@@ -1,4 +1,5 @@
 import { matchesExpectedUser, accountChanged } from './session-guard.mjs';
+import { partyOptions, smallPartyBody } from './party-directory.mjs';
 import { curatedCatalog } from './open-catalog.mjs';
 import { iceConfiguration } from './ice-config.mjs';
 import { download } from './downloads.mjs';
@@ -136,9 +137,11 @@ export default {
     const room = url.pathname.match(/^\/api\/room\/([a-f0-9]{32})$/);
     const voice = url.pathname.match(/^\/api\/ice\/([a-f0-9]{32})$/);
     const create = url.pathname === '/api/rooms' && request.method === 'POST';
-    if (room || voice || create) {
+    const directory=url.pathname==='/api/rooms' && request.method==='GET';
+    const directoryJoin=url.pathname.match(/^\/api\/rooms\/([a-f0-9]{32})\/join$/);
+    if (room || voice || create || directory || directoryJoin) {
       if (!await allowed(env.ROOM_LIMIT)) return rateError();
-      if (voice && request.method !== 'POST') return json({}, 405);
+      if ((voice || directoryJoin) && request.method !== 'POST') return json({}, 405);
       let invite, expectedMember;
       if (room) {
         if (!isLocalOrigin || request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
@@ -158,6 +161,24 @@ export default {
       if (!user) return json({ error: 'Sign in to join a room.' }, 401);
       if (!matchesExpectedUser(expected,user) || !matchesExpectedUser(expectedMember,user)) return json({error:accountChanged,code:'account_changed'},409);
       const member = { 'X-Larpie-User': user, 'X-Larpie-Session': sessionId, 'X-Larpie-Expires': String(expires) };
+      if (directory) {
+        const response=await account.fetch('https://accounts/party-directory');
+        if(!response.ok)return json({error:'Party directory unavailable.'},503);
+        const ids=await response.json();
+        const results=await Promise.allSettled(ids.map(async id=>{
+          const response=await env.ROOMS.getByName(id).fetch('https://room/directory');
+          return response.ok?{id,...await response.json()}:null;
+        }));
+        return json({rooms:results.flatMap(r=>r.status==='fulfilled'&&r.value?[r.value]:[])});
+      }
+      if (directoryJoin) {
+        const input=await smallPartyBody(request);
+        if(!input||typeof input!=='object'||Array.isArray(input))return json({error:'Invalid join request.'},400);
+        const limit=await account.fetch('https://accounts/quota',{method:'POST',headers:{'X-Larpie-User':user,'X-Larpie-Quota':'party-join','CF-Connecting-IP':address}});
+        if(!limit.ok)return rateError();
+        const result=await env.ROOMS.getByName(directoryJoin[1]).fetch('https://room/directory-join',{method:'POST',headers:member,body:JSON.stringify({password:input.password})});
+        return json(await result.json(),result.status);
+      }
       if (room) {
         const headers = { ...member, Upgrade: 'websocket', 'X-Larpie-Invite': invite, 'X-Larpie-Room': room[1] };
         return env.ROOMS.getByName(room[1]).fetch('https://room/connect', { headers });
@@ -173,9 +194,15 @@ export default {
         if (!limit.ok) return json({ error: 'Too many requests. Try again in 10 minutes.' }, 429);
       }
       if (create) {
+        const options=partyOptions(await smallPartyBody(request));
+        if(!options)return json({error:'Choose a room name and a valid password (6–64 characters for private parties).'},400);
         const id = crypto.randomUUID().replaceAll('-', '');
-        const created = await env.ROOMS.getByName(id).fetch('https://room/create', { method: 'POST', headers: member });
+        const created = await env.ROOMS.getByName(id).fetch('https://room/create', { method: 'POST', headers: member, body:JSON.stringify(options) });
         if (!created.ok) return json({ error: 'Unable to create the room.' }, 502);
+        if(options.visibility!=='invite'){
+          const registered=await account.fetch('https://accounts/party-register',{method:'POST',body:JSON.stringify({room:id})});
+          if(!registered.ok)return json({error:'Unable to list the room.'},503);
+        }
         return json({ id, invite: (await created.json()).invite }, 201);
       }
       return json(await iceConfiguration(env));

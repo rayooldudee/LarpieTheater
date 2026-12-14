@@ -1306,23 +1306,69 @@ get('minimize-room').onclick = () => {
   get('party-nav').focus();
 };
 get('party-nav').prepend(icon('users'));
-get('party-nav').onclick = () => roomId ? returnToParty() : get('party-lobby').showModal();
-get('player-party').onclick = get('create-room').onclick = () => {
-  get('site-menu').open = false;
-  if (get('party-lobby').open) get('party-lobby').close();
-  requireAccount(async () => {
-  get('create-room').disabled = true;
-  try {
-    const { id, invite } = await api('/api/rooms', {});
-    enterRoom(id, invite, current);
-  }
-  catch (error) {
-    if (watchPage.hidden) get('home-status').textContent = error.message;
-    else playbackMessage(error.message, true);
-  }
-  finally { get('create-room').disabled = false; }
+let selectedParty=null, directoryGeneration=0, partyMedia=null;
+function clearPartyPassword(){
+  selectedParty=null;get('party-password-form').hidden=true;get('party-join-password').value='';
+}
+async function refreshParties(){
+  const generation=++directoryGeneration;
+  const status=get('party-directory-status'), list=get('party-directory-list');
+  if(!user){list.replaceChildren();status.textContent='Sign in to browse and join parties.';return}
+  status.textContent='Loading parties…';
+  try{
+    const {rooms}=await api('/api/rooms');
+    if(generation!==directoryGeneration||!get('party-lobby').open)return;
+    list.replaceChildren();
+    for(const party of rooms){
+      const row=document.createElement('div');row.className='party-directory-row';
+      const info=document.createElement('div');
+      const name=document.createElement('strong');name.textContent=party.name;
+      const detail=document.createElement('small');detail.textContent=(party.visibility==='private'?'🔒 Private':'Public')+' · '+party.count+'/'+party.capacity+' members';
+      info.append(name,detail);
+      const join=document.createElement('button');join.type='button';join.textContent=party.count>=party.capacity?'Full':'Join';join.disabled=party.count>=party.capacity;
+      join.onclick=()=>{clearPartyPassword();if(party.visibility==='private'){selectedParty=party.id;get('party-password-title').textContent='Join '+party.name;get('party-password-form').hidden=false;get('party-join-password').focus()}else joinListedParty(party.id,'',join)};
+      row.append(info,join);list.append(row);
+    }
+    status.textContent=rooms.length?'':'No active parties. Start one!';
+  }catch(error){if(generation===directoryGeneration)status.textContent=error.message}
+}
+async function joinListedParty(id,password,control){
+  if(control)control.disabled=true;
+  try{
+    const {invite}=await api('/api/rooms/'+id+'/join',{password});
+    clearPartyPassword();get('party-lobby').close();enterRoom(id,invite);
+  }catch(error){get('party-directory-status').textContent=error.message}
+  finally{if(control)control.disabled=false}
+}
+get('party-nav').onclick=()=>{if(roomId)returnToParty();else{clearPartyPassword();get('party-lobby').showModal();refreshParties()}};
+get('refresh-parties').onclick=()=>{clearPartyPassword();refreshParties()};
+get('cancel-party-password').onclick=clearPartyPassword;
+get('party-password-form').onsubmit=event=>{event.preventDefault();if(selectedParty)joinListedParty(selectedParty,get('party-join-password').value,event.currentTarget.querySelector('.primary'))};
+get('party-lobby').addEventListener('close',()=>{directoryGeneration++;clearPartyPassword()});
+function partyVisibility(){
+  const locked=get('party-visibility').value==='private';
+  get('party-password-fields').hidden=!locked;get('party-password').required=locked;
+  if(!locked)get('party-password').value='';
+}
+get('party-visibility').onchange=partyVisibility;
+get('player-party').onclick=get('create-room').onclick=()=>{
+  get('site-menu').open=false;partyMedia=current;
+  if(get('party-lobby').open)get('party-lobby').close();
+  requireAccount(()=>{
+    get('create-party-form').reset();partyVisibility();
+    get('party-name').value=user+"'s party";get('create-party-status').textContent='';
+    get('create-party-dialog').showModal();
   });
 };
+get('create-party-form').onsubmit=async event=>{
+  event.preventDefault();const submit=event.currentTarget.querySelector('.primary');submit.disabled=true;
+  try{
+    const {id,invite}=await api('/api/rooms',{name:get('party-name').value,visibility:get('party-visibility').value,password:get('party-password').value});
+    get('create-party-dialog').close();enterRoom(id,invite,partyMedia);
+  }catch(error){get('create-party-status').textContent=error.message}
+  finally{submit.disabled=false;get('party-password').value=''}
+};
+get('create-party-dialog').addEventListener('close',()=>{get('party-password').value=''});
 get('open-join').onclick = () => {
   get('site-menu').open = false;
   if (get('party-lobby').open) get('party-lobby').close();

@@ -247,7 +247,25 @@
 </dialog>
 <dialog id="party-lobby" aria-labelledby="party-lobby-title">
   <header class="dialog-heading"><h2 id="party-lobby-title">Watch party</h2><button type="button" data-close="party-lobby" aria-label="Close watch party options">×</button></header>
-  <div class="party-lobby-actions"><button id="create-room" class="primary">Start a party</button><button id="open-join">Join with a link</button></div>
+  <div class="party-lobby-actions"><button id="create-room" class="primary">Create party</button><button id="open-join">Join with a link</button></div>
+  <div class="party-directory-heading"><h3>Available parties</h3><button id="refresh-parties" type="button">Refresh</button></div>
+  <p id="party-directory-status" role="status" class="quiet"></p>
+  <div id="party-directory-list"></div>
+  <form id="party-password-form" hidden>
+    <h3 id="party-password-title">Join private party</h3>
+    <label for="party-join-password">Room password</label><input id="party-join-password" type="password" autocomplete="off" maxlength="64" required>
+    <button class="primary">Join party</button><button id="cancel-party-password" type="button">Cancel</button>
+  </form>
+</dialog>
+<dialog id="create-party-dialog" aria-labelledby="create-party-heading">
+  <form id="create-party-form">
+    <div class="dialog-heading"><h2 id="create-party-heading">Create watch party</h2><button type="button" data-close="create-party-dialog" aria-label="Close">×</button></div>
+    <label for="party-name">Party name</label><input id="party-name" maxlength="60" required placeholder="Movie night">
+    <label for="party-visibility">Who can join?</label>
+    <select id="party-visibility"><option value="public">Public — anyone signed in</option><option value="private">Private — password required</option><option value="invite">Invite only — hidden from directory</option></select>
+    <div id="party-password-fields" hidden><label for="party-password">Room password (6–64 characters)</label><input id="party-password" type="password" autocomplete="new-password" minlength="6" maxlength="64"><p class="quiet">Use a unique room password, not your account password. A secret invite link also grants access.</p></div>
+    <p id="create-party-status" role="status" class="quiet"></p><button class="primary">Create party</button>
+  </form>
 </dialog>
 <dialog id="friends-dialog" aria-labelledby="friends-heading">
   <header class="dialog-heading"><h2 id="friends-heading">Friends</h2><button type="button" data-close="friends-dialog" aria-label="Close Friends">×</button></header>
