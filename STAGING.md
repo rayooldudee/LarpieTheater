@@ -35,3 +35,19 @@ The journey creates randomly named disposable accounts and never uses production
 4. Review real artwork, missing artwork, empty history and unavailable catalog behavior. On an authorized test, verify provider links/region and official embeds per title. Approve a production release only after resolving critical blockers.
 
 Production rollback is the unmodified main ref or the last approved deployment. No migrations or account data have been transferred. Staging itself must be separately provisioned.
+
+## Two-client integration verification
+
+With the isolated local Worker running, use the following tests. The Python harness requires websocket-client; the optional browser harness requires Playwright and Chromium. Neither is a production runtime dependency.
+
+```sh
+python -m pip install websocket-client==1.9.0
+python tests/phase6-worker-smoke.py --origin http://localhost:8786
+npm install --no-save --package-lock=false playwright@1.61.1
+npx playwright install chromium
+node tests/phase6-browser.mjs
+```
+
+For isolated test dependency locations, the browser harness accepts `LARPIE_PLAYWRIGHT` (absolute module path), `LARPIE_CHROMIUM` (browser executable path), and `LARPIE_SCREENSHOTS` (optional output directory). It refuses non-loopback URLs. Real microphone and cross-network checks still require invited people on hosted staging.
+
+See [RELEASE.md](RELEASE.md) for launch gates and rollback.

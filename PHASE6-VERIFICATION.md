@@ -9,3 +9,11 @@
 - Real catalog credentials remain required for comprehensive Movies, TV, Anime, credits, recommendations and provider listings. Limited fallback uses existing actual credited open-film and official-upload records. Catalog metadata does not establish playback rights.
 - Private hosted acceptance and actual two-device/two-network microphone, TURN and OAuth tests remain release blockers. No verified licensed commercial streams added.
 - See STAGING.md for exact local execution and acceptance steps.
+
+## Recovery reconciliation and follow-up verification
+
+- Both Phase 6 histories are preserved in Git: original local work checkpoint `39c1b9c581ed5027ff8d55e165617e3b532ab250`, recovery checkpoint `e63fe0fa38f6e4b84020603037e3175ea6bd086d`, and merged checkpoint `f1889184288a9c546379c26fe9a7060b5a627c43`. Production was not changed.
+- 38/38 regression tests passed, including an independent Sitecraft review run. The final merge also fixes same-document invite navigation, retry with unanswered ICE offers, and stale-tab OAuth linking.
+- Both `tests/staging-journey.mjs` and `tests/phase6-worker-smoke.py` passed against real local Wrangler and isolated SQLite Durable Objects, including two WebSocket clients, signaling, room chat, reactions, synchronization state, host transfer, authorization and revocation.
+- `tests/phase6-browser.mjs` passed against the real local Worker with two independent Chromium contexts (1440×900 desktop, 390×844 mobile) and synthetic microphone input. Both peers decoded audio, with inbound total audio energy 0.01691 and 0.02580; receiver-side mute energy delta was 0.000001. Push-to-talk sent audio only during the key hold, and the connection survived browsing and returning to the party. No browser JavaScript errors were captured. The test uses a loopback-only test flag and does not prove cross-network connectivity, TURN relay, or physical microphone audibility.
+- Hosted credentials remain unavailable. No authenticated staging URL has been created. Actual catalog/provider, physical-device, cross-network, relay, OAuth and hosted acceptance verification remain open. Real commercial playback rights are not established.
