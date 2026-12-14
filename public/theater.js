@@ -1,3 +1,4 @@
+import { spotlightDwell } from './ui/spotlight-timing.js';
 import { el, img, mark, button, link } from './ui/elements.js';
 import { mediaShelves } from './ui/shelves.js';
 import { openFilm, playbackStatus, canWatch } from './availability.js';
@@ -74,7 +75,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
   let featureRequest = 0;
   let featuredAt = 0;
   let selectedHero;
-  let rotationPaused = true;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let rotationPaused = reducedMotion.matches;
   let rotationTimer;
   let profileName;
   let activeDetail;
@@ -266,15 +268,21 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     const type = page === 'movies' ? 'movie' : page === 'shows' ? 'tv' : '';
     return type ? featured.filter(item => item.type === type) : featured;
   }
+  function rotationBlocked() {
+    return document.hidden || get('home-view').hidden || get('home-view').matches(':focus-within') ||
+      get('hero-overview').matches(':hover') || get('hero-actions').matches(':hover') ||
+      get('hero-select').matches(':hover') || document.querySelector('dialog[open]') || visibleFeatures().length < 2;
+  }
   function restartRotation() {
-    clearInterval(rotationTimer);
-    if (rotationPaused || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    rotationTimer = setInterval(() => {
-      const hero = get('home-view');
-      if (document.hidden || hero.hidden || get('hero-actions').matches(':hover, :focus-within') || get('hero-select').matches(':hover, :focus-within') || document.querySelector('dialog[open]') || visibleFeatures().length < 2) return;
-      const pool = visibleFeatures();
-      setHero(pool[(pool.indexOf(selectedHero) + 1) % pool.length]);
-    }, 10000);
+    clearTimeout(rotationTimer);
+    if (rotationPaused || reducedMotion.matches || !selectedHero || visibleFeatures().length < 2) return;
+    rotationTimer = setTimeout(function advance(){
+      if(rotationPaused || reducedMotion.matches)return;
+      if(rotationBlocked()){rotationTimer=setTimeout(()=>restartRotation(),1000);return}
+      const pool=visibleFeatures();
+      setHero(pool[(pool.indexOf(selectedHero)+1)%pool.length]);
+      restartRotation();
+    },spotlightDwell(selectedHero));
   }
   get('feature-pause').textContent = rotationPaused ? '▷' : 'Ⅱ';
   get('feature-pause').setAttribute('aria-label', rotationPaused ? 'Play featured rotation' : 'Pause featured rotation');
@@ -310,6 +318,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
         const pool = visibleFeatures();
         if (pool.length) setHero(pool[0]); else emptyFeature();
         get('home-status').textContent = 'Live catalog is unavailable. Showing credited open films.';
+        get('feature-pause').hidden=pool.length<2||reducedMotion.matches;
+        restartRotation();
       } else get('home-status').textContent = 'Featured titles could not refresh. Showing the previous lineup.';
     } finally {
       if (request === featureRequest) {
@@ -320,7 +330,15 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
   }
   refresh.onclick = initHero;
   document.addEventListener('visibilitychange', () => {
+    restartRotation();
     if (!document.hidden && !get('home-view').hidden && Date.now() - featuredAt > 15 * 60 * 1000) initHero();
+  });
+  reducedMotion.addEventListener('change',()=>{
+    if(reducedMotion.matches)rotationPaused=true;
+    get('feature-pause').hidden=visibleFeatures().length<2||reducedMotion.matches;
+    get('feature-pause').textContent=rotationPaused?'▷':'Ⅱ';
+    get('feature-pause').setAttribute('aria-label',rotationPaused?'Play featured rotation':'Pause featured rotation');
+    restartRotation();
   });
   const spotlight = get('home-view');
   let swipeStart;
@@ -1103,7 +1121,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       const lineup = get('hero-select');
       if (selected !== selectedHero || lineup.children.length !== items.length) setHero(selected);
     } else if (landing && featured.length && !visibleFeatures().length) emptyFeature();
-    get('feature-pause').hidden = visibleFeatures().length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    get('feature-pause').hidden = visibleFeatures().length < 2 || reducedMotion.matches;
+    restartRotation();
 
     if (page === 'profile') get('quick-library').setAttribute('aria-current','page');
     else get('quick-library').removeAttribute('aria-current');

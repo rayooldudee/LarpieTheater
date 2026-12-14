@@ -77,3 +77,21 @@ test('voice signaling is limited to members in voice; heartbeat echoes only its 
   assert.equal(f.sockets[1].frames.find(x=>x.type==='pong').nonce,123);
   assert.ok(!f.sockets[0].frames.some(x=>x.type==='pong'));
 });
+
+
+test('listed party admission checks password, active members, bans and capacity without exposing invite',async()=>{
+ const f=fixture();
+ const {partyHash}=await import('../party-directory.mjs');
+ const headers={'X-Larpie-User':'visitor','X-Larpie-Session':'session','X-Larpie-Expires':String(Date.now()+60000)};
+ const list=()=>f.room.fetch(new Request('https://room/directory'));
+ const join=password=>f.room.fetch(new Request('https://room/directory-join',{method:'POST',headers,body:JSON.stringify({password})}));
+ assert.equal((await list()).status,404);
+ f.sql.exec('INSERT INTO party_settings VALUES (1, ?, ?, ?, ?)','private','Movie night','salt',await partyHash('film-night','salt'));
+ const item=await (await list()).json();assert.deepEqual(item,{name:'Movie night',visibility:'private',count:3,capacity:8});
+ assert.equal((await join('wrong-code')).status,403);
+ assert.equal((await (await join('film-night')).json()).invite,'invite');
+ f.sql.exec("UPDATE party_settings SET visibility='public'");
+ assert.equal((await join('')).status,200);
+ f.sql.exec("INSERT INTO bans VALUES ('visitor')");assert.equal((await join('')).status,403);
+ f.sockets.forEach(s=>s.close(1000));assert.equal((await list()).status,404);assert.equal((await join('')).status,404);
+});

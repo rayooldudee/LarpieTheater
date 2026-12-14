@@ -1,3 +1,4 @@
+import { partyOptions, partyHash, verifyPartyPassword } from './party-directory.mjs';
 const capacity = 8;
 const reactionEmoji = new Set(['👍','❤️','😂','🔥']);
 const sessionCheckInterval = 30000;
@@ -49,6 +50,7 @@ export class Room {
       CREATE TABLE IF NOT EXISTS room (id INTEGER PRIMARY KEY, state TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS room_access (id INTEGER PRIMARY KEY, owner TEXT NOT NULL, invite TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS bans (name TEXT PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS party_settings (id INTEGER PRIMARY KEY, visibility TEXT NOT NULL, name TEXT NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS message_reactions (message_id INTEGER NOT NULL, name TEXT NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY (message_id, name, emoji));
     `);
@@ -141,12 +143,37 @@ export class Room {
     const user = request.headers.get('X-Larpie-User');
     const session = request.headers.get('X-Larpie-Session');
     if (path === '/create' && request.method === 'POST') {
+      const options=partyOptions(await request.json().catch(()=>({})));
+      if(!options)return Response.json({error:'Invalid party settings.'},{status:400});
+      const salt=options.visibility==='private'?randomCode():'';
+      const hash=salt?await partyHash(options.password,salt):'';
       const invite = randomCode();
       this.ctx.storage.transactionSync(() => {
         this.sql.exec('INSERT INTO room VALUES (1, ?)', JSON.stringify(defaultState));
         this.sql.exec('INSERT INTO room_access VALUES (1, ?, ?)', user, invite);
+        this.sql.exec('INSERT INTO party_settings VALUES (1, ?, ?, ?, ?)',options.visibility,options.name,salt,hash);
       });
       return Response.json({ invite });
+    }
+    if (path === '/directory' && request.method === 'GET') {
+      const settings=this.sql.exec('SELECT visibility, name FROM party_settings WHERE id=1').toArray()[0];
+      const count=this.members().length;
+      if(!settings||settings.visibility==='invite'||!count)return new Response(null,{status:404});
+      return Response.json({name:settings.name,visibility:settings.visibility,count,capacity});
+    }
+    if (path === '/directory-join' && request.method === 'POST') {
+      const settings=this.sql.exec('SELECT * FROM party_settings WHERE id=1').toArray()[0];
+      const access=this.access();
+      if(!user||!session||Number(request.headers.get('X-Larpie-Expires'))<=Date.now())return Response.json({error:'Sign in again.'},{status:401});
+      if(!settings||settings.visibility==='invite'||!access||!this.members().length)return Response.json({error:'Party is no longer available.'},{status:404});
+      if(this.sql.exec('SELECT 1 FROM bans WHERE name=?',user).toArray().length)return Response.json({error:'Room access denied.'},{status:403});
+      if(this.members().length>=capacity)return Response.json({error:'Party is full.'},{status:409});
+      if(settings.visibility==='private'){
+        const data=await request.json().catch(()=>null);
+        if(!await verifyPartyPassword(data?.password,settings.salt,settings.hash))return Response.json({error:'Incorrect party password.'},{status:403});
+      }
+      // The existing random invitation is returned only after admission checks.
+      return Response.json({invite:access.invite});
     }
     if (path === '/revoke' && request.method === 'POST') {
       for (const socket of this.ctx.getWebSockets()) {

@@ -55,6 +55,7 @@ export class Accounts {
       CREATE INDEX IF NOT EXISTS session_room_expiry ON session_rooms(expires);
       CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, until INTEGER NOT NULL, attempts INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS limits_expiry ON limits(until);
+      CREATE TABLE IF NOT EXISTS party_directory (room TEXT PRIMARY KEY, created INTEGER NOT NULL);
     `);
     this.sql.exec(profileSchema);
     this.sql.exec(friendsSchema);
@@ -202,6 +203,18 @@ export class Accounts {
       if (!matchesExpectedUser(request.headers.get('X-Larpie-Expected-User'), viewer)) return accountChanged();
       if (action.startsWith('friends/')) return friends(this.storage, request, viewer);
       return action.startsWith('discussion/') ? discussion(this.sql, request, viewer) : profiles(this.sql, request, viewer);
+    }
+
+    // Internal directory contains only room IDs; room objects decide what is visible.
+    if (action === 'party-register' && request.method === 'POST') {
+      const {room}=await request.json();
+      if(!/^[a-f0-9]{32}$/.test(room))return reply({},400);
+      this.sql.exec('DELETE FROM party_directory WHERE created < ?',now-7*86400000);
+      this.sql.exec('INSERT OR REPLACE INTO party_directory VALUES (?, ?)',room,now);
+      return reply({});
+    }
+    if (action === 'party-directory' && request.method === 'GET') {
+      return reply(this.sql.exec('SELECT room FROM party_directory WHERE created > ? ORDER BY created DESC LIMIT 20',now-7*86400000).toArray().map(r=>r.room));
     }
 
     if (action === 'register-room') {

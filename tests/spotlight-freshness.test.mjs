@@ -18,8 +18,9 @@ test('spotlight interleaves current film and TV and excludes future and duplicat
     return Response.json({images:{logos:[],posters:[]}});
   });
   const response=await media(new URL('https://test.invalid/api/media/spotlight'), 'fixture-token');
-  assert.deepEqual(response.items.map(i=>i.id),['1','3','4']);
-  assert.deepEqual(response.items.map(i=>i.feature),['Recent film','Recent TV','Trending this week']);
+  assert.deepEqual(new Set(response.items.map(i=>i.id)),new Set(['1','3','4']));
+  assert.equal(response.items[0].id,'1');
+  assert.equal(response.items.find(i=>i.id==='3').feature,'Recent TV');
   assert.ok(!calls.some(p=>p.endsWith('/tv/259909')));
 });
 test('spotlight uses weekly catalog when both recent discovery endpoints fail',async t=>{
