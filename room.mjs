@@ -125,7 +125,9 @@ export class Room {
     const sockets = this.ctx.getWebSockets();
     const members = this.members();
     if (!sockets.length) return;
-    const active = members.length ? await this.activeSessions([...new Set(members.map(member => member.session))]) : new Set();
+    let active;
+    try { active = members.length ? await this.activeSessions([...new Set(members.map(member => member.session))]) : new Set(); }
+    catch { active = new Set(); } // Without session verification, require members to reconnect.
     const keep = new Set(members.filter(member => active.has(member.session)).map(member => member.socket));
     for (const socket of sockets) {
       if (!keep.has(socket)) this.endSession(socket);

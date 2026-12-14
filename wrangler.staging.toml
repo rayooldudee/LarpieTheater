@@ -1,0 +1,40 @@
+# Separate Worker and Durable Object namespaces. No public or preview route.
+# Enable only a route protected by Cloudflare Access after checking account and cost.
+name = "larpie-staging"
+main = "worker.mjs"
+compatibility_date = "2026-11-10"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Accounts"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Accounts", "Room"]
+
+[[ratelimits]]
+name = "CATALOG_LIMIT"
+namespace_id = "7601"
+simple = { limit = 180, period = 60 }
+
+[[ratelimits]]
+name = "ACCOUNT_LIMIT"
+namespace_id = "7602"
+simple = { limit = 30, period = 60 }
+
+[[ratelimits]]
+name = "ROOM_LIMIT"
+namespace_id = "7603"
+simple = { limit = 60, period = 60 }

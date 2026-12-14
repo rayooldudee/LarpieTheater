@@ -105,3 +105,11 @@ dialog[data-full-page]{position:relative;inset:auto;width:100%;max-height:none;o
  .profile-heading>div:nth-child(2){flex:1;padding-top:36px}
  .profile-heading .actions,.profile-friend{margin-left:0}
 }
+
+.credit-count{display:inline-flex;gap:8px;align-items:center;color:var(--key);font-size:13px;font-weight:650;margin-bottom:12px}
+.credit-count:before{content:"";width:18px;height:13px;background:linear-gradient(90deg,var(--key) 0 25%,transparent 25% 38%,var(--key) 38% 63%,transparent 63% 76%,var(--key) 76%);transform:skew(-19deg)}
+.person-profile>div{max-width:78ch}.person-bio{font-size:16px}
+.profile-library .library-grid{padding-top:12px}
+.privacy-setting{border-block:1px solid var(--line);padding:14px 0;display:grid;gap:8px}
+.limited-detail{padding:0 var(--gutter) 25px}
+@media(max-width:690px){.person-profile>img{width:112px}.person-bio{font-size:14px}.episode-toolbar{flex-wrap:wrap}.episode-toolbar>*{max-width:100%}}

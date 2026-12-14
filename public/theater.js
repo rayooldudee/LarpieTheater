@@ -1071,7 +1071,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
         .map(item => tile(page === 'anime' ? { ...item, officialOnly: true } : item));
       target.append(...nodes);
       status.textContent = !target.childElementCount ? (data.more ? 'No matches on this page. Load more or change the filters.' : 'No titles found.')
-        : data.source === 'tmdb' ? 'Recent releases from TMDB. Playback availability varies by title.' : '';
+        : data.source === 'curated' ? 'Limited catalog · live metadata unavailable. Showing credited films and official uploads.' : data.source === 'tmdb' ? 'Recent releases from TMDB. Playback availability varies by title.' : '';
       more.textContent = 'Load more';
       more.hidden = !data.more;
       next++;
@@ -1421,6 +1421,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       if (portrait) layout.append(img(portrait, data.name));
       const content = el('div');
       const bio = [data.knownFor, data.birthday, data.birthplace].filter(Boolean).join(' · ');
+      const count = new Set((data.credits || [{items:data.items}]).flatMap(group=>group.items).map(keyOf)).size;
+      content.append(el('span', count + ' credited titles', 'credit-count'));
       if (bio) content.append(el('p', bio, 'quiet'));
       if (data.biography) content.append(el('p', data.biography, 'person-bio'));
       if (!fullPage && !inRoom() && /^\d{1,12}$/.test(String(person.id))) {
@@ -1429,7 +1431,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       }
       layout.append(content);
       const photographs = el('div', null, 'person-photos');
-      photographs.append(...data.images.map(path => artwork(path, 'w185')).filter(Boolean).map(path => img(path, data.name)));
+      photographs.append(...(data.images || []).map(path => artwork(path, 'w185')).filter(Boolean).map(path => img(path, data.name)));
       const credits = (data.credits || [{ label: 'Filmography', items: data.items }])
         .filter(group => group.items.length).map(group => row(group.label, group.items));
       for (const section of credits) section.addEventListener('click', event => {
@@ -1483,6 +1485,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     if (detailGeneration !== sequence || !dialog.open) return;
     const sourceFocused = dialog.querySelector('.detail-sources') === document.activeElement;
     renderTitle(activeDetail);
+    if (activeDetail.source === 'curated') get('title-content').append(el('p','Limited details · live metadata unavailable.', 'quiet limited-detail'));
     if (sources || sourceFocused) focusSources();
   }
   get('title-dialog').addEventListener('close', () => {
@@ -2170,6 +2173,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     if (info.name === account) {
       const actions = el('div', null, 'actions');
       actions.append(button('Edit profile', () => editProfile(info)));
+      identity.append(el('small',info.public ? 'Public profile' : 'Private profile','quiet'));
       if (info.public) {
         const share = button('Copy public profile', async () => {
           const url = location.origin + '/#profile=' + encodeURIComponent(info.name);
@@ -2227,8 +2231,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     get('display').value = profile.display || '';
     get('bio').value = profile.bio || '';
     get('subtitles').value = profile.subtitles || '';
-    get('publish-legacy').hidden = profile.public;
-    get('publish-profile').checked = false;
+    get('publish-profile').checked = profile.public;
     for (const key of ['avatar','banner']) {
       get(key + '-upload').value = '';
       get(key + '-remove').checked = false;
@@ -2246,7 +2249,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     get('profile-status').textContent = 'Saving profile…';
     try {
       const data = { display: get('display').value, bio: get('bio').value,
-        subtitles: get('subtitles').value, publish: get('publish-profile').checked, ...profileCrops() };
+        subtitles: get('subtitles').value, public: get('publish-profile').checked, ...profileCrops() };
       await save('settings', data);
       get('profile-dialog').close();
     } catch (error) { get('profile-status').textContent = error.message; }
@@ -2255,6 +2258,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
 
   const publicName = () => location.hash.match(/^#profile=([a-z0-9_]{3,24})$/)?.[1];
   async function onAccount(name) {
+    if (account !== name) pendingPlayback = null;
     account = name;
     mine = null;
     recommendations = null;
@@ -2302,7 +2306,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     pendingPlayback = null;
     if (exit) {
       fetch('/api/profile-actions/entry', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Larpie-Expected-User': owner },
         body: JSON.stringify({ ...payload, quiet: true }), keepalive: true
       }).catch(() => {});
       return;

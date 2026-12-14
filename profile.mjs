@@ -89,7 +89,7 @@ function getLists(sql, name, isOwner) {
   return sql.exec('SELECT title_key, item, state, rating, position, duration, changed FROM larp_log WHERE name = ? ORDER BY changed DESC LIMIT 500', name)
     .toArray().filter(row => isOwner || row.state || row.rating).map(row => {
       const entry = { key: row.title_key, item: JSON.parse(row.item), state: row.state, rating: row.rating };
-      return { ...entry, position: row.position, duration: row.duration, changed: row.changed };
+      return isOwner ? { ...entry, position: row.position, duration: row.duration, changed: row.changed } : entry;
     });
 }
 
@@ -135,7 +135,7 @@ export async function profiles(sql, request, viewer) {
     const bio = trimmed(data.bio, 300);
     const subtitles = /^[a-z]{2}$/.test(data.subtitles || '') ? data.subtitles : '';
     sql.exec('INSERT OR REPLACE INTO profiles VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      viewer, display, bio, row.public || data.publish === true ? 1 : 0, avatar, banner, subtitles, now);
+      viewer, display, bio, typeof data.public === "boolean" ? Number(data.public) : row.public || data.publish === true ? 1 : 0, avatar, banner, subtitles, now);
   } else if (action === 'follow') {
     const id = Number(data.id);
     if (!kinds.includes(data.kind) || !Number.isSafeInteger(id) || id <= 0) return error('Invalid follow.');

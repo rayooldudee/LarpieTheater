@@ -35,6 +35,7 @@ async function checkPassword(password, user) {
 }
 
 const reply = (body, status = 200, headers) => Response.json(body, { status, headers });
+const accountChanged = () => reply({ error: "Your account changed in another tab. Refresh and try again.", code: "account_changed" }, 409);
 const cookie = (token, maxAge) =>
   '__Host-larpie=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge;
 
@@ -91,6 +92,7 @@ export class Accounts {
     const sessionId = await digest(token);
     const active = this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?', sessionId, now).toArray()[0];
     if (!active) return needSession();
+    if (request.headers.has("X-Larpie-Expected-User") && request.headers.get("X-Larpie-Expected-User") !== active.name) return accountChanged();
     let input;
     try { input = await request.json(); } catch { return reply({ error: 'Invalid password request.' }, 400); }
     const { currentPassword, newPassword } = input || {};
@@ -178,7 +180,7 @@ export class Accounts {
           do { name = 'larper_' + randomHex(6); }
           while (this.sql.exec('SELECT 1 FROM users WHERE name = ?', name).toArray().length);
           this.sql.exec('INSERT INTO users VALUES (?, ?, ?)', name, randomHex(16), 'oauth-only');
-          this.sql.exec("INSERT INTO profiles (name, display, bio, public, subtitles, changed) VALUES (?, '', '', 1, '', ?)", name, now);
+          this.sql.exec("INSERT INTO profiles (name, display, bio, public, subtitles, changed) VALUES (?, '', '', 0, '', ?)", name, now);
         }
         this.sql.exec('INSERT OR IGNORE INTO oauth_identities VALUES (?, ?, ?)', provider, subject, name);
         if (email && !matched) this.sql.exec('INSERT OR IGNORE INTO oauth_emails VALUES (?, ?)', email, name);
@@ -192,6 +194,7 @@ export class Accounts {
     if (action.startsWith('profile/') || action.startsWith('discussion/') || action.startsWith('friends/')) {
       const viewer = token && this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?',
         await digest(token), now).toArray()[0]?.name;
+      if (request.headers.has('X-Larpie-Expected-User') && request.headers.get('X-Larpie-Expected-User') !== (viewer || '')) return accountChanged();
       if (action.startsWith('friends/')) return friends(this.storage, request, viewer);
       return action.startsWith('discussion/') ? discussion(this.sql, request, viewer) : profiles(this.sql, request, viewer);
     }
@@ -227,6 +230,11 @@ export class Accounts {
     }
 
     if (action === 'logout') {
+      if (request.headers.has('X-Larpie-Expected-User')) {
+        const id = token && await digest(token);
+        const active = id && this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?', id, now).toArray()[0];
+        if (request.headers.get('X-Larpie-Expected-User') !== (active?.name || '')) return accountChanged();
+      }
       if (token) await this.revoke(await digest(token));
       return reply({ user: null }, 200, { 'Set-Cookie': cookie('', 0) });
     }
@@ -265,7 +273,7 @@ export class Accounts {
       const hash = passwordHash(password, salt);
       this.storage.transactionSync(() => {
         this.sql.exec('INSERT INTO users VALUES (?, ?, ?)', name, salt, hash);
-        this.sql.exec("INSERT INTO profiles (name, display, bio, public, subtitles, changed) VALUES (?, '', '', 1, '', ?)", name, now);
+        this.sql.exec("INSERT INTO profiles (name, display, bio, public, subtitles, changed) VALUES (?, '', '', 0, '', ?)", name, now);
       });
     } else {
       if (!await checkPassword(password, user)) {

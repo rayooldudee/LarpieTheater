@@ -1,0 +1,11 @@
+# Phase 6 verification
+
+- Baseline remote commit bfe0db54fd12eb218e20ef5315186bc0aeba91f9. Local checkout verified the same tree. Production main 7a44831e269801dd2e660c7cf427c9e7e0baea3b before work.
+- Separate Sitecraft reviewer reproduced stale-tab progress writing to the wrong account and irreversible public-profile settings. They also confirmed precise resume timestamps were public, malformed TURN responses claimed relay success, stale TURN credentials persisted, zero candidates had no retry, and alternate film encodes could differ.
+- Fixes: expected-user guards for account mutations and room joins, focus-based session reconciliation, private defaults for new accounts without rewriting old profiles, reversible visibility, exact position/duration/time owner-only, known-provider ICE validation, relay renewal and bounded retry, pinned movie source during party sync, fail-closed expired/unavailable session verification.
+- 37/37 Node tests passed. Tests for provider responses and credential refresh use mocked upstream responses.
+- Actual Wrangler 4.173.1 local Cloudflare Worker and separate SQLite Durable Objects ran the complete staging-journey script successfully. Signup, profile edit, saved title and progress, independent second login persistence, stale account rejection (409), private transition (404 to public caller), friendship, discussion, room creation, nonmember ICE denial, cross-origin mutation denial and logout worked. No production identities or keys were used.
+- Cloudflare and Railway dashboards required sign-in; no account credentials were available. Hosted staging, billing constraints and actual routing could not be verified. Config has no public route and no production bindings. GitHub was inspected directly.
+- Real catalog credentials remain required for comprehensive Movies, TV, Anime, credits, recommendations and provider listings. Limited fallback uses existing actual credited open-film and official-upload records. Catalog metadata does not establish playback rights.
+- Private hosted acceptance and actual two-device/two-network microphone, TURN and OAuth tests remain release blockers. No verified licensed commercial streams added.
+- See STAGING.md for exact local execution and acceptance steps.

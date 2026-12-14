@@ -24,19 +24,43 @@ export class Voice {
     this.generation = 0;
   }
 
-  async join(roomId, listenOnly = false) {
+  async fetchIce(roomId, expectedUser) {
+    const response = await fetch('/api/ice/' + roomId, {
+      method:'POST', cache:'no-store',
+      headers: expectedUser ? {'X-Larpie-Expected-User':expectedUser} : {}
+    });
+    const ice = await response.json();
+    if (!response.ok || !Array.isArray(ice.iceServers)) throw new Error(ice.error || 'Voice setup failed.');
+    return ice;
+  }
+
+  async refreshIce(force = false) {
+    if (!this.active || this.suspended) return;
+    if (!force && (!this.ice?.expiresAt || this.ice.expiresAt > Date.now() + 5 * 60 * 1000)) return;
+    if (this.iceRefresh) return this.iceRefresh;
+    const generation = this.generation;
+    const job = this.fetchIce(this.roomId, this.expectedUser).then(ice => {
+      if (!this.active || this.suspended || this.generation !== generation) return;
+      if (this.ice?.relay && !ice.relay) throw new Error('Relay credential renewal unavailable');
+      this.ice = ice;
+      for (const {pc} of this.peers.values()) pc.setConfiguration({...pc.getConfiguration(),iceServers:ice.iceServers});
+    });
+    this.iceRefresh = job;
+    try { await job; } finally { if (this.iceRefresh === job) this.iceRefresh = null; }
+  }
+
+  async join(roomId, listenOnly = false, expectedUser) {
     if (this.active) return;
     const generation = ++this.generation;
     let ice;
-    try {
-      const response = await fetch('/api/ice/' + roomId, { method: 'POST', cache: 'no-store' });
-      ice = await response.json();
-      if (!response.ok) throw new Error(ice.error || 'Voice setup failed.');
-    } catch (error) {
+    try { ice = await this.fetchIce(roomId, expectedUser); }
+    catch (error) {
       if (this.generation === generation) throw error;
       return;
     }
     if (this.generation !== generation) return;
+    this.roomId = roomId;
+    this.expectedUser = expectedUser;
     this.listenOnly = listenOnly;
     if (!listenOnly) {
       try { await this.capture(generation, this.settings.input); }
@@ -97,6 +121,7 @@ export class Voice {
     this.generation++;
     if (!this.active) return;
     this.suspended = true;
+    this.iceRefresh = null;
     this.stopTest();
     this.muted = true;
     this.pressed = false;
@@ -106,7 +131,8 @@ export class Voice {
     this.status('Reconnecting voice…');
   }
 
-  resume() {
+  resume(ownId) {
+    if (ownId) this.ownId = ownId;
     if (!this.suspended) return;
     this.suspended = false;
     this.lastAnnouncement = null;
@@ -120,6 +146,7 @@ export class Voice {
     this.peers.delete(id);
     this.stopMeter(id);
     clearTimeout(peer.retry);
+    clearTimeout(peer.watchdog);
     peer.pc.close();
     peer.audio.srcObject = null;
     peer.audio.remove();
@@ -129,6 +156,8 @@ export class Voice {
     this.generation++;
     for (const id of this.peers.keys()) this.drop(id);
     this.active = false;
+    this.iceRefresh = null;
+    this.ice = null;
     this.inputSource?.disconnect();
     this.gate?.disconnect();
     this.raw?.getTracks().forEach(track => track.stop());
@@ -168,10 +197,34 @@ export class Voice {
     // Pre-creating a transceiver on both ends can leave the answerer's sender unpaired.
     if (track) pc.addTrack(track, this.stream);
     else if (this.ownId < id) pc.addTransceiver('audio', { direction: 'recvonly' });
+    const restart = async () => {
+      if (!isCurrent() || pc.connectionState === 'connected') return;
+      if ((peer.attempts || 0) >= 3) {
+        this.status(this.ice?.relay ? 'Audio route failed. Disconnect and rejoin voice.' : 'Audio route failed. This network may require a TURN relay.');
+        return;
+      }
+      peer.attempts = (peer.attempts || 0) + 1;
+      try {
+        if (pc.signalingState === 'stable') {
+          await this.refreshIce();
+          if (!isCurrent()) return;
+          peer.hasCandidate = false;
+          pc.restartIce();
+          await pc.setLocalDescription();
+          if (isCurrent()) this.send({type:'signal',to:id,signal:{description:pc.localDescription.toJSON()}});
+        }
+      } catch { /* Bounded retry, without acquiring microphone permission. */ }
+      if (isCurrent() && pc.connectionState !== 'connected') peer.retry = setTimeout(restart, 7000 * peer.attempts);
+    };
+    const scheduleRestart = () => {
+      if (this.ownId < id && !peer.retry) peer.retry = setTimeout(() => { peer.retry = null; restart(); }, 2500);
+    };
     pc.onicegatheringstatechange = () => {
       if (!isCurrent() || pc.iceGatheringState !== 'complete' || peer.hasCandidate) return;
-      this.status('No audio route found. Check your connection and rejoin voice.');
+      this.status('No audio route found. Retrying connection…');
+      scheduleRestart();
     };
+    peer.watchdog = setTimeout(() => { if (isCurrent() && pc.connectionState !== 'connected') scheduleRestart(); }, 20000);
     this.applyPeer(id);
     this.applyOutput(audio);
     pc.ontrack = event => {
@@ -190,27 +243,13 @@ export class Voice {
       if (!isCurrent()) return;
       if (pc.connectionState === 'connected') {
         clearTimeout(peer.retry);
+        clearTimeout(peer.watchdog);
+        peer.retry = null;
         peer.attempts = 0;
+        this.applyControls();
       } else if (['disconnected','failed'].includes(pc.connectionState)) {
         this.status('Reconnecting audio…');
-        // The original offerer alone restarts ICE, avoiding simultaneous offers.
-        if (this.ownId < id) {
-          clearTimeout(peer.retry);
-          const restart = async () => {
-            if (!isCurrent() || pc.connectionState === 'connected') return;
-            if ((peer.attempts || 0) >= 3) { this.status('Voice failed. Disconnect and rejoin voice.'); return; }
-            peer.attempts = (peer.attempts || 0) + 1;
-            try {
-              if (pc.signalingState === 'stable') {
-                pc.restartIce();
-                await pc.setLocalDescription();
-                if (isCurrent()) this.send({ type: 'signal', to: id, signal: { description: pc.localDescription.toJSON() } });
-              }
-            } catch { /* Retry with bounded backoff. */ }
-            if (isCurrent()) peer.retry = setTimeout(restart, 5000 * peer.attempts);
-          };
-          peer.retry = setTimeout(restart, 2500);
-        }
+        scheduleRestart();
       }
       this.reportConnection();
     };
@@ -244,6 +283,8 @@ export class Voice {
     peer.signals = peer.signals.then(async () => {
       if (!isCurrent()) return;
       if (signal.description) {
+        if (signal.description.type === 'offer') await this.refreshIce();
+        if (!isCurrent()) return;
         await pc.setRemoteDescription(signal.description);
         if (signal.description.type === 'offer') {
           await pc.setLocalDescription();
@@ -424,6 +465,10 @@ export class Voice {
       else if (meter.speaking !== speaking) { meter.speaking = speaking; this.activity(id,speaking,level); }
     }
     if (this.active && now - (this.lastStats || 0) > 5000) { this.lastStats = now; this.reportConnection(); }
+    if (this.active && this.ice?.relay && this.ice.expiresAt <= now + 5 * 60 * 1000 && now - (this.lastRefreshAttempt || 0) > 120000) {
+      this.lastRefreshAttempt = now;
+      this.refreshIce().catch(() => this.status('Relay renewal failed. Voice may need reconnecting.'));
+    }
   }
   async reportConnection() {
     if (!this.active || this.suspended) return;
@@ -431,16 +476,19 @@ export class Voice {
     const peers = [...this.peers.values()];
     const connected = peers.filter(peer => peer.pc.connectionState === 'connected');
     const rtts = [];
+    let relayed = false;
     for (const {pc} of connected) {
       try {
-        (await pc.getStats()).forEach(stat => {
+        const stats = await pc.getStats();
+        stats.forEach(stat => {
+          if (stat.type === 'candidate-pair' && stat.state === 'succeeded' && stat.nominated && (stats.get(stat.localCandidateId)?.candidateType === 'relay' || stats.get(stat.remoteCandidateId)?.candidateType === 'relay')) relayed = true;
           if (stat.type === 'candidate-pair' && stat.state === 'succeeded' && stat.nominated && Number.isFinite(stat.currentRoundTripTime)) rtts.push(stat.currentRoundTripTime * 1000);
         });
       } catch {}
     }
     if (generation !== this.generation || !this.active || this.suspended) return;
     const latency = rtts.length ? ' · ' + Math.round(Math.max(...rtts)) + ' ms' : '';
-    this.connection(peers.length ? connected.length + '/' + peers.length + ' peers connected' + latency : 'Voice joined · no other voice users');
+    this.connection(peers.length ? connected.length + '/' + peers.length + ' peers connected' + latency + (relayed ? ' · Relay' : '') : 'Voice joined · no other voice users');
   }
   async startTest() {
     this.stopTest();

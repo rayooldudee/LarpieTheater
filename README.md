@@ -6,6 +6,8 @@ A public movie and TV catalog with individual accounts and invite-link watch par
 
 ## Deployment reference for an approved release
 
+For staging, see [STAGING.md](STAGING.md). A second hostname of the production Worker shares production storage and must never be used for staging.
+
 1. Put the extracted contents in the root of a GitHub repo. In Cloudflare, open **Workers & Pages → Create application → GitHub**, then connect the repo. Use Worker name `larpietheater`, leave the build command blank, and use `npx wrangler deploy` as the deploy command. You can also deploy with Wrangler from a clone. The first deployment creates both storage bindings automatically.
 2. Under the Worker's **Settings → Variables and Secrets**, add your TMDB API Read Access Token as `TMDB_READ_TOKEN` to enable title search. The latest feeds are available without it.
 3. For voice on networks where direct connections fail, create a TURN key under Cloudflare Realtime. Set the key ID as `TURN_KEY_ID` and its API token as `TURN_API_TOKEN` in the Worker's runtime secrets. The Worker hands out short-lived relay credentials to signed-in users. Without TURN configured, voice attempts direct WebRTC connections.
@@ -37,7 +39,7 @@ Use **Install Larpie** from the site menu when your browser offers installation.
 
 ## Profiles and libraries
 
-Sign in and select your username to edit your profile picture, banner, display name, and bio. New accounts start with public profiles, ratings, and watch lists. Previously private profiles keep that setting until their owners choose to publish. Use Edit profile to drag, fit, or zoom the picture and banner. The exact resume position and follows stay private. Find people by username in Friends to send and accept requests. Follow a genre, franchise, actor, or director from the genre and title pages to see their work in Following. Continue Larping shows the season, episode, and progress bar once a supported player reports progress. The title menu can remove an item or mark it complete. Ratings show Disliked, Liked, or Loved.
+Sign in and select your username to edit your profile picture, banner, display name, and bio. New accounts start private. Existing privacy settings are preserved. Use Edit profile to publish or make your profile private at any time. Use Edit profile to drag, fit, or zoom the picture and banner. The exact resume position, duration, viewing timestamps and follows stay private. Find people by username in Friends to send and accept requests. Follow a genre, franchise, actor, or director from the genre and title pages to see their work in Following. Continue Larping shows the season, episode, and progress bar once a supported player reports progress. The title menu can remove an item or mark it complete. Ratings show Disliked, Liked, or Loved.
 
 The new profile tables initialize in the existing Accounts Durable Object when it starts. Update the existing Worker to keep the accounts and rooms you already have.
 

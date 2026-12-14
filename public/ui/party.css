@@ -182,3 +182,5 @@
  #party-dock div{display:flex;justify-content:center;width:100%;gap:10px}
  #party-dock button{padding:6px;font-size:12px}
 }
+
+@media(max-width:760px){.party-view .watch-heading button{min-height:40px}.voice-controls button{min-width:42px;min-height:44px}.party-view .voice-dock{padding-bottom:max(12px,env(safe-area-inset-bottom))}}

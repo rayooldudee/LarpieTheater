@@ -295,6 +295,6 @@ export function animeViewingOptions(item) {
 // in a room when their timeline has been verified as interchangeable.
 export function playbackSources(item, inRoom) {
   const sources = openFilmSources(item);
-  if (inRoom && item?.id === 'tt1254207') return sources.slice(0, 1);
+  if (inRoom) return sources.slice(0, 1);
   return sources;
 }

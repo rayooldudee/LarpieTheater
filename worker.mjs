@@ -1,3 +1,5 @@
+import { curatedCatalog } from './open-catalog.mjs';
+import { iceConfiguration } from './ice-config.mjs';
 import { download } from './downloads.mjs';
 import { oauth } from './oauth.mjs';
 import { media, tmdbTitle } from './media.mjs';
@@ -90,6 +92,9 @@ export default {
     const rateError = () => Response.json({ error: 'Too many requests. Try again shortly.' }, {
       status: 429, headers: { ...privateHeaders, 'Retry-After': '60' }
     });
+    const expected = request.headers.get('X-Larpie-Expected-User');
+    const accountHeaders = { Cookie: request.headers.get('Cookie') || '', 'Content-Type': 'application/json',
+      ...(expected === null ? {} : { 'X-Larpie-Expected-User': expected }) };
     const origin = request.headers.get('Origin');
     const isLocalOrigin = origin === url.origin;
     if (url.pathname.startsWith('/api/oauth/')) {
@@ -133,12 +138,13 @@ export default {
     if (room || voice || create) {
       if (!await allowed(env.ROOM_LIMIT)) return rateError();
       if (voice && request.method !== 'POST') return json({}, 405);
-      let invite;
+      let invite, expectedMember;
       if (room) {
         if (!isLocalOrigin || request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
           return json({ error: 'Invalid room connection.' }, 403);
         }
         const protocols = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(value => value.trim());
+        expectedMember = protocols.find(value => /^account\.[a-z0-9_]{3,24}$/.test(value))?.slice(8);
         invite = protocols.find(value => /^invite\.[a-f0-9]{32}$/.test(value))?.slice(7);
         if (!invite || !protocols.includes('larpie-v2')) return json({ error: 'A current invite is required.' }, 403);
       }
@@ -147,6 +153,7 @@ export default {
       });
       const { user, id: sessionId, expires } = await response.json();
       if (!user) return json({ error: 'Sign in to join a room.' }, 401);
+      if ((expected !== null && expected !== user) || (expectedMember && expectedMember !== user)) return json({error:'Your account changed in another tab. Refresh and try again.',code:'account_changed'},409);
       const member = { 'X-Larpie-User': user, 'X-Larpie-Session': sessionId, 'X-Larpie-Expires': String(expires) };
       if (room) {
         const headers = { ...member, Upgrade: 'websocket', 'X-Larpie-Invite': invite, 'X-Larpie-Room': room[1] };
@@ -168,29 +175,14 @@ export default {
         if (!created.ok) return json({ error: 'Unable to create the room.' }, 502);
         return json({ id, invite: (await created.json()).invite }, 201);
       }
-      const iceServers = [{ urls: 'stun:stun.cloudflare.com:3478' }];
-      if (env.TURN_KEY_ID && env.TURN_API_TOKEN) {
-        try {
-          const id = encodeURIComponent(env.TURN_KEY_ID);
-          const response = await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/' + id + '/credentials/generate-ice-servers', {
-            method: 'POST',
-            headers: { Authorization: 'Bearer ' + env.TURN_API_TOKEN, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ttl: 3600 }), signal: AbortSignal.timeout(7000)
-          });
-          if (response.ok) {
-            const config = await response.json();
-            return json({ iceServers: config.iceServers, relay: true });
-          }
-        } catch {}
-      }
-      return json({ iceServers, relay: false });
+      return json(await iceConfiguration(env));
     }
 
     if (url.pathname === '/api/friends' || url.pathname === '/api/people') {
       const write = request.method === 'POST' && url.pathname === '/api/friends';
       if (request.method !== 'GET' && !write) return json({}, 405);
       if (!await allowed(write ? env.ACCOUNT_LIMIT : env.CATALOG_LIMIT)) return rateError();
-      const headers = { Cookie: request.headers.get('Cookie') || '', 'Content-Type': 'application/json' };
+      const headers = accountHeaders;
       const init = { method: request.method, headers };
       if (write) {
         const reader = request.body?.getReader();
@@ -214,7 +206,7 @@ export default {
     if (comments) {
       if (!['GET', 'POST'].includes(request.method)) return json({}, 405);
       if (!await allowed(request.method === 'POST' ? env.ACCOUNT_LIMIT : env.CATALOG_LIMIT)) return rateError();
-      const headers = { Cookie: request.headers.get('Cookie') || '', 'Content-Type': 'application/json' };
+      const headers = accountHeaders;
       const init = { method: request.method, headers };
       if (request.method === 'POST') {
         const reader = request.body?.getReader();
@@ -239,7 +231,7 @@ export default {
       if (request.method !== 'GET') return json({}, 405);
       if (!await allowed(env.CATALOG_LIMIT)) return rateError();
       const result = await account.fetch('https://accounts/profile/view/' + profile[1] + (profile[2] ? '/' + profile[2] : ''), {
-        headers: { Cookie: request.headers.get('Cookie') || '' }
+        headers: accountHeaders
       });
       const response = new Response(result.body, result);
       for (const [name, value] of Object.entries(privateHeaders)) response.headers.set(name, value);
@@ -267,7 +259,7 @@ export default {
       }
       const result = await account.fetch('https://accounts/profile/' + action, {
         method: 'POST',
-        headers: { Cookie: request.headers.get('Cookie') || '', 'Content-Type': 'application/json' },
+        headers: accountHeaders,
         body: new Blob(chunks)
       });
       return json(await result.json(), result.status);
@@ -283,7 +275,7 @@ export default {
     if (url.pathname.startsWith('/api/media/')) {
       if (request.method !== 'GET') return json({}, 405);
       if (!await allowed(env.CATALOG_LIMIT)) return rateError();
-      if (!env.TMDB_READ_TOKEN) return json({ error: 'The media catalog is not configured.' }, 503);
+      if (!env.TMDB_READ_TOKEN) { const fallback = curatedCatalog(url); return fallback ? json(fallback) : json({ error: 'Live metadata is not configured. Open films and available official uploads remain accessible.' }, 503); }
       try {
         const key = new Request(url.origin + url.pathname + url.search);
         const cache = globalThis.caches?.default;
@@ -296,7 +288,8 @@ export default {
         })).catch(() => {}));
         return json(result);
       } catch {
-        return json({ error: 'Media details are unavailable. Try again in a moment.' }, 502);
+        const fallback = curatedCatalog(url);
+        return fallback ? json(fallback) : json({ error: 'Media details are unavailable. Try again in a moment.' }, 502);
       }
     }
 
@@ -309,7 +302,7 @@ export default {
       if (!Object.hasOwn(feeds, feed) || !Number.isInteger(page) || page < 1 || page > 500) {
         return json({ error: 'Invalid catalog request.' }, 400);
       }
-      if (!env.TMDB_READ_TOKEN) return json({ error: 'The media catalog is not configured.' }, 503);
+      if (!env.TMDB_READ_TOKEN) { const fallback = curatedCatalog(url); return fallback ? json(fallback) : json({ error: 'Live metadata is not configured. Open films and available official uploads remain accessible.' }, 503); }
       try {
         if (query) return json(await search(query, page, env.TMDB_READ_TOKEN));
         const cacheKey = new Request(url.origin + '/api/titles?feed=' + feed + '&page=' + page + '&catalog=tmdb-1');
@@ -322,7 +315,8 @@ export default {
         })).catch(() => {}));
         return json(data);
       } catch {
-        return json({ error: 'The catalog source is unavailable. Try again in a moment.' }, 502);
+        const fallback = curatedCatalog(url);
+        return fallback ? json(fallback) : json({ error: 'The catalog source is unavailable. Try again in a moment.' }, 502);
       }
     }
 

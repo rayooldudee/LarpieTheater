@@ -184,10 +184,14 @@ const sameMedia = (a, b) => a?.type === b?.type && a?.id === b?.id &&
   a?.episode?.join('/') === b?.episode?.join('/');
 
 async function api(path, body) {
-  const response = await fetch(path, body === undefined ? {} : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  const expected = user || '';
+  const guarded = /^\/api\/(profile\/me|profile-actions\/|discussion\/|friends|people|rooms|auth\/(?:logout|password))/.test(path);
+  const headers = { ...(guarded ? { 'X-Larpie-Expected-User': expected } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) };
+  const response = await fetch(path, body === undefined ? {headers} : {
+    method: 'POST', headers, body: JSON.stringify(body)
   });
   const data = await response.json();
+  if (data.code === 'account_changed') refreshSession();
   if (!response.ok) throw new Error(data.error || 'Request failed.');
   return data;
 }
@@ -198,6 +202,11 @@ initAccountSecurity(api, name => {
 });
 
 function updateAccount(name) {
+  if (user && name !== user) {
+    if (roomId) leaveRoom();
+    dismissWatchPage();
+    for (const id of ['profile-dialog','friends-dialog','title-dialog']) if (get(id)?.open) get(id).close();
+  }
   user = name;
   get('account-name').title = name ? 'Profile · ' + name : 'Your profile';
   get('account-name').hidden = !name;
@@ -222,6 +231,21 @@ function requireAccount(action) {
   if (!get('auth-dialog').open) get('auth-dialog').showModal();
 }
 
+let checkingSession = false;
+async function refreshSession() {
+  if (checkingSession) return;
+  checkingSession = true;
+  const before = user;
+  try {
+    const result = await api('/api/auth/session');
+    if (user === before && result.user !== before) {
+      accountReady = updateAccount(result.user);
+      get('home-status').textContent = 'Your account changed in another tab.';
+    }
+  } catch {} finally { checkingSession = false; }
+}
+window.addEventListener('focus', refreshSession);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshSession(); });
 get('account').onclick = () => requireAccount();
 get('auth-mode').onclick = () => setAuthMode(authMode === 'login' ? 'signup' : 'login');
 get('auth-form').onsubmit = async event => {
@@ -993,7 +1017,7 @@ function receive(event) {
     ownId = message.you;
     updateInvite(message.invite);
     retryCount = 0;
-    voice.resume();
+    voice.resume(ownId);
     updateVoiceButtons();
     get('room-status').textContent = 'Connected';
     send({ type: 'heartbeat', nonce: performance.now() });
@@ -1128,7 +1152,7 @@ function receive(event) {
 function connect(id) {
   const url = new URL('/api/room/' + id, location.href);
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const connection = new WebSocket(url, ['larpie-v2', 'invite.' + roomInvite]);
+  const connection = new WebSocket(url, ['larpie-v2', 'invite.' + roomInvite, 'account.' + user]);
   socket = connection;
   delete get('room-status').dataset.latency;
   get('room-status').removeAttribute('title');
@@ -1349,7 +1373,7 @@ async function toggleVoice(listenOnly) {
   button.disabled = true;
   try {
     if (voice.active) voice.leave();
-    else await voice.join(roomId, listenOnly);
+    else await voice.join(roomId, listenOnly, user);
   } catch (error) { get('voice-status').textContent = error.message; }
   finally { button.disabled = false; updateVoiceButtons(); }
 };

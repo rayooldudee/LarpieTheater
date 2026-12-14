@@ -1,0 +1,38 @@
+// Run against the loopback-only disposable staging Worker. No production access.
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+const origin=process.env.LARPIE_TEST_ORIGIN||'http://127.0.0.1:8786';
+if(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin))throw Error('Loopback staging only');
+const tag=randomBytes(4).toString('hex'), password='test-'+randomBytes(16).toString('hex');
+let cookieA='',cookieB='';
+const req=async(path,{body,cookie='',expected,originHeader=origin,status=200}={})=>{
+ const r=await fetch(origin+path,{method:body===undefined?'GET':'POST',headers:{Cookie:cookie,Origin:originHeader,'Content-Type':'application/json',...(expected===undefined?{}:{'X-Larpie-Expected-User':expected})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ const d=await r.json();assert.equal(r.status,status,path+' '+JSON.stringify(d));return {d,cookie:r.headers.get('set-cookie')?.split(';')[0]};
+};
+const a='testa_'+tag,b='testb_'+tag;
+cookieA=(await req('/api/auth/signup',{body:{username:a,password}})).cookie;
+cookieB=(await req('/api/auth/signup',{body:{username:b,password}})).cookie;
+const aa={cookie:cookieA,expected:a},bb={cookie:cookieB,expected:b};
+assert.equal((await req('/api/profile/me',aa)).d.profile.public,false);
+await req('/api/profile-actions/settings',{...aa,body:{display:'Staging reviewer',public:true}});
+const film={id:'tt1727587',type:'movie',tmdb:'45745',title:'Sintel',year:'2010',poster:'/l98Zns4oQe1BSvbF4hJ8oL6VSf0.jpg',episode:[]};
+await req('/api/profile-actions/entry',{...aa,body:{item:film,state:'want'}});
+await req('/api/profile-actions/entry',{...aa,body:{item:film,playback:true,position:97,duration:888,stamp:Date.now()+100}});
+const pub=(await req('/api/profile/'+a)).d;assert.equal(pub.entries[0].position,undefined);
+const login=(await req('/api/auth/login',{body:{username:a,password}})).cookie;
+assert.equal((await req('/api/profile/me',{cookie:login,expected:a})).d.entries[0].position,97);
+await req('/api/profile-actions/entry',{...bb,expected:a,body:{item:film,state:'watched'},status:409});
+assert.equal((await req('/api/profile/me',bb)).d.entries.length,0);
+await req('/api/profile-actions/settings',{...aa,body:{display:'Staging reviewer',public:false}});
+await req('/api/profile/'+a,{status:404});
+await req('/api/friends',{...aa,body:{action:'request',target:b}});
+assert.equal((await req('/api/friends',{...bb,body:{action:'accept',target:a}})).d.people[0].state,'friends');
+await req('/api/discussion/movie:45745',{...aa,body:{action:'post',body:'Disposable local test comment'}});
+assert.ok((await req('/api/discussion/movie:45745',bb)).d.comments.some(item=>item.body==='Disposable local test comment'));
+const room=(await req('/api/rooms',{...aa,body:{},status:201})).d;
+await req('/api/ice/'+room.id,{...bb,body:{},status:403});
+await req('/api/profile-actions/settings',{...aa,body:{display:'Forbidden'},originHeader:'https://invalid.example',status:403});
+assert.equal((await req('/api/titles?q=Sintel')).d.items[0].title,'Sintel');
+await req('/api/auth/logout',{...aa,body:{}});
+assert.equal((await req('/api/auth/session',aa)).d.user,null);
+console.log('PASS real Worker: signup, private-by-default, profile update, saved title, resume from separate login, stale-user rejection, private transition, friend request/accept, discussion, room creation, nonmember ICE rejection, CSRF and logout, curated search.');
