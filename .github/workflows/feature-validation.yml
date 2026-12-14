@@ -1,7 +1,7 @@
 name: Larpie feature validation
 on:
   push:
-    branches: ['feature/party-directory','feature/cinematic-motion','feature/fresh-spotlight','feature/weekly-spotlight','feature/holiday-party-polish']
+    branches: ['feature/party-directory','feature/cinematic-motion','feature/fresh-spotlight','feature/weekly-spotlight','feature/holiday-party-polish','feature/dunesday-spotlight']
   pull_request:
     branches: [main]
 permissions:

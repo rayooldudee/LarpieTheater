@@ -308,7 +308,7 @@ export default {
       if (!env.TMDB_READ_TOKEN) { const fallback = curatedCatalog(url); return fallback ? json(fallback) : json({ error: 'Live metadata is not configured. Open films and available official uploads remain accessible.' }, 503); }
       try {
         const key = new Request(url.pathname === '/api/media/spotlight'
-          ? url.origin + '/api/media/spotlight?policy=weekly-1&day=' + new Date().toISOString().slice(0,10)
+          ? url.origin + '/api/media/spotlight?policy=weekly-event-2&day=' + new Date().toISOString().slice(0,10)
           : url.origin + url.pathname + url.search);
         const cache = globalThis.caches?.default;
         const cached = await cache?.match(key);

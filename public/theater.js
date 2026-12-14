@@ -235,7 +235,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       image.onerror = () => image.replaceWith(document.createTextNode(item.title));
       title.replaceChildren(image);
     }
-    const score = item.score > 0 ? el('span', '★ ' + item.score.toFixed(1), 'hero-score') : null;
+    const score = playbackStatus(item).kind !== 'upcoming' && item.score > 0 ? el('span', '★ ' + item.score.toFixed(1), 'hero-score') : null;
     const genre = genres.find(entry => entry[item.type === 'tv' ? 1 : 0] === item.genres?.[0])?.[2];
     const length = item.runtime ? (item.runtime >= 60 ? Math.floor(item.runtime / 60) + 'h ' : '') + (item.runtime % 60) + 'm' :
       item.seasons ? item.seasons + (item.seasons === 1 ? ' season' : ' seasons') : item.year;
