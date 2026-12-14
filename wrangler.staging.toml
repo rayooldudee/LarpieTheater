@@ -1,10 +1,11 @@
-# Separate Worker and Durable Object namespaces. No public or preview route.
-# Enable only a route protected by Cloudflare Access after checking account and cost.
+# Separate Worker and Durable Object namespaces. Preview URLs disabled.
+# The workers.dev route is enabled only after the staging-only Access policy
+# was verified in the Cloudflare dashboard (all traffic, account members only).
 name = "larpie-staging"
 main = "worker.mjs"
 compatibility_date = "2026-11-10"
 compatibility_flags = ["nodejs_compat"]
-workers_dev = false
+workers_dev = true
 preview_urls = false
 
 [assets]
