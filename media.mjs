@@ -1,5 +1,6 @@
 import { resolveAnimeEpisode } from './anime.mjs';
 import { rankSpotlight, spotlightWindows } from './spotlight-ranking.mjs';
+import { activeSpotlightEvents, eventSpotlightEntry, combineSpotlight } from './spotlight-events.mjs';
 const base = 'https://api.themoviedb.org/3';
 const idPattern = /^\d{1,12}$/;
 const date = value => (value.release_date || value.first_air_date || '').slice(0, 4);
@@ -74,6 +75,12 @@ export async function media(url, token) {
 
   if (path.length === 1 && path[0] === 'spotlight') {
     const window = { include_adult: 'false', sort_by: 'popularity.desc' };
+    const today=isoDate();
+    const eventsPromise=Promise.allSettled(activeSpotlightEvents(today).map(async title=>{
+      const data=await get('/search/movie',{query:title,include_adult:'false',year:'2026'});
+      const entry=eventSpotlightEntry(title,data.results,today);
+      return entry?{...tmdbTitle(entry,'movie'),feature:entry.feature,spotlightEvent:true}:null;
+    }));
     const [films, shows, daily, weekly] = await Promise.allSettled([
       get('/discover/movie', { ...window, region: 'US', with_release_type: '3|4|5|6',
         'primary_release_date.gte': isoDate(-spotlightWindows.film), 'primary_release_date.lte': isoDate(),
@@ -83,7 +90,8 @@ export async function media(url, token) {
       get('/trending/all/week')
     ]);
     const entries=part=>part.status==='fulfilled'?clean(part.value.results):[];
-    if([films,shows,daily,weekly].every(part=>part.status==='rejected'))throw new Error('Featured catalog unavailable.');
+    const events=(await eventsPromise).flatMap(result=>result.status==='fulfilled'&&result.value?[result.value]:[]);
+    if(!events.length&&[films,shows,daily,weekly].every(part=>part.status==='rejected'))throw new Error('Featured catalog unavailable.');
     const sources={movie:entries(films),tv:entries(shows),daily:entries(daily),weekly:entries(weekly)};
     // Confirm fresh episodes for older series instead of treating old premieres as recent.
     const oldTV=new Map();
@@ -102,7 +110,8 @@ export async function media(url, token) {
       const detail=(source==='tv'||entry.media_type==='tv')&&details.get(entry.id);
       return detail?{...entry,last_episode_to_air:detail.last_episode_to_air}:entry;
     });
-    const picks=rankSpotlight(sources,isoDate()).map(({entry,type,feature})=>({...tmdbTitle(entry,type),feature}));
+    const regular=rankSpotlight(sources,today).map(({entry,type,feature})=>({...tmdbTitle(entry,type),feature}));
+    const picks=combineSpotlight(events,regular);
     if(!picks.length)return {items:[]};
     const art = await Promise.all(picks.map(async item => {
       try {
