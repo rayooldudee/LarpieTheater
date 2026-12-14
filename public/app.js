@@ -446,7 +446,11 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
   const official = officialAnimeEpisode(item);
   get('native-speed').hidden = !source || Boolean(roomId);
   const provider = providerChoices[selectedProvider];
-  get('player-help').hidden = !official && !provider;
+  const playerHelp = get('player-help');
+  playerHelp.hidden = !official && !provider;
+  playerHelp.textContent = provider
+    ? 'Audio and captions vary by source. Keep your browser’s pop-up and redirect blocker enabled. If a source opens an unexpected tab, close it and try another source.'
+    : 'Audio, captions, and playback controls vary by source. Check the player’s settings.';
   get('next-source').hidden = source ? openFilmSources(item).length < 2 : providerChoices.length < 2;
   get('retry-player').hidden = !source && !official && !provider;
   catalog.renderAnimeSources(item);
