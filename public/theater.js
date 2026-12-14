@@ -367,18 +367,9 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       restartRotation();
     } catch {
       if (request !== featureRequest) return;
-      if (!featured.length) {
-        featured = openMovies.map(item => ({ ...item, type: 'movie', feature: 'Open cinema' }));
-        const pool = visibleFeatures();
-        if (pool.length) setHero(pool[0]); else emptyFeature();
-        get('home-status').textContent = 'Live catalog is unavailable. Showing credited open films.';
-        get('feature-pause').hidden=pool.length<2||reducedMotion.matches;
-        restartRotation();
-      } else {
-        // Do not keep yesterday's or older releases indefinitely when the feed fails.
-        if(Date.now()-featuredAt>60*60*1000){featured=[];emptyFeature();}
-        get('home-status').textContent='Featured titles could not refresh. Try again shortly.';
-      }
+      // A failed feed is not permission to present old films as this week's releases.
+      if(!featured.length||Date.now()-featuredAt>60*60*1000){featured=[];emptyFeature();get('hero-overview').textContent='Recent releases are temporarily unavailable. Explore the catalog below.';}
+      get('home-status').textContent='Featured titles could not refresh. Try again shortly.';
     } finally {
       if (request === featureRequest) {
         refresh.disabled = false;

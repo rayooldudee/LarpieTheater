@@ -1,5 +1,5 @@
 import { resolveAnimeEpisode } from './anime.mjs';
-import { rankSpotlight } from './spotlight-ranking.mjs';
+import { rankSpotlight, spotlightWindows } from './spotlight-ranking.mjs';
 const base = 'https://api.themoviedb.org/3';
 const idPattern = /^\d{1,12}$/;
 const date = value => (value.release_date || value.first_air_date || '').slice(0, 4);
@@ -76,9 +76,9 @@ export async function media(url, token) {
     const window = { include_adult: 'false', sort_by: 'popularity.desc' };
     const [films, shows, daily, weekly] = await Promise.allSettled([
       get('/discover/movie', { ...window, region: 'US', with_release_type: '3|4|5|6',
-        'primary_release_date.gte': isoDate(-45), 'primary_release_date.lte': isoDate(),
+        'primary_release_date.gte': isoDate(-spotlightWindows.film), 'primary_release_date.lte': isoDate(),
         'release_date.lte': isoDate() }),
-      get('/discover/tv', { ...window, 'air_date.gte': isoDate(-14), 'air_date.lte': isoDate() }),
+      get('/discover/tv', { ...window, 'air_date.gte': isoDate(-spotlightWindows.episode), 'air_date.lte': isoDate() }),
       get('/trending/all/day'),
       get('/trending/all/week')
     ]);
@@ -87,9 +87,10 @@ export async function media(url, token) {
     const sources={movie:entries(films),tv:entries(shows),daily:entries(daily),weekly:entries(weekly)};
     // Confirm fresh episodes for older series instead of treating old premieres as recent.
     const oldTV=new Map();
-    for(const [source,rows] of Object.entries(sources)){
+    for(const source of ['daily','weekly','tv']){
+      const rows=sources[source];
       for(const entry of rows){
-        if((source==='tv'||entry.media_type==='tv')&&entry.first_air_date<isoDate(-35)&&entry.first_air_date<=isoDate()){
+        if((source==='tv'||entry.media_type==='tv')&&entry.first_air_date<isoDate(-spotlightWindows.premiere)&&entry.first_air_date<=isoDate()){
           if(!oldTV.has(entry.id))oldTV.set(entry.id,entry);
         }
       }

@@ -1,5 +1,5 @@
 // Freshness is an eligibility requirement, not a bonus an older viral title can outweigh.
-export const spotlightWindows={film:45,premiere:35,episode:14};
+export const spotlightWindows=Object.freeze({film:7,premiere:7,episode:7});
 const DAY=86400000;
 export function daysSince(date,today){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return Infinity;
@@ -32,10 +32,10 @@ export function rankSpotlight(sources,today,limit=10){
   if(age>(type==='movie'?spotlightWindows.film:spotlightWindows.premiere))return [];
   const daily=signals.daily||0,weekly=signals.weekly||0,discovery=signals[type]||0;
   const popularity=Math.min(1,Math.log1p(number(entry.popularity))/Math.log(501));
-  const momentum=5*daily+3.6*weekly;
-  const freshness=2.4*Math.exp(-age/16);
+  const momentum=6*daily+2.5*weekly;
+  const freshness=2.8*Math.exp(-age/3)+(age<=3?1.2:0);
   // No lifetime vote-count or all-time acclaim advantage.
   const feature=type==='movie'?'Recent film':episode<=spotlightWindows.episode&&premiere>spotlightWindows.premiere?'New episodes':'Recent TV';
-  return [{...row,feature,score:momentum+2.3*discovery+2.2*popularity+freshness,age}];
- }).sort((a,b)=>b.score-a.score||a.age-b.age||a.key.localeCompare(b.key)).slice(0,limit);
+  return [{...row,feature,trendTier:daily?2:weekly?1:0,score:momentum+1.5*discovery+1.5*popularity+freshness,age}];
+ }).sort((a,b)=>b.trendTier-a.trendTier||b.score-a.score||a.age-b.age||a.key.localeCompare(b.key)).slice(0,limit);
 }
