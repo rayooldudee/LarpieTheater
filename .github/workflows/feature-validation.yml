@@ -1,0 +1,32 @@
+name: Larpie feature validation
+on:
+  push:
+    branches: ['feature/party-directory']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/*.test.mjs
+      - name: Syntax check
+        run: |
+          node --check public/app.js
+          node --check public/theater.js
+          node --check worker.mjs
+          node --check room.mjs
+      - name: Isolated Worker smoke
+        run: |
+          npm install --no-save --no-package-lock wrangler@4.173.1
+          npx wrangler dev --local --config wrangler.staging.toml --ip 127.0.0.1 --port 8786 --persist-to /tmp/larpie-test-state >/tmp/larpie-worker.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8786/ >/dev/null && break; sleep 1; done
+          node tests/staging-journey.mjs || { cat /tmp/larpie-worker.log; exit 1; }
+          python -m pip install websocket-client==1.9.0
+          python tests/phase6-worker-smoke.py --origin http://127.0.0.1:8786
