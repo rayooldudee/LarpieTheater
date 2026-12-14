@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="/ui/core.css">
 <link rel="stylesheet" href="/ui/catalog.css">
 <link rel="stylesheet" href="/ui/detail.css">
-<link rel="stylesheet" href="/ui/player.css">
+<link rel="stylesheet" href="/ui/player.css?v=cinema1">
 <link rel="stylesheet" href="/ui/party.css">
 <link rel="stylesheet" href="/ui/holiday.css?v=2">
-<script type="module" src="/app.js?v=holiday2"></script>
+<script type="module" src="/app.js?v=cinema1"></script>
 <script type="module" src="/install.js?v=51"></script>
 </head>
 <body>
@@ -144,6 +144,10 @@
         <button id="rewind" hidden>−10s</button>
         <button id="forward" hidden>+10s</button>
       </div>
+      <div id="source-console" class="source-console" hidden>
+        <div class="source-current"><span class="source-indicator" aria-hidden="true"></span><div><small>PLAYBACK SOURCE</small><strong id="source-name">—</strong><span id="source-health" role="status">Not checked</span></div></div>
+        <div class="source-actions"><button id="source-open" type="button" aria-expanded="false" aria-controls="watch-settings">Sources</button><button id="check-source" type="button">Check source</button><button id="quick-next-source" type="button" hidden>Switch source →</button></div>
+      </div>
       <p id="play-status" class="quiet" role="status"></p>
       <details id="watch-settings" hidden>
         <summary>Sources &amp; playback settings</summary>
@@ -151,6 +155,7 @@
         <label for="provider-audio" hidden>Audio / subtitles</label><select id="provider-audio" hidden></select>
         <label for="server">Source</label><select id="server"></select><span id="official-source" hidden></span>
         <button id="next-source" type="button" hidden>Next source</button>
+        <label class="check"><input id="auto-source" type="checkbox" checked> Auto-switch on failure</label>
         <button id="retry-player" type="button">Retry</button><a id="player-download" class="button" hidden>Download</a>
         </div>
         <div class="player-controls">

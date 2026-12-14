@@ -1,3 +1,5 @@
+import { authorizedSources } from './authorized-sources.js';
+
 const blenderSource = (id, height) => ({
   label: `Blender Studio · ${height}p`,
   url: `https://video.blender.org/download/web-videos/${id}-${height}.mp4`
@@ -294,7 +296,11 @@ export function animeViewingOptions(item) {
 // Different encodes may contain different cuts. Only switch between sources
 // in a room when their timeline has been verified as interchangeable.
 export function playbackSources(item, inRoom) {
-  const sources = openFilmSources(item);
-  if (inRoom) return sources.slice(0, 1);
+  if (!item) return [];
+  const sources = [...openFilmSources(item), ...authorizedSources(item)];
+  if (inRoom) {
+    const first=sources[0];
+    return first?sources.filter((source,index)=>index===0||(first.timeline&&source.timeline===first.timeline)):[];
+  }
   return sources;
 }

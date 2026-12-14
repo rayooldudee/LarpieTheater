@@ -5,8 +5,9 @@ import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js?v=holiday2';
 import { Voice } from './voice.js?v=51';
 import { theater } from './theater.js?v=holiday2';
-import { openFilmCredit, playbackSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=51';
-import { mountNativeControls } from './player-controls.js?v=51';
+import { openFilmCredit, openFilmSources as downloadableSources, playbackSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=cinema1';
+import { nextUntriedSource, resumeForSource } from './source-recovery.js';
+import { mountNativeControls } from './player-controls.js?v=cinema1';
 import { initAccountSecurity } from './account-security.js?v=51';
 
 import { providerAudioModes, providerSources, providerUrl, parseProviderEvent } from './provider-sources.js?v=51';
@@ -61,6 +62,18 @@ let releaseYouTube;
 let youtubeSyncPlayer;
 let releaseNativeControls;
 let playbackSnapshot;
+let failedSources=new Set(), sourceTimer, sourceHealth='idle';
+const autoSource=get('auto-source');
+try{autoSource.checked=localStorage.getItem('larpie:auto-source')!=='0'}catch{}
+autoSource.onchange=()=>{try{localStorage.setItem('larpie:auto-source',autoSource.checked?'1':'0')}catch{}};
+get('source-open').onclick=()=>{const settings=get('watch-settings');settings.open=!settings.open;if(settings.open)settings.scrollIntoView({block:'nearest',behavior:'instant'})};
+get('watch-settings').addEventListener('toggle',()=>get('source-open').setAttribute('aria-expanded',String(get('watch-settings').open)));
+get('quick-next-source').onclick=()=>get('next-source').click();
+function setSourceHealth(state,message){
+ sourceHealth=state;
+ const console=get('source-console');console.dataset.health=state;get('source-health').textContent=message;
+}
+function resetSourceRecovery(){failedSources.clear();clearTimeout(sourceTimer)}
 for (const id of ['autoplay', 'auto-next', 'spoiler-mode']) {
   const checkbox = get(id);
   try { checkbox.checked = localStorage.getItem('larpie:' + id) === '1'; } catch {}
@@ -110,6 +123,7 @@ function watchYouTube(element) {
       onReady({ target }) {
         if (frame !== element) return;
         youtubeSyncPlayer = target;
+        setSourceHealth('ready','Official player connected');
         refreshPlayerControls();
         if (roomId) {
           playbackMessage('Synchronizing the official upload. If playback is blocked, use Sync to host.');
@@ -137,6 +151,7 @@ function watchYouTube(element) {
         if (frame === element) {
           youtubeSyncPlayer = null;
           refreshPlayerControls();
+          setSourceHealth('error','Official player unavailable');
           playbackMessage('The official upload couldn’t play here. Retry or open it on the provider’s site.', true);
         }
       }
@@ -324,6 +339,7 @@ function refreshPlayerControls() {
   get('stop-room-playback').hidden = !roomId || !host || !sync || !current;
   get('playback-options').hidden = current?.type !== 'tv' || Boolean(roomId);
   get('watch-settings').hidden = !current || (!sync && !officialAnimeEpisode(current) && !providerChoices.length);
+  get('source-console').hidden=get('watch-settings').hidden;
 }
 
 function showWatchPage() {
@@ -351,6 +367,7 @@ function dismissWatchPage() {
 
 function showPlayer(item, options = {}) {
   saveCurrentPlayback(true);
+  resetSourceRecovery();
   current = { ...item, episode: item.episode || [] };
   item = current;
   watch.hidden = false;
@@ -371,8 +388,8 @@ function showPlayer(item, options = {}) {
   const select = get('server');
   if (!options.keepSource || nativeSource >= sources.length) nativeSource = 0;
   const download = get('player-download');
-  download.hidden = !sources.length;
-  if (!sources.length) download.removeAttribute('href');
+  download.hidden = true;
+  download.removeAttribute('href');
   const audio = get('provider-audio');
   const modes = sources.length || official ? [] : providerAudioModes(item);
   audio.hidden = document.querySelector('[for="provider-audio"]').hidden = !modes.length;
@@ -416,6 +433,8 @@ function renderEpisodeControls(item) {
 function detachFrame() {
   const previous = frame;
   frame = null;
+  clearTimeout(sourceTimer);
+  get('source-console').hidden=true;
   providerLifetime?.abort();
   providerLifetime = undefined;
   youtubeSyncPlayer = null;
@@ -441,13 +460,20 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
   detachFrame();
   const item = current;
   const source = openFilmSources(item)[nativeSource];
-  if (source) get('player-download').href = '/api/download/' + item.id + '/' + nativeSource;
+  const downloadIndex=downloadableSources(item).indexOf(source);
+  const download=get('player-download');
+  download.hidden=downloadIndex<0;
+  if(downloadIndex>=0)download.href='/api/download/'+item.id+'/'+downloadIndex;
+  else download.removeAttribute('href');
   const official = providerAudioModes(item).length ? null : officialAnimeEpisode(item);
   get('native-speed').hidden = !source || Boolean(roomId);
   const provider = providerChoices[selectedProvider];
   get('player-help').hidden = !official && !provider;
   get('next-source').hidden = source ? openFilmSources(item).length < 2 : providerChoices.length < 2;
   get('retry-player').hidden = !source && !official && !provider;
+  get('quick-next-source').hidden=get('next-source').hidden;
+  get('source-name').textContent=source?.label||official?.provider||provider?.label||'No configured source';
+  setSourceHealth('checking',fallback?'Trying another source…':'Checking playback…');
   catalog.renderAnimeSources(item);
   const resume = roomId && shared?.media ? positionAt() : item.start || 0;
   playbackMessage(provider
@@ -471,6 +497,8 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
       : null;
     next.addEventListener('loadedmetadata', () => {
       if (frame !== next) return;
+      clearTimeout(sourceTimer);
+      setSourceHealth('ready','Media loaded');
       if (roomId) syncPlayer(true);
       else if (resume > 0 && next.duration > 0) next.currentTime = Math.min(resume, Math.max(0, next.duration - 1));
     });
@@ -479,15 +507,35 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
         if (frame !== next || (event === 'timeupdate' && next.paused)) return;
         if (event === 'playing') {
           if (!started) playbackMessage('');
+          clearTimeout(sourceTimer);
+          setSourceHealth('ready','Playing');
           started = true;
         }
         if (!started) return;
         recordPlayback(status, next.currentTime, next.duration);
       });
     }
-    next.addEventListener('error', () => {
-      if (frame === next) playbackMessage(roomId ? 'This party source couldn’t load. Retry under Sources & playback settings.' : 'This source couldn’t load. Try again or choose another source.', true);
-    });
+    const fail=()=>{
+      if(frame!==next)return;
+      clearTimeout(sourceTimer);
+      failedSources.add(nativeSource);
+      const sources=openFilmSources(item);
+      const candidate=nextUntriedSource(sources.length,nativeSource,failedSources);
+      if(autoSource.checked&&candidate>=0){
+        const wasPlaying=started?!next.paused&&!next.ended:startPlaying;
+        switchNative(candidate,{startPlaying:wasPlaying,fallback:true});
+      }else{
+        setSourceHealth('error','Source unavailable');
+        playbackMessage(candidate<0?'No remaining configured source could load. Retry or choose a source manually.':'This source couldn’t load. Choose another source or retry.',true);
+      }
+    };
+    const arm=()=>{clearTimeout(sourceTimer);sourceTimer=setTimeout(()=>{if(frame===next&&!document.hidden&&(!started||!next.paused)&&next.readyState<3)fail()},18000)};
+    next.addEventListener('error',fail);
+    next.addEventListener('waiting',()=>{if(!next.paused){setSourceHealth('checking','Buffering…');arm()}});
+    next.addEventListener('stalled',()=>{if(!started||!next.paused)arm()});
+    next.addEventListener('canplay',()=>{if(frame===next){clearTimeout(sourceTimer);setSourceHealth('ready',next.paused?'Media loaded':'Ready to play')}});
+    next.addEventListener('pause',()=>{if(started)clearTimeout(sourceTimer)});
+    sourceTimer=setTimeout(()=>{if(frame===next&&next.readyState===0&&!document.hidden)fail()},18000);
   } else if (official) {
     next = document.createElement('iframe');
     const url = new URL('https://www.youtube-nocookie.com/embed/' + official.id);
@@ -525,6 +573,7 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
       settings: get('watch-settings'),
       preferredLanguage: catalog.subtitles,
       credit: openFilmCredit(item),
+      sourceAction:()=>{get('watch-settings').open=true;get('watch-settings').scrollIntoView({block:'nearest',behavior:'instant'})},
       report: message => playbackMessage(message, true)
     });
     if (startPlaying) next.play().catch(() => {});
@@ -543,9 +592,12 @@ function watchProvider(element, provider, resume, startPlaying) {
   playbackSnapshot = () => latest;
   const unavailable = () => {
     if (frame !== element) return;
-    if (!started && selectedProvider + 1 < providerChoices.length) {
-      switchProvider(selectedProvider + 1, { startPlaying, fallback: true });
+    failedSources.add(selectedProvider);
+    const candidate=nextUntriedSource(providerChoices.length,selectedProvider,failedSources);
+    if (autoSource.checked && candidate>=0) {
+      switchProvider(candidate, { startPlaying:playing||startPlaying, fallback:true });
     } else {
+      setSourceHealth('error','Source unavailable');
       playbackMessage(provider.label + ' couldn’t play this title. Try another source or retry.', true);
     }
   };
@@ -562,6 +614,7 @@ function watchProvider(element, provider, resume, startPlaying) {
     const { status, position, duration } = report;
     if (status === 'error') return unavailable();
     if (status === 'ready') {
+      setSourceHealth('ready','Provider confirmed ready');
       if (resume > 0 && !resumeSent && provider.events === 'xpass') {
         resumeSent = true;
         element.contentWindow.postMessage({ type: 'player.action', action: 'seek', position: resume }, provider.origin);
@@ -570,6 +623,7 @@ function watchProvider(element, provider, resume, startPlaying) {
     }
     if (!started && (status === 'playing' || position > 0)) {
       started = true;
+      setSourceHealth('ready','Playing');
       playbackMessage(roomId ? 'Each viewer controls playback in their own player.' : '');
     }
     if (status === 'playing') playing = true;
@@ -583,6 +637,7 @@ function watchProvider(element, provider, resume, startPlaying) {
 
 function switchProvider(index, options = {}) {
   if (!providerChoices[index]) return;
+  if(!options.fallback)resetSourceRecovery();
   current.start = saveCurrentPlayback(true) ?? current.start;
   const startPlaying = options.startPlaying ?? (frame?.dataset.playing === 'true' || get('autoplay').checked);
   selectedProvider = index;
@@ -721,14 +776,20 @@ function control(position, playing) {
   if (current && isHost()) send({ type: 'playback', media: current, position, playing });
 }
 
-get('server').onchange = () => {
-  if (!current) return;
-  if (providerChoices.length) return switchProvider(Number(get('server').value));
-  if (!openFilmSources(current).length) return;
-  const startPlaying = Boolean(frame instanceof HTMLVideoElement && !frame.paused && !frame.ended);
-  current.start = saveCurrentPlayback(true) ?? current.start;
-  nativeSource = Number(get('server').value);
-  mountFrame({ startPlaying });
+function switchNative(index,options={}){
+  const sources=openFilmSources(current);
+  if(!current||!sources[index])return;
+  const startPlaying=options.startPlaying??Boolean(frame instanceof HTMLVideoElement&&!frame.paused&&!frame.ended);
+  const position=saveCurrentPlayback(true)??current.start;
+  current.start=resumeForSource(sources[nativeSource],sources[index],position);
+  if(!options.fallback)resetSourceRecovery();
+  nativeSource=index;get('server').value=String(index);
+  mountFrame({...options,startPlaying});
+}
+get('server').onchange=()=>{
+  if(!current)return;
+  if(providerChoices.length)return switchProvider(Number(get('server').value));
+  switchNative(Number(get('server').value));
 };
 get('provider-audio').onchange = () => {
   if (!current) return;
@@ -744,18 +805,27 @@ get('next-source').onclick = () => {
   if (!current) return;
   const sources = openFilmSources(current);
   if (sources.length > 1) {
-    current.start = saveCurrentPlayback(true) ?? current.start;
-    nativeSource = (nativeSource + 1) % sources.length;
-    get('server').value = String(nativeSource);
-    mountFrame({ startPlaying: true });
+    switchNative((nativeSource+1)%sources.length);
   } else if (providerChoices.length > 1) {
     switchProvider((selectedProvider + 1) % providerChoices.length, { startPlaying: true });
   }
 };
 get('retry-player').onclick = () => {
   if (!current) return;
+  resetSourceRecovery();
   current.start = saveCurrentPlayback(true) ?? current.start;
   mountFrame({ startPlaying: true });
+};
+get('check-source').onclick=()=>{
+  if(!current)return;
+  if(frame instanceof HTMLVideoElement && frame.readyState>=2&&!frame.error){
+    setSourceHealth('ready','Media verified in this player');return;
+  }
+  if(youtubeSyncPlayer){setSourceHealth('ready','Official player connected');return}
+  if(sourceHealth==='ready'&&providerChoices.length)return;
+  resetSourceRecovery();
+  current.start=saveCurrentPlayback(true)??current.start;
+  mountFrame({startPlaying:Boolean(frame instanceof HTMLVideoElement&&!frame.paused)});
 };
 get('speed').onchange = () => {
   if (frame instanceof HTMLVideoElement && !roomId) frame.playbackRate = Number(get('speed').value);
