@@ -11,7 +11,7 @@ export function playbackStatus(item) {
     if (Number.isFinite(+date)) return { kind: 'upcoming', label: 'Upcoming', date: dateFormat.format(date) };
   }
   if (openFilm(item) || officialAnimeEpisode(item)) return { kind: 'direct', label: 'Plays on Larpie' };
-  if (hasProviderSource(item)) return { kind: 'direct', label: 'Embedded player' };
+  if (hasProviderSource(item)) return { kind: 'direct', label: 'Embedded player · availability varies' };
   const options = isAnimeTitle(item) ? animeViewingOptions(item).filter(option => option.url !== item.watchLink) : [];
   const provider = options.find(source => source.label === 'Crunchyroll');
   if (options.length || item.providers?.length) {

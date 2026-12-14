@@ -39,3 +39,24 @@ test('missing authorization, unknown providers and invalid modes never enable em
   assert.deepEqual(registry.embedOrigins,[]);
   assert.deepEqual(registry.providerSources(item),[]);
 });
+
+test('provider-wide agreements enable configured origins without treating frames as verified playback', async()=>{
+  const {providerSources,providerAudioModes,embedOrigins,providerUrl,parseProviderEvent}=await import('../public/provider-sources.js');
+  assert.equal(embedOrigins.length,10);
+  assert.equal(providerSources(item).length,8);
+  assert.deepEqual(providerAudioModes(item),[]);
+  const animePlayback={tmdbId:'123',tmdbType:'tv',season:1,sourceEpisode:2,anilistId:456,episode:2};
+  const mapped={...item,animePlayback};
+  assert.deepEqual(providerAudioModes(mapped),['sub','dub','hsub']);
+  assert.equal(providerSources(mapped,'sub').length,5);
+  assert.equal(providerSources(mapped,'dub').length,5);
+  assert.equal(providerSources(mapped,'hsub').length,2);
+  assert.deepEqual(providerAudioModes({...mapped,episode:[1,3]}),[]);
+  assert.deepEqual(providerSources({...item,id:'invalid'}),[]);
+  const vidlink=providerSources(item).find(s=>s.id==='vidlink');
+  assert.equal(providerUrl(vidlink,{resume:22.4}).searchParams.get('startAt'),'22');
+  const event={type:'PLAYER_EVENT',data:{event:'play',currentTime:12,duration:120,mtmdbId:123,mediaType:'tv',season:1,episode:2}};
+  assert.deepEqual(parseProviderEvent(vidlink,event),{status:'playing',position:12,duration:120});
+  assert.equal(parseProviderEvent(vidlink,{...event,data:{...event.data,episode:3}}),null);
+  assert.equal(parseProviderEvent(providerSources(item)[0],event),null);
+});

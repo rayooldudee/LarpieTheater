@@ -374,9 +374,10 @@ function showPlayer(item, options = {}) {
   download.hidden = !sources.length;
   if (!sources.length) download.removeAttribute('href');
   const audio = get('provider-audio');
-  const modes = sources.length || official ? [] : providerAudioModes(item);
+  const animeModes = sources.length || official ? [] : providerAudioModes(item);
+  const modes = animeModes.length ? [...animeModes, ...(providerSources(item,'standard').length ? ['standard'] : [])] : [];
   audio.hidden = document.querySelector('[for="provider-audio"]').hidden = !modes.length;
-  audio.replaceChildren(...modes.map(mode => new Option({ sub: 'Sub', dub: 'Dub', hsub: 'Hardcoded subs' }[mode], mode)));
+  audio.replaceChildren(...modes.map(mode => new Option({ sub: 'Sub', dub: 'Dub', hsub: 'Hardcoded subs', standard: 'Movie/TV servers' }[mode], mode)));
   if (!options.keepSource || (modes.length ? !modes.includes(providerAudio) : providerAudio !== 'standard')) {
     providerAudio = modes[0] || 'standard';
   }
@@ -534,7 +535,6 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
 }
 
 function watchProvider(element, provider, resume, startPlaying) {
-  accountReady?.then(() => { if (frame === element) catalog.opened(current); });
   providerLifetime = new AbortController();
   const { signal } = providerLifetime;
   let started = false;
@@ -571,6 +571,7 @@ function watchProvider(element, provider, resume, startPlaying) {
     }
     if (!started && (status === 'playing' || position > 0)) {
       started = true;
+      accountReady?.then(() => { if (frame === element) catalog.opened(current); });
       playbackMessage(roomId ? 'Each viewer controls playback in their own player.' : '');
     }
     if (status === 'playing') playing = true;

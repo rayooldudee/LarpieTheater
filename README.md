@@ -29,7 +29,7 @@ Room links place the invite in a URL fragment. Treat it like a password and only
 
 Home rotates through featured films and series from TMDB, with open films in a separate shelf. Recent Movies, TV Shows, and Episodes check addition feeds and fall back to TMDB. Anime is Japanese animation from the TMDB TV catalog. A title’s details show credits and US provider listings when available.
 
-**Watch** opens native open films or selected official anime uploads. Title and series listings point to outside services. A provider may offer only some seasons or require a subscription. Room sync requires a supported, ready player on each device. Live TV and sports link to broadcasters.
+**Watch** opens native open films, selected official anime uploads, or configured provider embeds where available. Embedded video availability varies; iframe delivery does not establish playback. Title and series listings point to outside services. A provider may offer only some seasons or require a subscription. Room sync requires a supported, ready player on each device. Live TV and sports link to broadcasters.
 
 Open films use browser-native playback. **Keyboard shortcuts** shows the keys available for that video. Caption, alternate audio, picture-in-picture and AirPlay controls appear when the browser and source support them. The film details and player link to the creator and the applicable license.
 
@@ -61,7 +61,7 @@ The current visual system is documented in [DESIGN.md](DESIGN.md).
 
 Open `/anime` for seasonal discovery, a latest-episode shelf, a TMDB episode calendar, daily and weekly rankings, genre browsing and an A–Z title index. The calendar covers TMDB's listed dates for a selection of popular series and uses UTC. The index uses TMDB search and filters matches by the selected initial.
 
-Anime playback uses a dedicated source list. It embeds select uploads from Pokémon TV, Gundam Channel INTL, and the official Cardfight!! Vanguard channel. Select series link to official TMS playlists when available. Recent shows use verified provider links where available, including Crunchyroll for The Apothecary Diaries, Overgeared, and A Tale of the Secret Saint. Regional availability listings come from JustWatch via TMDB. Movie and TV servers never appear on anime playback screens. Episodes from external streaming services play on those services, where availability, subscriptions, and playback controls are managed by the provider.
+Anime playback uses a dedicated source list. It embeds select uploads from Pokémon TV, Gundam Channel INTL, and the official Cardfight!! Vanguard channel. Select series link to official TMS playlists when available. Recent shows use verified provider links where available, including Crunchyroll for The Apothecary Diaries, Overgeared, and A Tale of the Secret Saint. Regional availability listings come from JustWatch via TMDB. Mapped anime can select SUB, DUB, HSUB or the movie/TV server list. Availability, subscriptions, and supported playback controls are managed by the provider.
 
 Movies and TV have release windows, US streaming providers, studio search, multi-genre matching and media-specific filters. Series details include season art, a searchable episode list, dates, stills, and runtime where available. The player has theater mode, previous and next episodes, spoiler controls, and automatic advance when a supported source reports completion. Anime in-page progress uses the YouTube IFrame Player API. Intro skipping requires source-specific timing data, which the current providers do not supply.
 
@@ -89,3 +89,8 @@ An existing username and password account can attach a provider through Edit pro
 ## Watch progress
 
 Use the bookmark or title menu to save a title to Wants to Larp. A supported player moves it to Currently Larping as it plays. A movie moves to Larped on completion. For ended series, Larped requires completion of all regular episodes known to TMDB. Returning series can stay in Currently Larping between seasons. Progress is saved periodically and on pause, page exit and player close. External provider sites manage their own history.
+
+
+## Embedded playback credits
+
+Playback integration credits: Viduki, Vidy, VidFast, VidLink, VidRock, VidZee, XPass, Megaplay, TryEmbed, and NovusCloud. The repository owner reports permission to embed these services, conditional on attribution. No independent verification of the agreements or live playback is claimed. Providers remain responsible for serving content within their authorized scope. Existing open-film and official-upload credits are unchanged.
