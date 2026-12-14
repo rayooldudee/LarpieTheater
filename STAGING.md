@@ -55,3 +55,5 @@ See [RELEASE.md](RELEASE.md) for launch gates and rollback.
 ## Hosted staging setup checkpoint
 
 The separate `larpie-staging` Worker was created on Cloudflare with all-traffic Access protection, account-members-only policy, preview builds off and the existing repository connection. Stage builds target `phase5/production-development`, using `test -f wrangler.staging.toml && npx --yes wrangler@4.173.1 deploy --config wrangler.staging.toml --name larpie-staging`. The starting account showed the free Workers daily quota; no service upgrade was selected. The initial Git build selected main by default, and the deployment guard prevents deploying main without the staging configuration. The next build must succeed before acceptance. No production routes or credentials have been changed.
+
+Hosted staging is now operational at https://larpie-staging.alrybfj47.workers.dev/ with encrypted TMDB_READ_TOKEN. See PHASE6-VERIFICATION.md for hosted test results. Cloudflare Access is restricted to the owner's account; no preview route, additional tester access, or paid TURN enrollment was enabled.
