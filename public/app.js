@@ -507,9 +507,8 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
     next.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
     next.allowFullscreen = true;
     next.referrerPolicy = 'strict-origin-when-cross-origin';
-    // Do not grant popups, top navigation or downloads to external players.
-    next.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
-    // Keep sensitive device permissions disabled for the player only.
+    // Provider frames are unsandboxed for playback compatibility by owner request.
+    // Browser popup/navigation/download policies apply; keep sensitive permissions disabled.
     next.allow += "; camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'";
   } else {
     next = document.createElement('p');
