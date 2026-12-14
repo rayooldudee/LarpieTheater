@@ -235,7 +235,7 @@ export function mountNativeControls(video, screen, dialog, { party, preferredLan
       overlay.hidden=video.controls;
       browserControls.textContent=video.controls?'Use Larpie controls':'Use browser controls';
     },'Could not change controls.');
-    const gear=document.createElement('button');gear.type='button';gear.className='cinema-gear';gear.setAttribute('aria-label','Playback settings');gear.append(icon('settings'));
+    const gear=document.createElement('button');gear.type='button';gear.className='cinema-gear';gear.setAttribute('aria-label','Playback settings');gear.title='Playback settings';gear.append(icon('settings'));
     gear.onclick=sourceAction;transport.append(gear);
   }
   const help = document.createElement('details');

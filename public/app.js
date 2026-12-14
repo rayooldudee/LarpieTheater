@@ -4,7 +4,7 @@ import { filterParties } from './ui/party-search.js';
 import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js?v=holiday2';
 import { Voice } from './voice.js?v=51';
-import { theater } from './theater.js?v=holiday2';
+import { theater } from './theater.js?v=cinema1';
 import { openFilmCredit, openFilmSources as downloadableSources, playbackSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=cinema1';
 import { nextUntriedSource, resumeForSource } from './source-recovery.js';
 import { mountNativeControls } from './player-controls.js?v=cinema1';
@@ -529,13 +529,14 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
         playbackMessage(candidate<0?'No remaining configured source could load. Retry or choose a source manually.':'This source couldn’t load. Choose another source or retry.',true);
       }
     };
-    const arm=()=>{clearTimeout(sourceTimer);sourceTimer=setTimeout(()=>{if(frame===next&&!document.hidden&&(!started||!next.paused)&&next.readyState<3)fail()},18000)};
+    const arm=()=>{if(frame!==next)return;clearTimeout(sourceTimer);sourceTimer=setTimeout(()=>{if(frame!==next)return;if(document.hidden){arm();return}if((!started||!next.paused)&&next.readyState<3)fail()},18000)};
     next.addEventListener('error',fail);
-    next.addEventListener('waiting',()=>{if(!next.paused){setSourceHealth('checking','Buffering…');arm()}});
+    next.addEventListener('waiting',()=>{if(frame===next&&!next.paused){setSourceHealth('checking','Buffering…');arm()}});
     next.addEventListener('stalled',()=>{if(!started||!next.paused)arm()});
     next.addEventListener('canplay',()=>{if(frame===next){clearTimeout(sourceTimer);setSourceHealth('ready',next.paused?'Media loaded':'Ready to play')}});
-    next.addEventListener('pause',()=>{if(started)clearTimeout(sourceTimer)});
-    sourceTimer=setTimeout(()=>{if(frame===next&&next.readyState===0&&!document.hidden)fail()},18000);
+    next.addEventListener('pause',()=>{if(frame===next&&started)clearTimeout(sourceTimer)});
+    const startup=()=>{if(frame!==next)return;if(document.hidden){sourceTimer=setTimeout(startup,18000);return}if(next.readyState===0)fail()};
+    sourceTimer=setTimeout(startup,18000);
   } else if (official) {
     next = document.createElement('iframe');
     const url = new URL('https://www.youtube-nocookie.com/embed/' + official.id);
@@ -573,7 +574,7 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
       settings: get('watch-settings'),
       preferredLanguage: catalog.subtitles,
       credit: openFilmCredit(item),
-      sourceAction:()=>{get('watch-settings').open=true;get('watch-settings').scrollIntoView({block:'nearest',behavior:'instant'})},
+      sourceAction:async()=>{if(document.fullscreenElement===screen)await document.exitFullscreen().catch(()=>{});get('watch-settings').open=true;get('watch-settings').scrollIntoView({block:'nearest',behavior:'instant'})},
       report: message => playbackMessage(message, true)
     });
     if (startPlaying) next.play().catch(() => {});
@@ -821,7 +822,7 @@ get('check-source').onclick=()=>{
   if(frame instanceof HTMLVideoElement && frame.readyState>=2&&!frame.error){
     setSourceHealth('ready','Media verified in this player');return;
   }
-  if(youtubeSyncPlayer){setSourceHealth('ready','Official player connected');return}
+  if(youtubeSyncPlayer&&sourceHealth!=='error'){setSourceHealth('ready','Official player connected');return}
   if(sourceHealth==='ready'&&providerChoices.length)return;
   resetSourceRecovery();
   current.start=saveCurrentPlayback(true)??current.start;

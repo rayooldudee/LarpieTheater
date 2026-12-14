@@ -4,10 +4,10 @@ import { cosmeticsPicker, paintProfileEffect } from './holiday-cosmetics.js?v=ho
 import { spotlightDwell } from './ui/spotlight-timing.js';
 import { el, img, mark, button, link } from './ui/elements.js';
 import { mediaShelves } from './ui/shelves.js';
-import { openFilm, playbackStatus, canWatch } from './availability.js';
+import { openFilm, playbackStatus, canWatch } from './availability.js?v=cinema1';
 import { icon } from './icons.js';
 import { initProfileCrop, profileCrops } from './crop.js';
-import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=51';
+import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=cinema1';
 import { providerTitleId } from './provider-sources.js?v=51';
 import { parseWatchPath } from './watch-route.js?v=51';
 

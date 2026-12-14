@@ -1,4 +1,4 @@
-import { openMovies, officialAnimeEpisode, animeViewingOptions, isAnimeTitle, playbackSources } from './program.js?v=51';
+import { openMovies, officialAnimeEpisode, animeViewingOptions, isAnimeTitle, playbackSources } from './program.js?v=cinema1';
 
 // A generic availability lookup is not evidence of an available provider.
 export const openFilm = item => item.type === 'movie' && openMovies.find(movie => movie.id === item.id || movie.catalogId === (item.tmdb || item.id));

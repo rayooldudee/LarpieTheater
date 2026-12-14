@@ -67,3 +67,6 @@
 #watch-settings .source-options{gap:10px}
 #watch-settings #server{max-width:100%;min-width:min(240px,100%)}
 @media(max-width:760px){.cinema-top,.cinema-bottom{padding:8px}.cinema-top span{font-size:12px}.cinema-bottom{padding-top:24px;gap:4px}.cinema-transport{gap:4px}.cinema-controls button{font-size:11px;min-height:34px;padding:4px 6px}.cinema-controls input[aria-label="Video volume"]{display:none}.cinema-clock{font-size:10px}.source-console{align-items:stretch;flex-direction:column;padding:10px}.source-actions{justify-content:flex-start}.source-actions button{flex:1;font-size:12px;padding-inline:7px}.cinema-transport button[aria-label="Playback settings"]{margin-left:auto}}
+
+.cinema-controls:focus-within{opacity:1}.cinema-controls.controls-hidden:focus-within :is(button,input){pointer-events:auto}
+@media(max-width:480px){.cinema-top>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cinema-transport button[aria-label="Forward 10 seconds"],.cinema-transport button[aria-label="Back 10 seconds"]{padding-inline:5px}.cinema-clock{order:-1;flex:0 0 100%;text-align:left}.cinema-transport{justify-content:space-between}.cinema-bottom{padding-top:8px}}
