@@ -4,7 +4,8 @@ import { pipeline, Transform } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
 const origin = new URL('https://larpietheater.alrybfj47.workers.dev');
-const host = process.env.RAILWAY_PUBLIC_DOMAIN;
+// Explicit hostname takes precedence over a stale platform-generated value after a domain rename.
+const host = process.env.LARPIE_PUBLIC_DOMAIN || process.env.RAILWAY_PUBLIC_DOMAIN;
 if (!host || !/^[a-z0-9.-]+$/i.test(host)) throw new Error('Missing Railway public domain');
 const publicOrigin = new URL('https://' + host);
 const hop = new Set(['connection','keep-alive','proxy-authenticate','proxy-authorization','te','trailer','transfer-encoding','upgrade']);

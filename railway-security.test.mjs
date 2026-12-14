@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { request as httpRequest } from 'node:http';
-process.env.RAILWAY_PUBLIC_DOMAIN = 'larpie-test.up.railway.app';
+process.env.RAILWAY_PUBLIC_DOMAIN = 'old-larpie-test.up.railway.app';
+process.env.LARPIE_PUBLIC_DOMAIN = 'larpie-test.up.railway.app';
 const { target, headers, browserHeaders, requestProblem, server } = await import('./railway.mjs');
-const host = process.env.RAILWAY_PUBLIC_DOMAIN;
+const host = process.env.LARPIE_PUBLIC_DOMAIN;
 const request = (url = '/', method = 'GET', extra = {}) => ({url,method,headers:{host,...extra}});
 test('gateway cannot select another upstream or accept another Host',()=>{
   for (const path of ['//attacker.example/x','/\\attacker.example/x','https://attacker.example/']) assert.equal(target(request(path)),null);
@@ -56,4 +57,9 @@ test('live HTTP handler rejects malformed and cross-origin traffic before upstre
     assert.equal(await send('GET',{host:'wrong.example'}),400);
     assert.equal(await send('POST',{host,origin:'https://attacker.example'}),403);
   } finally {await new Promise(resolve=>server.close(resolve));}
+});
+
+test('explicit configured domain wins over old Railway-generated hostname',()=>{
+  assert.equal(target(request('/'))?.origin,'https://larpietheater.alrybfj47.workers.dev');
+  assert.equal(target(request('/', 'GET', {host:process.env.RAILWAY_PUBLIC_DOMAIN})),null);
 });
