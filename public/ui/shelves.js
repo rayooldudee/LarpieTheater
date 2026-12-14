@@ -80,11 +80,6 @@ export function mediaShelves({entryFor, start, openTitle, libraryMenu, artwork, 
     const episode = item.episode || [];
     const subtitle = (resume || viewingEntry) && episode.length ? 'Season ' + episode[0] + ' · Episode ' + episode[1] : details;
     if (subtitle) caption.append(el('small', subtitle));
-    if (!resume && status.kind !== 'catalog' && !badge) {
-      const badge = el('span', status.label, 'playable-badge');
-      badge.dataset.kind = status.kind;
-      box.append(badge);
-    }
     if (resume || viewingEntry) {
       const saved = viewingEntry || entryFor(item);
       if (saved && saved.duration > 0) {
