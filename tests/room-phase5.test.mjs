@@ -87,7 +87,7 @@ test('listed party admission checks password, active members, bans and capacity 
  const join=password=>f.room.fetch(new Request('https://room/directory-join',{method:'POST',headers,body:JSON.stringify({password})}));
  assert.equal((await list()).status,404);
  f.sql.exec('INSERT INTO party_settings VALUES (1, ?, ?, ?, ?)','private','Movie night','salt',await partyHash('film-night','salt'));
- const item=await (await list()).json();assert.deepEqual(item,{name:'Movie night',visibility:'private',count:3,capacity:8});
+ const item=await (await list()).json();assert.deepEqual(item,{name:'Movie night',visibility:'private',count:3,capacity:8,host:'alice',owner:'alice'});
  assert.equal((await join('wrong-code')).status,403);
  assert.equal((await (await join('film-night')).json()).invite,'invite');
  f.sql.exec("UPDATE party_settings SET visibility='public'");

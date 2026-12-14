@@ -1,8 +1,10 @@
 import { initIntro } from './intro.js';
+import { initSeasonalDecor } from './seasonal-decor.js';
+import { filterParties } from './ui/party-search.js';
 import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
 import { Voice } from './voice.js?v=51';
-import { theater } from './theater.js?v=52';
+import { theater } from './theater.js?v=53';
 import { openFilmCredit, playbackSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=51';
 import { mountNativeControls } from './player-controls.js?v=51';
 import { initAccountSecurity } from './account-security.js?v=51';
@@ -1306,15 +1308,42 @@ get('minimize-room').onclick = () => {
   get('party-nav').focus();
 };
 get('party-nav').prepend(icon('users'));
-let selectedParty=null, directoryGeneration=0, partyMedia=null;
+let selectedParty=null, directoryGeneration=0, partyMedia=null, listedParties=[], joiningParty=false;
 function clearPartyPassword(){
   selectedParty=null;get('party-password-form').hidden=true;get('party-join-password').value='';
+}
+function renderParties(){
+  const status=get('party-directory-status'),list=get('party-directory-list');
+  const rooms=filterParties(listedParties,get('party-search').value);
+  list.replaceChildren();
+  for(const party of rooms){
+    const row=document.createElement('button');row.type='button';row.className='party-directory-row';
+    const info=document.createElement('span');info.className='party-directory-info';
+    const name=document.createElement('strong');name.textContent=party.name;
+    const detail=document.createElement('small');detail.textContent=[party.host?'@'+party.host:null,party.visibility==='private'?'Private':'Public',party.count+'/'+party.capacity+' members'].filter(Boolean).join(' · ');
+    info.append(name,detail);
+    const action=document.createElement('span');action.className='party-directory-action';
+    action.textContent=party.count>=party.capacity?'Full':party.visibility==='private'?'Unlock →':'Join →';
+    row.disabled=party.count>=party.capacity;
+    row.onclick=()=>{
+      if(joiningParty)return;
+      clearPartyPassword();
+      if(party.visibility==='private'){
+        selectedParty=party.id;get('party-password-title').textContent='Join '+party.name;
+        get('party-password-form').hidden=false;get('party-join-password').focus();
+      }else joinListedParty(party.id,'',row);
+    };
+    row.append(info,action);list.append(row);
+  }
+  status.textContent=rooms.length?'':listedParties.length?'No parties match that search.':'No active parties. Start one!';
 }
 async function refreshParties(){
   const generation=++directoryGeneration;
   const status=get('party-directory-status'), list=get('party-directory-list');
+  listedParties=[];list.replaceChildren();
+  get('party-search').disabled=!user;
   if(!user){
-    list.replaceChildren();status.textContent='Sign in to browse and join parties.';
+    status.textContent='Sign in to browse and join parties.';
     const sign=document.createElement('button');sign.type='button';sign.textContent='Sign in';
     sign.onclick=()=>{get('party-lobby').close();requireAccount(()=>{get('party-lobby').showModal();refreshParties()})};
     list.append(sign);return;
@@ -1323,21 +1352,13 @@ async function refreshParties(){
   try{
     const {rooms}=await api('/api/rooms');
     if(generation!==directoryGeneration||!get('party-lobby').open)return;
-    list.replaceChildren();
-    for(const party of rooms){
-      const row=document.createElement('div');row.className='party-directory-row';
-      const info=document.createElement('div');
-      const name=document.createElement('strong');name.textContent=party.name;
-      const detail=document.createElement('small');detail.textContent=(party.visibility==='private'?'🔒 Private':'Public')+' · '+party.count+'/'+party.capacity+' members';
-      info.append(name,detail);
-      const join=document.createElement('button');join.type='button';join.textContent=party.count>=party.capacity?'Full':'Join';join.disabled=party.count>=party.capacity;
-      join.onclick=()=>{clearPartyPassword();if(party.visibility==='private'){selectedParty=party.id;get('party-password-title').textContent='Join '+party.name;get('party-password-form').hidden=false;get('party-join-password').focus()}else joinListedParty(party.id,'',join)};
-      row.append(info,join);list.append(row);
-    }
-    status.textContent=rooms.length?'':'No active parties. Start one!';
+    listedParties=Array.isArray(rooms)?rooms:[];renderParties();
   }catch(error){if(generation===directoryGeneration)status.textContent=error.message}
 }
+get('party-search').addEventListener('input',()=>{clearPartyPassword();renderParties()});
 async function joinListedParty(id,password,control){
+  if(joiningParty)return;
+  joiningParty=true;
   if(control)control.disabled=true;
   try{
     const expected=user;
@@ -1345,13 +1366,13 @@ async function joinListedParty(id,password,control){
     if(user!==expected||!get('party-lobby').open)return;
     clearPartyPassword();get('party-lobby').close();enterRoom(id,invite);
   }catch(error){get('party-directory-status').textContent=error.message}
-  finally{if(control)control.disabled=false}
+  finally{joiningParty=false;if(control)control.disabled=false}
 }
 get('party-nav').onclick=()=>{if(roomId)returnToParty();else{clearPartyPassword();get('party-lobby').showModal();refreshParties()}};
 get('refresh-parties').onclick=()=>{clearPartyPassword();refreshParties()};
 get('cancel-party-password').onclick=clearPartyPassword;
 get('party-password-form').onsubmit=event=>{event.preventDefault();if(selectedParty)joinListedParty(selectedParty,get('party-join-password').value,event.currentTarget.querySelector('.primary'))};
-get('party-lobby').addEventListener('close',()=>{directoryGeneration++;clearPartyPassword()});
+get('party-lobby').addEventListener('close',()=>{directoryGeneration++;listedParties=[];get('party-search').value='';get('party-directory-list').replaceChildren();clearPartyPassword()});
 function partyVisibility(){
   const locked=get('party-visibility').value==='private';
   get('party-password-fields').hidden=!locked;get('party-password').required=locked;
@@ -1549,6 +1570,7 @@ const openFriends = friendsDialog(api, requireAccount, name => catalog.showProfi
 get('friends-nav').onclick = () => openFriends();
 catalog = theater({ api, play: choose, requireAccount, inRoom: () => Boolean(roomId), openFriends,
   onBrowse: dismissWatchPage });
+initSeasonalDecor();
 addEventListener('popstate', () => {
   if (roomId) return;
   const route = parseWatchPath(location.pathname);

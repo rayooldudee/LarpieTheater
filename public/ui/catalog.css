@@ -174,3 +174,41 @@ progress::-moz-progress-bar{background:var(--key)}
   dialog[open]:not(#party-workspace):not([data-full-page]){animation:larpie-dialog-in 190ms cubic-bezier(.2,.75,.2,1) both}
   @keyframes larpie-dialog-in{from{opacity:0;translate:0 7px}to{opacity:1;translate:0}}
 }
+
+/* Seasonal cinema: evergreen velvet, warm marquee bulbs, real title artwork. */
+.holiday.christmas{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(200px, .9fr) minmax(0,1.7fr);gap:clamp(20px,3vw,48px);padding:clamp(25px,3vw,42px);border:1px solid #e6c78338;background:radial-gradient(ellipse at 10% 100%,#314536 0,transparent 55%),linear-gradient(115deg,#152b27,#10221f 65%,#142d29);box-shadow:0 16px 32px #0003}
+.holiday.christmas:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 5% 13%,#fff5cf8a 0 1px,transparent 2px),radial-gradient(circle at 80% 27%,#fff5cf65 0 1px,transparent 2px);background-size:89px 97px,137px 107px;opacity:.55}
+.holiday-lights{position:absolute;inset:0 12px auto;height:22px;display:flex;justify-content:space-around;align-items:start;border-top:2px solid #365b46;pointer-events:none}
+.holiday-lights span{width:5px;height:8px;border-radius:60% 60% 45% 45%;background:#ffd791;box-shadow:0 0 9px #ffd791b0;transform:translateY(3px)}
+.holiday-lights span:nth-child(3n+2){background:#d95658;box-shadow:0 0 8px #d95658a0}
+.holiday-lights span:nth-child(3n){background:#9ad5ad;box-shadow:0 0 8px #9ad5ad90}
+.holiday-copy{min-width:0;position:relative}
+.holiday.christmas .holiday-count{color:#ffe1a3}
+.holiday.christmas h2{font-size:clamp(32px,3.5vw,54px);letter-spacing:-.045em;color:#fff7e2}
+.holiday-description{max-width:38ch;color:#e1e8dc}
+.holiday-collection-button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:12px;width:max-content;max-width:100%;padding:12px 15px;background:#f6e3b7;color:#1b2d24;border-radius:8px}
+.holiday-collection-button small{color:inherit;opacity:.8}
+.holiday-collection-button:hover{background:#fff0ce;color:#17271f}
+.holiday-arrow{font-size:23px;line-height:1;transition:transform 220ms}
+.holiday-collection-button:hover .holiday-arrow{transform:translateX(4px)}
+.holiday-previews{display:flex;align-items:center;gap:clamp(8px,1.1vw,16px);overflow-x:auto;overflow-y:hidden;padding:10px 3px 13px;scroll-snap-type:x proximity;scrollbar-width:thin;min-width:0}
+.holiday-preview{position:relative;display:block;flex:0 0 calc((100% - 4 * clamp(8px,1.1vw,16px))/5);min-width:80px;overflow:hidden;isolation:isolate;background:#203e35;border-radius:8px;box-shadow:0 5px 15px #0004;scroll-snap-align:start;transition:transform 240ms cubic-bezier(.2,.8,.2,1),box-shadow 240ms}
+.holiday-preview img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:0;transition:transform 350ms cubic-bezier(.2,.8,.2,1)}
+.holiday-preview-title{position:absolute;inset:auto 0 0;padding:24px 7px 8px;background:linear-gradient(transparent,#07120eea);color:white;text-align:left;font-size:12px;line-height:1.25;opacity:0;transform:translateY(6px);transition:opacity 200ms,transform 200ms}
+.holiday-preview:is(:hover,:focus-visible){transform:translateY(-5px);box-shadow:0 0 0 2px #f4d497,0 12px 20px #0007}
+.holiday-preview:is(:hover,:focus-visible) img{transform:scale(1.08)}
+.holiday-preview:is(:hover,:focus-visible) .holiday-preview-title{opacity:1;transform:translateY(0)}
+@media(max-width:760px){.holiday.christmas{grid-template-columns:1fr;gap:10px;padding:26px 18px 14px}.holiday-preview{flex-basis:27%}.holiday-preview-title{font-size:11px}}
+@media(prefers-reduced-motion:no-preference){
+ .holiday-lights span{animation:marquee-warm 3.3s ease-in-out infinite alternate;animation-delay:calc(var(--i)*-170ms)}
+ @keyframes marquee-warm{from{opacity:.55}to{opacity:1}}
+ .media-tile .poster-box,.media-tile .resume-image{transition:box-shadow 250ms,transform 250ms cubic-bezier(.18,.85,.2,1)}
+ .media-tile .poster-box img,.media-tile .resume-image img{transition:transform 420ms cubic-bezier(.18,.85,.2,1)}
+ .media-tile .tile-title{transition:color 200ms,transform 230ms cubic-bezier(.18,.85,.2,1)}
+ @media(hover:hover) and (pointer:fine){
+  .media-tile:enabled:hover :is(.poster-box,.resume-image){transform:translateY(-3px);box-shadow:0 0 0 2px var(--key),0 9px 18px #0007}
+  .media-tile:enabled:hover :is(.poster-box,.resume-image) img{transform:scale(1.105)}
+  .media-tile:enabled:hover .tile-title{color:var(--key);transform:translateX(3px)}
+ }
+}
+@media(prefers-reduced-motion:reduce){.holiday-preview:is(:hover,:focus-visible),.holiday-preview:is(:hover,:focus-visible) img,.brand:hover img,.brand:focus-visible img,.brand:hover .brand-festive{transform:none!important}.holiday-preview-title{transform:none}}

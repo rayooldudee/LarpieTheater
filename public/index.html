@@ -15,10 +15,11 @@
 <link rel="stylesheet" href="/ui/detail.css">
 <link rel="stylesheet" href="/ui/player.css">
 <link rel="stylesheet" href="/ui/party.css">
-<script type="module" src="/app.js?v=52"></script>
+<script type="module" src="/app.js?v=53"></script>
 <script type="module" src="/install.js?v=51"></script>
 </head>
 <body>
+<canvas id="seasonal-snow" aria-hidden="true" hidden></canvas>
 <div id="theater-intro" aria-hidden="true">
   <div class="intro-beam"></div>
   <div class="intro-brand"><img src="/brand/larpie-white.svg" alt="" width="128"></div>
@@ -26,7 +27,12 @@
 <a class="skip-link" href="#main-content">Skip to content</a>
 <header class="masthead">
   <div class="mast-inner">
-    <a class="brand" href="/" aria-label="Larpie home"><img src="/brand/larpie-white.svg" alt="" width="892" height="356"></a>
+    <a class="brand" href="/" aria-label="Larpie home"><img src="/brand/larpie-white.svg" alt="" width="892" height="356"><svg class="brand-festive" viewBox="0 0 112 48" aria-hidden="true" focusable="false">
+      <path d="M3 11Q3 1 14 2L25 7 15 16Z" fill="#c83b48" stroke="#802b36" stroke-width=".7"/><path d="M1 12Q8 9 16 14L17 17Q8 15 1 16Z" fill="#fff8e9"/><circle cx="25" cy="7" r="3" fill="#fff8e9"/>
+      <path d="M12 16Q28 26 44 17T78 18T105 14" fill="none" stroke="#446958" stroke-width="1.2"/>
+      <g class="brand-bulbs"><circle cx="17" cy="19" r="1.8" fill="#ffd986"/><circle cx="31" cy="22" r="1.8" fill="#f46b70"/><circle cx="46" cy="17" r="1.8" fill="#8fe4bd"/><circle cx="60" cy="15" r="1.8" fill="#ffd986"/><circle cx="74" cy="18" r="1.8" fill="#f46b70"/><circle cx="88" cy="20" r="1.8" fill="#9fcbff"/><circle cx="102" cy="15" r="1.8" fill="#ffd986"/></g>
+      <path d="M101 35q-9-8-11 1q6 6 11 1q7-11 12-5q-1 7-12 5" fill="#55896a"/><circle cx="101" cy="37" r="2" fill="#d94650"/><circle cx="105" cy="39" r="1.8" fill="#d94650"/>
+    </svg></a>
     <button id="mobile-search" class="icon-control" type="button" aria-expanded="false" aria-controls="search-form" aria-label="Search titles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button>
     <form id="search-form" role="search">
       <button class="search-submit icon-control" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button>
@@ -44,6 +50,7 @@
         <div class="menu-popover">
           <button data-page="live" aria-label="Live TV" title="Live TV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h2m2 0v-5h2v5m3 0V9h2v9m3 0V5h2v13"/></svg><span>Live TV</span></button><button data-page="sports" aria-label="Sports" title="Sports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 8 3.8 2.8-1.5 4.5H9.7l-1.5-4.5L12 8Zm0 0V3m3.8 7.8 4.8-1.6m-6.3 6.1 3 4.1m-7.6-4.1-3 4.1m1.5-8.6L3.4 9.2"/></svg><span>Sports</span></button><button id="quick-open-films">Open films</button>
           <a id="seasonal-jump" href="#holiday-feature" hidden>Holiday picks</a>
+          <button id="snow-toggle" type="button" aria-pressed="true" hidden>Snow effects: on</button>
           <button id="program-refresh" type="button">Refresh featured titles</button>
           <button data-page="following">Following</button>
           <button id="friends-nav">Friends</button>
@@ -249,6 +256,8 @@
   <header class="dialog-heading"><h2 id="party-lobby-title">Watch party</h2><button type="button" data-close="party-lobby" aria-label="Close watch party options">×</button></header>
   <div class="party-lobby-actions"><button id="create-room" class="primary">Create party</button><button id="open-join">Join with a link</button></div>
   <div class="party-directory-heading"><h3>Available parties</h3><button id="refresh-parties" type="button">Refresh</button></div>
+  <label class="visually-hidden" for="party-search">Search party name or host username</label>
+  <input id="party-search" type="search" placeholder="Find a party or @username" maxlength="60" autocomplete="off">
   <p id="party-directory-status" role="status" class="quiet"></p>
   <div id="party-directory-list"></div>
   <form id="party-password-form" hidden>

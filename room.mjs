@@ -157,9 +157,9 @@ export class Room {
     }
     if (path === '/directory' && request.method === 'GET') {
       const settings=this.sql.exec('SELECT visibility, name FROM party_settings WHERE id=1').toArray()[0];
-      const count=this.members().length;
+      const members=this.members(),count=members.length;
       if(!settings||settings.visibility==='invite'||!count)return new Response(null,{status:404});
-      return Response.json({name:settings.name,visibility:settings.visibility,count,capacity});
+      return Response.json({name:settings.name,visibility:settings.visibility,count,capacity,host:this.host(members)?.name,owner:this.access()?.owner});
     }
     if (path === '/directory-join' && request.method === 'POST') {
       const settings=this.sql.exec('SELECT * FROM party_settings WHERE id=1').toArray()[0];
