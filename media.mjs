@@ -74,19 +74,35 @@ export async function media(url, token) {
 
   if (path.length === 1 && path[0] === 'spotlight') {
     const window = { include_adult: 'false', sort_by: 'popularity.desc' };
-    const [films, shows, trending] = await Promise.allSettled([
-      get('/discover/movie', { ...window, region: 'US', with_release_type: '4|5|6',
-        'release_date.gte': isoDate(-35), 'release_date.lte': isoDate() }),
+    const [films, shows, daily, weekly] = await Promise.allSettled([
+      get('/discover/movie', { ...window, region: 'US', with_release_type: '3|4|5|6',
+        'primary_release_date.gte': isoDate(-45), 'primary_release_date.lte': isoDate(),
+        'release_date.lte': isoDate() }),
       get('/discover/tv', { ...window, 'air_date.gte': isoDate(-14), 'air_date.lte': isoDate() }),
+      get('/trending/all/day'),
       get('/trending/all/week')
     ]);
     const entries=part=>part.status==='fulfilled'?clean(part.value.results):[];
-    const picks=rankSpotlight({movie:entries(films),tv:entries(shows),weekly:entries(trending)},isoDate())
-      .map(({entry,type,feature})=>({...tmdbTitle(entry,type),feature}));
-    if (!picks.length) {
-      if ([films, shows, trending].every(part => part.status === 'rejected')) throw new Error('Featured catalog unavailable.');
-      return {items: []};
+    if([films,shows,daily,weekly].every(part=>part.status==='rejected'))throw new Error('Featured catalog unavailable.');
+    const sources={movie:entries(films),tv:entries(shows),daily:entries(daily),weekly:entries(weekly)};
+    // Confirm fresh episodes for older series instead of treating old premieres as recent.
+    const oldTV=new Map();
+    for(const [source,rows] of Object.entries(sources)){
+      for(const entry of rows){
+        if((source==='tv'||entry.media_type==='tv')&&entry.first_air_date<isoDate(-35)&&entry.first_air_date<=isoDate()){
+          if(!oldTV.has(entry.id))oldTV.set(entry.id,entry);
+        }
+      }
     }
+    // Keep upstream requests bounded under Workers free-plan subrequest limits.
+    const checked=await Promise.allSettled([...oldTV.keys()].slice(0,20).map(async id=>[id,await get('/tv/'+id)]));
+    const details=new Map(checked.flatMap(r=>r.status==='fulfilled'?[r.value]:[]));
+    for(const source of ['tv','daily','weekly'])sources[source]=sources[source].map(entry=>{
+      const detail=(source==='tv'||entry.media_type==='tv')&&details.get(entry.id);
+      return detail?{...entry,last_episode_to_air:detail.last_episode_to_air}:entry;
+    });
+    const picks=rankSpotlight(sources,isoDate()).map(({entry,type,feature})=>({...tmdbTitle(entry,type),feature}));
+    if(!picks.length)return {items:[]};
     const art = await Promise.all(picks.map(async item => {
       try {
         const detail = await get('/' + item.type + '/' + item.id, { append_to_response: 'images', include_image_language: 'en,null' });
