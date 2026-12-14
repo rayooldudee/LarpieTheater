@@ -1,4 +1,4 @@
-import { authorizedSources } from './authorized-sources.js';
+import { authorizedSources, managedSources } from './authorized-sources.js';
 
 const blenderSource = (id, height) => ({
   label: `Blender Studio · ${height}p`,
@@ -297,10 +297,11 @@ export function animeViewingOptions(item) {
 // in a room when their timeline has been verified as interchangeable.
 export function playbackSources(item, inRoom) {
   if (!item) return [];
-  const sources = [...openFilmSources(item), ...authorizedSources(item)];
+  const configured=managedSources(item).filter(source=>source.kind==='direct'||(!inRoom&&source.kind==='embed'));
+  const sources = [...openFilmSources(item), ...authorizedSources(item), ...configured];
   if (inRoom) {
     const first=sources[0];
-    return first?sources.filter((source,index)=>index===0||(first.timeline&&source.timeline===first.timeline)):[];
+    return first?sources.filter((source,index)=>index===0||(source.kind!=='embed'&&first.timeline&&source.timeline===first.timeline)):[];
   }
   return sources;
 }

@@ -1,3 +1,4 @@
+import {matchingSources} from './source-registry.js';
 // Maintainer-managed only. Add media that you own or have permission to stream.
 // One entry per title/episode and rendition; never use catalog metadata as proof of rights.
 // { type:'movie', id:'TMDB_OR_IMDB_ID', label:'My licensed CDN · 1080p',
@@ -24,6 +25,10 @@ export function validateSources(entries){
 }
 const sources=validateSources(authorizedEntries);
 export const authorizedMediaOrigins=Object.freeze([...new Set(sources.map(s=>new URL(s.url).origin))]);
+let managed=[];
+export function setManagedSources(entries){managed=Array.isArray(entries)?entries:[]}
+export function managedSources(item){return matchingSources(managed,item)}
+export function providerWebsites(){return managed.filter(row=>row.kind==='link'&&row.type==='site')}
 export function authorizedSources(item,entries=sources){
  if(!item)return [];
  const ids=[item.id,item.tmdb,item.catalogId].map(String);

@@ -62,6 +62,7 @@ jobs:
       - name: Cinema player browser checks
         if: github.ref_name == 'feature/cinema-player'
         run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
           npm install --no-save --no-package-lock wrangler@4.173.1 playwright@1.61.1
           npx playwright install --with-deps chromium
           npx wrangler dev --local --config wrangler.staging.toml --ip 127.0.0.1 --port 8787 --persist-to /tmp/larpie-player-state >/tmp/larpie-player-worker.log 2>&1 &

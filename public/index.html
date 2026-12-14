@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="/ui/core.css">
 <link rel="stylesheet" href="/ui/catalog.css">
 <link rel="stylesheet" href="/ui/detail.css">
-<link rel="stylesheet" href="/ui/player.css?v=cinema1">
+<link rel="stylesheet" href="/ui/player.css?v=source-manager1">
 <link rel="stylesheet" href="/ui/party.css">
 <link rel="stylesheet" href="/ui/holiday.css?v=2">
-<script type="module" src="/app.js?v=cinema1"></script>
+<script type="module" src="/app.js?v=source-manager1"></script>
 <script type="module" src="/install.js?v=51"></script>
 </head>
 <body>
@@ -58,6 +58,8 @@
           <button id="install-app" type="button" hidden>Install Larpie</button>
           <a href="/offline">Offline player</a>
           <button id="cosmetics-nav" type="button" hidden>Holiday cosmetics</button>
+          <button id="provider-websites-nav" type="button" hidden>Provider websites</button>
+          <button id="source-manager-nav" type="button" hidden>Source Manager</button>
           <button id="account-security" type="button" hidden>Account security</button>
           <button id="sign-out" hidden>Sign out</button>
         </div>
@@ -194,6 +196,36 @@
   <div><strong>Watch party</strong><small id="dock-connection">Voice off</small></div>
   <button id="dock-return" type="button">Return</button><button id="dock-mute" type="button" hidden>Mute</button><button id="dock-deafen" type="button" hidden>Deafen</button><button id="dock-ptt" type="button" aria-keyshortcuts="V" hidden>Hold to talk</button><button id="dock-voice" type="button">Join voice</button><button id="dock-leave" type="button" aria-label="Leave watch party">Leave party</button>
 </aside>
+<dialog id="source-manager-dialog" aria-labelledby="source-manager-heading">
+  <header class="dialog-heading"><h2 id="source-manager-heading">Source Manager</h2><button type="button" data-close="source-manager-dialog" aria-label="Close Source Manager">×</button></header>
+  <div class="source-manager-body">
+    <p class="quiet">Add public HTTPS links you have permission to list, embed or stream. Never enter private tokens, credentials or signed URLs.</p>
+    <div id="managed-source-list" aria-label="Configured sources"></div>
+    <form id="source-manager-form">
+      <h3 id="managed-edit-heading">Add a source</h3>
+      <label for="managed-label">Name</label><input id="managed-label" maxlength="80" required placeholder="Provider or source name">
+      <label for="managed-kind">Source type</label><select id="managed-kind"><option value="link">Website link</option><option value="direct">Direct video</option><option value="embed">Authorized embed</option></select>
+      <label for="managed-url">Public URL</label><input id="managed-url" type="url" maxlength="1800" placeholder="https://provider.example/" required>
+      <label for="managed-type">Applies to</label><select id="managed-type"><option value="site">Provider website (general)</option><option value="movie">Movie</option><option value="tv">TV episode</option></select>
+      <div id="managed-title-fields" hidden><label for="managed-id">TMDB or IMDb movie ID / TMDB TV ID</label><input id="managed-id" maxlength="14">
+        <div id="managed-episode-fields" hidden><label for="managed-season">Season</label><input id="managed-season" type="number" min="0" max="10000" value="1"><label for="managed-episode">Episode</label><input id="managed-episode" type="number" min="1" max="10000" value="1"></div>
+      </div>
+      <label for="managed-rights">Permission / license reference (owner-only)</label><input id="managed-rights" maxlength="240" required>
+      <label for="managed-priority">Priority (0 = first among configured sources)</label><input id="managed-priority" type="number" min="0" max="999" value="10" required>
+      <div id="managed-timeline-fields" hidden><label for="managed-timeline">Verified common timeline (optional)</label><input id="managed-timeline" maxlength="100"></div>
+      <label class="check"><input type="checkbox" id="managed-enabled" checked> Enabled</label>
+      <div class="actions"><button class="primary" type="submit">Save source</button><button type="button" id="managed-cancel">New source</button><button type="button" id="managed-check">Check / open URL</button></div>
+      <p id="managed-status" class="quiet" role="status"></p>
+      <video id="managed-preview" controls playsinline preload="metadata" hidden></video>
+    </form>
+    <p class="quiet">Website links open in a new tab; embedded playback cannot be verified without a provider API. Direct media can be checked in the player. Changes apply to new page loads.</p>
+    <button id="managed-refresh" type="button" hidden>Refresh Larpie to apply changes</button>
+  </div>
+</dialog>
+<dialog id="provider-websites-dialog" aria-labelledby="provider-websites-heading">
+ <header class="dialog-heading"><h2 id="provider-websites-heading">Provider websites</h2><button type="button" data-close="provider-websites-dialog" aria-label="Close provider websites">×</button></header>
+ <div class="source-manager-body"><p class="quiet">External websites. Title availability and access are determined by each provider.</p><div id="provider-websites-list"></div></div>
+</dialog>
 <dialog id="voice-settings-dialog" aria-labelledby="audio-heading">
   <header class="dialog-heading"><h2 id="audio-heading">Voice settings</h2><button type="button" data-close="voice-settings-dialog" aria-label="Close voice settings">×</button></header>
   <div class="audio-settings-body">

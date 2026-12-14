@@ -7,6 +7,8 @@ import { Voice } from './voice.js?v=51';
 import { theater } from './theater.js?v=cinema1';
 import { openFilmCredit, openFilmSources as downloadableSources, playbackSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=cinema1';
 import { nextUntriedSource, resumeForSource } from './source-recovery.js';
+import {setManagedSources,providerWebsites} from './authorized-sources.js';
+import {initSourceManager} from './source-manager.js';
 import { mountNativeControls } from './player-controls.js?v=cinema1';
 import { initAccountSecurity } from './account-security.js?v=51';
 
@@ -205,7 +207,7 @@ const sameMedia = (a, b) => a?.type === b?.type && a?.id === b?.id &&
 
 async function api(path, body) {
   const expected = user || '';
-  const guarded = /^\/api\/(profile\/me|profile-actions\/|discussion\/|friends|people|rooms|auth\/(?:logout|password))/.test(path);
+  const guarded = /^\/api\/(profile\/me|profile-actions\/|discussion\/|friends|people|rooms|source-manager|auth\/(?:logout|password))/.test(path);
   const headers = { ...(guarded ? { 'X-Larpie-Expected-User': expected } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) };
   const response = await fetch(path, body === undefined ? {headers} : {
     method: 'POST', headers, body: JSON.stringify(body)
@@ -225,9 +227,10 @@ function updateAccount(name) {
   if (user && name !== user) {
     if (roomId) leaveRoom();
     dismissWatchPage();
-    for (const id of ['profile-dialog','cosmetics-dialog','friends-dialog','title-dialog','party-lobby','create-party-dialog','join-dialog']) if (get(id)?.open) get(id).close();
+    for (const id of ['profile-dialog','cosmetics-dialog','friends-dialog','title-dialog','party-lobby','create-party-dialog','join-dialog','source-manager-dialog']) if (get(id)?.open) get(id).close();
   }
   user = name;
+  sourceManager.accountChanged(name);
   get('account-name').title = name ? 'Profile · ' + name : 'Your profile';
   get('account-name').hidden = !name;
   get('account').hidden = Boolean(name);
@@ -459,7 +462,9 @@ function playbackMessage(message, error = false) {
 function mountFrame({ startPlaying = false, fallback = false } = {}) {
   detachFrame();
   const item = current;
-  const source = openFilmSources(item)[nativeSource];
+  const chosen = openFilmSources(item)[nativeSource];
+  const embed=chosen?.kind==='embed'?chosen:null;
+  const source=embed?null:chosen;
   const downloadIndex=downloadableSources(item).indexOf(source);
   const download=get('player-download');
   download.hidden=downloadIndex<0;
@@ -468,11 +473,11 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
   const official = providerAudioModes(item).length ? null : officialAnimeEpisode(item);
   get('native-speed').hidden = !source || Boolean(roomId);
   const provider = providerChoices[selectedProvider];
-  get('player-help').hidden = !official && !provider;
-  get('next-source').hidden = source ? openFilmSources(item).length < 2 : providerChoices.length < 2;
-  get('retry-player').hidden = !source && !official && !provider;
+  get('player-help').hidden = !official && !provider && !embed;
+  get('next-source').hidden = chosen ? openFilmSources(item).length < 2 : providerChoices.length < 2;
+  get('retry-player').hidden = !chosen && !official && !provider;
   get('quick-next-source').hidden=get('next-source').hidden;
-  get('source-name').textContent=source?.label||official?.provider||provider?.label||'No configured source';
+  get('source-name').textContent=chosen?.label||official?.provider||provider?.label||'No configured source';
   setSourceHealth('checking',fallback?'Trying another source…':'Checking playback…');
   catalog.renderAnimeSources(item);
   const resume = roomId && shared?.media ? positionAt() : item.start || 0;
@@ -537,6 +542,24 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
     next.addEventListener('pause',()=>{if(frame===next&&started)clearTimeout(sourceTimer)});
     const startup=()=>{if(frame!==next)return;if(document.hidden){sourceTimer=setTimeout(startup,18000);return}if(next.readyState===0)fail()};
     sourceTimer=setTimeout(startup,18000);
+  } else if(embed){
+    next=document.createElement('iframe');
+    next.src=embed.url;
+    next.title=item.title+' · '+embed.label;
+    next.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';
+    next.allowFullscreen=true;
+    next.referrerPolicy='no-referrer';
+    next.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');
+    // An iframe load event cannot prove cross-origin video playback.
+    setSourceHealth('idle','Embed · playback unverified');
+    playbackMessage('Use the provider controls. If it cannot play, switch sources or open the provider link below.');
+    next.addEventListener('error',()=>{
+      if(frame!==next)return;
+      failedSources.add(nativeSource);
+      const index=nextUntriedSource(openFilmSources(item).length,nativeSource,failedSources);
+      if(autoSource.checked&&index>=0)switchNative(index,{fallback:true,startPlaying});
+      else{setSourceHealth('error','Embed unavailable');playbackMessage('This embed could not load. Switch sources or open the provider website.',true)}
+    });
   } else if (official) {
     next = document.createElement('iframe');
     const url = new URL('https://www.youtube-nocookie.com/embed/' + official.id);
@@ -578,8 +601,8 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
       report: message => playbackMessage(message, true)
     });
     if (startPlaying) next.play().catch(() => {});
-  } else if (official) watchYouTube(next);
-  else if (provider) watchProvider(next, provider, resume, startPlaying);
+  } else if (official&&!embed) watchYouTube(next);
+  else if (provider&&!embed) watchProvider(next, provider, resume, startPlaying);
 }
 
 function watchProvider(element, provider, resume, startPlaying) {
@@ -824,6 +847,7 @@ get('check-source').onclick=()=>{
   if(frame instanceof HTMLVideoElement && frame.readyState>=2&&!frame.error){
     setSourceHealth('ready','Media verified in this player');return;
   }
+  if(openFilmSources(current)[nativeSource]?.kind==='embed'){setSourceHealth('idle','Playback must be confirmed in the embed');playbackMessage('This provider does not expose playback status to Larpie. Switch manually if it fails.');return}
   if(youtubeSyncPlayer&&sourceHealth!=='error'){setSourceHealth('ready','Official player connected');return}
   if(sourceHealth==='ready'&&providerChoices.length)return;
   resetSourceRecovery();
@@ -1643,6 +1667,12 @@ document.addEventListener('dragstart', event => {
   if (event.target instanceof HTMLImageElement) event.preventDefault();
 });
 initIntro();
+const sourceManager=initSourceManager(api);
+try{
+ const response=await fetch('/api/sources',{signal:AbortSignal.timeout(3500)});
+ if(response.ok)setManagedSources((await response.json()).sources);
+}catch{/* existing sources remain usable */}
+sourceManager.showWebsites(providerWebsites());
 const openFriends = friendsDialog(api, requireAccount, name => catalog.showProfile(name));
 get('friends-nav').onclick = () => openFriends();
 catalog = theater({ api, play: choose, requireAccount, inRoom: () => Boolean(roomId), openFriends,

@@ -7,6 +7,7 @@ import { oauth } from './oauth.mjs';
 import { media, tmdbTitle } from './media.mjs';
 import { embedOrigins } from './public/provider-sources.js';
 import { authorizedMediaOrigins } from './public/authorized-sources.js';
+import {sourceOrigins} from './public/source-registry.js';
 import { parseWatchPath } from './public/watch-route.js';
 export { Accounts } from './accounts.mjs';
 export { Room } from './room.mjs';
@@ -105,6 +106,26 @@ export default {
       return oauth(request, url, env, account, privateHeaders);
     }
     if (request.method === 'POST' && !isLocalOrigin) return json({ error: 'Invalid request origin.' }, 403);
+
+    if(url.pathname==='/api/sources'){
+      if(request.method!=='GET')return json({},405);
+      if(!await allowed(env.CATALOG_LIMIT))return rateError();
+      const result=await account.fetch('https://accounts/sources-public');
+      return json(await result.json(),result.status);
+    }
+    if(url.pathname==='/api/source-manager'){
+      if(!['GET','POST'].includes(request.method))return json({},405);
+      if(!await allowed(env.ACCOUNT_LIMIT))return rateError();
+      const init={method:request.method,headers:{...accountHeaders,'X-Larpie-Site-Origin':url.origin}};
+      if(request.method==='POST'){
+        const reader=request.body?.getReader();if(!reader)return json({},400);
+        let size=0;const chunks=[];
+        for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8192){await reader.cancel();return json({},413)}chunks.push(value)}
+        init.body=new Blob(chunks);
+      }
+      const result=await account.fetch('https://accounts/sources-owner',init);
+      return json(await result.json(),result.status);
+    }
 
     const auth = url.pathname.match(/^\/api\/auth\/(signup|login|logout|session|password)$/);
     if (auth) {
@@ -364,9 +385,17 @@ export default {
     const response = await env.ASSETS.fetch(pageRequest);
     const secured = new Response(response.body, response);
     for (const [name, value] of Object.entries(privateHeaders)) secured.headers.set(name, value);
+    let dynamicMedia=[],dynamicFrames=[];
+    // Only HTML responses need dynamic source origins. No remote URL probing by Worker.
+    if(!offline&&response.headers.get('Content-Type')?.includes('text/html')){
+      try{
+        const result=await account.fetch('https://accounts/sources-public');
+        if(result.ok){const {sources}=await result.json();dynamicMedia=sourceOrigins(sources,'direct',url.origin);dynamicFrames=sourceOrigins(sources,'embed',url.origin)}
+      }catch{/* fail closed */}
+    }
     secured.headers.set('Content-Security-Policy', offline
       ? "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
-      : `default-src 'self'; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; style-src 'self'; img-src 'self' https://image.tmdb.org; frame-src https://www.youtube-nocookie.com ${embedOrigins.join(' ')}; media-src 'self' https://video.blender.org https://upload.wikimedia.org ${authorizedMediaOrigins.join(' ')}; connect-src 'self' ${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`);
+      : `default-src 'self'; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; style-src 'self'; img-src 'self' https://image.tmdb.org; frame-src https://www.youtube-nocookie.com ${[...embedOrigins,...dynamicFrames].join(' ')}; media-src 'self' https://video.blender.org https://upload.wikimedia.org ${[...authorizedMediaOrigins,...dynamicMedia].join(' ')}; connect-src 'self' ${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`);
     if (url.protocol === 'https:') secured.headers.set('Strict-Transport-Security', 'max-age=31536000');
     secured.headers.set('Permissions-Policy', 'microphone=(self), camera=()');
     return secured;
