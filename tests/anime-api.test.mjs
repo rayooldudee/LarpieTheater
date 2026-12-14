@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {selectAnimeMapping,resolveAnimeEpisode} from '../anime.mjs';
-import {providerSources,providerAudioModes,providerUrl} from '../public/provider-sources.js';
+import {providerSources,providerAudioModes,createProviderRegistry} from '../public/provider-sources.js';
 const input=(id,season,episode,seasons=[])=>({type:'tv',id:String(id),season,episode,seasons});
 test('Jujutsu Kaisen second season resolves without hardcoded first-season limit',()=>{
  const m=selectAnimeMapping(input(95479,2,2));assert.equal(m.anilistId,145064);assert.equal(m.episode,2);
@@ -33,8 +33,11 @@ test('MAL metadata fallback resolves identity without granting playback rights',
    assert.deepEqual(result.metadata.sources,['MyAnimeList (Jikan)']);
    const item={id:'95479',type:'tv',episode:[2,2],language:'ja',genres:[16],animePlayback:result.mapping};
    assert.equal(result.mapping.anilistId,145064);
-   assert.deepEqual(providerAudioModes(item),[]);
-   assert.deepEqual(providerSources(item,'dub'),[]);
+   const unapproved=createProviderRegistry();
+   assert.deepEqual(unapproved.providerAudioModes(item),[]);
+   assert.deepEqual(unapproved.providerSources(item,'dub'),[]);
+   assert.deepEqual(providerAudioModes(item),['sub','dub','hsub']);
+   assert.equal(providerSources(item,'dub').length,5);
    assert.equal(providerAudioModes({...item,episode:[2,3]}).length,0);
  } finally {globalThis.fetch=original;}
 });
