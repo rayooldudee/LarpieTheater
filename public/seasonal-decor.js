@@ -33,7 +33,7 @@ export function initSeasonalDecor(){
   raf=requestAnimationFrame(draw);
  }
  function sync(){
-  const active=allowed();canvas.hidden=!active;
+  const active=allowed();if(canvas.hidden===active)canvas.hidden=!active;
   if(!active){if(raf)cancelAnimationFrame(raf);raf=0;last=0;return}
   if(!raf){last=0;raf=requestAnimationFrame(draw)}
  }
@@ -48,6 +48,8 @@ export function initSeasonalDecor(){
  window.addEventListener('resize',()=>{resize();sync()},{passive:true});
  document.addEventListener('visibilitychange',sync);document.addEventListener('fullscreenchange',sync);
  reduced.addEventListener('change',updateToggle);
- new MutationObserver(sync).observe(document.body,{attributes:true,subtree:true,attributeFilter:['hidden','open','class']});
+ // Observe state transitions without reacting to every catalog/card mutation.
+ const observer=new MutationObserver(records=>{if(records.some(r=>r.target===document.body||r.target.id==='watch-page'||r.target.tagName==='DIALOG'))sync()});
+ observer.observe(document.body,{attributes:true,subtree:true,attributeFilter:['hidden','open','class']});
  resize();updateToggle();
 }

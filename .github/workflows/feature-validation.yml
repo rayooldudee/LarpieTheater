@@ -44,3 +44,17 @@ jobs:
           name: motion-preview
           path: test-motion/
           if-no-files-found: ignore
+      - name: Holiday and party browser checks
+        if: github.ref_name == 'feature/holiday-party-polish'
+        run: |
+          npm install --no-save --no-package-lock wrangler@4.173.1 playwright@1.61.1
+          npx playwright install --with-deps chromium
+          npx wrangler dev --local --config wrangler.staging.toml --ip 127.0.0.1 --port 8787 --persist-to /tmp/larpie-holiday-state >/tmp/larpie-holiday-worker.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8787/ >/dev/null && break; sleep 1; done
+          node tests/holiday-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && github.ref_name == 'feature/holiday-party-polish'
+        with:
+          name: holiday-preview
+          path: test-holiday/
+          if-no-files-found: ignore
