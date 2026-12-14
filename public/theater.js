@@ -1680,6 +1680,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
           row.setAttribute('aria-current', 'true');
         }
         const official = officialAnimeEpisode(entry);
+        const embedded = !official && canWatch(playbackStatus(entry));
         const upcoming = ep.date && ep.date > new Date().toISOString().slice(0, 10);
         if (upcoming) row.dataset.upcoming = 'true';
         const art = artwork(ep.still, 'w342');
@@ -1696,9 +1697,9 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
         const provider = !official && isAnimeTitle(item) && animeViewingOptions(entry).some(option => option.url !== entry.watchLink);
         const showListings = !official && !provider && item.providers?.length;
         copy.append(el('small', selected && inPlayer ? 'Selected' : upcoming ? 'Upcoming' : official
-          ? (official.audio === 'Dub' ? 'Dubbed' : 'Subtitled') : provider || showListings ? 'Series listing · episode availability varies' : 'No playback source', 'episode-availability'));
+          ? (official.audio === 'Dub' ? 'Dubbed' : 'Subtitled') : embedded ? 'Embedded player · availability varies' : provider || showListings ? 'Series listing · episode availability varies' : 'No playback source', 'episode-availability'));
         if (canChoose && !upcoming && !(selected && inPlayer)) {
-          if (official) {
+          if (official || embedded) {
             const action = button(inPlayer ? 'Play' : 'Watch episode', () => watch(entry));
             action.setAttribute('aria-label', 'Watch episode ' + ep.number);
             row.append(action);

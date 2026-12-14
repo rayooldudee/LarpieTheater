@@ -1,0 +1,9 @@
+# Provider adapter activation review
+
+All 15 configurations are enabled in this branch on the basis of the repository owner's reported agreements, subject to required provider attribution. Credits are included in README.md. The GitHub repository's About description must also contain these credits before production deployment: Viduki, Vidy, VidFast, VidLink, VidRock, VidZee, XPass, Megaplay, TryEmbed, and NovusCloud.
+
+Eight movie/TV choices, five SUB/DUB choices and two HSUB choices. Viduki internal servers remain internal. The unverified vidfast.pro alias is not enabled. Non-captured movie patterns remain extrapolations. Anime episode mappings must match the exact TMDB type, title, season and episode before anime-specific choices are shown.
+
+Native open films and official uploads retain precedence. The existing manual source switch and iframe-error fallback are retained. VidLink's public documentation provides playback events and a startAt parameter; other providers do not have verified message contracts in this branch. Sandboxed external frames cannot open popups, navigate the top page or initiate downloads. An iframe load does not prove playback, and the sandbox may affect compatibility.
+
+Unit tests use synthetic IDs. Real playback, provider availability, language accuracy, and compatibility on the deployed site have not been verified. The repository owner's authorization statement is recorded as reported, not independently verified.

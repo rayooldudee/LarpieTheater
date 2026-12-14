@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { providerSources, providerAudioModes, providerTitleId, providerUrl, embedOrigins, parseProviderEvent } from '../public/provider-sources.js';
+import { createProviderRegistry, providerTitleId } from '../public/provider-sources.js';
 const items = [
   {id:'30991',type:'tv',episode:[1,2],language:'ja',genres:[16]},
   {id:'30991',type:'tv',episode:[2,1]}, {id:'299534',type:'movie'}, {id:'259909',type:'tv',episode:[2,2]}
 ];
-test('metadata and anime mappings cannot authorize a playback source',()=>{
+test('metadata and anime mappings cannot authorize a playback source without an agreement',()=>{
+ const {providerSources,providerAudioModes,providerUrl,embedOrigins,parseProviderEvent}=createProviderRegistry();
  for (const item of items) {
    for (const mode of ['standard','sub','dub','hsub']) assert.deepEqual(providerSources(item, mode), []);
    assert.deepEqual(providerAudioModes(item), []);
