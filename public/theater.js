@@ -523,6 +523,9 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
 
   function renderHome() {
     const host = get('dynamic-sections');
+    const holiday=get('holiday-feature');
+    // Keep the existing collection node and its loaded content across account/catalog rerenders.
+    if(host.contains(holiday))get('genre-shelf').before(holiday);
     host.replaceChildren();
     const resume = mine?.entries.filter(entry => entry.state === 'watching' && (page === 'home' || entry.item.type === (page === 'shows' ? 'tv' : 'movie')) && (entry.duration > 0 || entry.position > 0 || entry.item.episode?.length)).slice(0, 15) || [];
     if (resume.length) host.append(row('Continue Larping', resume.map(entry => entry.item), { resume: true }));
@@ -555,6 +558,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     const populateRecent = addShelf(television ? 'On the air' : 'Recent movies', { viewAll });
     const recent = readAnime('/api/titles?feed=' + catalogPage).then(data => populateRecent(data.items.filter(item => !used.has(keyOf(item)))))
       .catch(() => populateRecent([]));
+    if(!television&&holidayInfo){host.append(holiday);holiday.hidden=false}
     if (television || page === 'home') {
       const latest = addShelf('Latest episodes', { landscape: true });
       readAnime('/api/titles?feed=episodes').then(data => latest(data.items)).catch(() => latest([]));
@@ -1190,6 +1194,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     get('query').placeholder = page === 'anime' ? 'Search anime' : 'Search titles';
     if (page === 'profile') return;
     const dynamic = get('dynamic-sections');
+    const holiday=get('holiday-feature');
+    if(dynamic.contains(holiday))get('genre-shelf').before(holiday);
     dynamic.replaceChildren();
     get('genre-shelf').hidden = !landing;
     get('home-collections').hidden = page !== 'home' || Boolean(query);
@@ -2445,7 +2451,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     const previews = el('div', null, 'holiday-previews');
     for (const item of featuredItems) {
       const preview = button('', () => openTitle(item, preview), 'holiday-preview');
-      preview.append(img(poster(item)));
+      preview.append(img(poster(item)),el('span',item.title,'holiday-preview-title'));
       preview.setAttribute('aria-label', 'Open ' + item.title);
       previews.append(preview);
     }
@@ -2458,13 +2464,18 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     const copy = el('div', null, 'holiday-copy');
     const caption = until > 0 ? until + ' days to ' + seasonName : seasonName + ' picks';
     const title = anime ? (christmas ? 'Snow days & anime' : 'An anime Thanksgiving') :
-      christmas ? 'Cozy up for the holidays' : 'Pull up a chair';
+      christmas ? 'Holiday Picks' : 'Thanksgiving Picks';
     copy.append(el('p', caption, 'holiday-count'), el('h2', title),
       el('p', anime ? 'Warm anime films to curl up with this season.' :
         christmas ? 'Snow-day favorites and holiday classics.' : 'Fall comfort films, family favorites, and a few dinners that go sideways.', 'holiday-description'));
     const status = el('p', 'Loading the collection…', 'quiet');
     status.setAttribute('role', 'status');
     copy.append(status);
+    if(christmas){
+      const lights=el('div',null,'holiday-lights');lights.setAttribute('aria-hidden','true');
+      for(let i=0;i<18;i++){const bulb=el('span');bulb.style.setProperty('--i',i);lights.append(bulb)}
+      panel.append(lights);
+    }
     panel.append(copy);
     host.append(panel);
     readAnime('/api/media/' + (anime ? 'anime/' : '') + 'holiday?season=' + season + '&edition=3').then(data => {

@@ -194,3 +194,10 @@
 .party-directory-row button{flex:none;background:#535fc4;color:white}
 #party-password-form:not([hidden]){display:grid;gap:8px;margin-top:16px;border-top:1px solid #ffffff26;padding-top:12px}
 #create-party-dialog{width:min(440px,calc(100vw - 24px))}
+
+#party-search{margin-block:8px;background:#191a1e;border-color:#555863}
+#party-directory-list>.party-directory-row{width:100%;text-align:left;justify-content:space-between;min-height:58px;gap:10px;border:1px solid transparent;transition:background 150ms,border-color 150ms}
+.party-directory-info{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.party-directory-info strong{font-size:15px;color:#f3f4f6}
+.party-directory-action{flex:none;color:#bdc4ff;font-weight:650;font-size:13px}
+#party-directory-list>.party-directory-row:enabled:hover{background:#3b3d48;border-color:#8a97ef}
