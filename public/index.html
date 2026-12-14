@@ -262,7 +262,7 @@
     <div class="dialog-heading"><h2 id="create-party-heading">Create watch party</h2><button type="button" data-close="create-party-dialog" aria-label="Close">×</button></div>
     <label for="party-name">Party name</label><input id="party-name" maxlength="60" required placeholder="Movie night">
     <label for="party-visibility">Who can join?</label>
-    <select id="party-visibility"><option value="public">Public — anyone signed in</option><option value="private">Private — password required</option><option value="invite">Invite only — hidden from directory</option></select>
+    <select id="party-visibility"><option value="public">Public — anyone signed in</option><option value="private">Private — password required</option><option value="invite" selected>Invite only — hidden from directory</option></select>
     <div id="party-password-fields" hidden><label for="party-password">Room password (6–64 characters)</label><input id="party-password" type="password" autocomplete="new-password" minlength="6" maxlength="64"><p class="quiet">Use a unique room password, not your account password. A secret invite link also grants access.</p></div>
     <p id="create-party-status" role="status" class="quiet"></p><button class="primary">Create party</button>
   </form>

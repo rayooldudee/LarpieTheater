@@ -1,4 +1,5 @@
 import { resolveAnimeEpisode } from './anime.mjs';
+import { rankSpotlight } from './spotlight-ranking.mjs';
 const base = 'https://api.themoviedb.org/3';
 const idPattern = /^\d{1,12}$/;
 const date = value => (value.release_date || value.first_air_date || '').slice(0, 4);
@@ -79,25 +80,13 @@ export async function media(url, token) {
       get('/discover/tv', { ...window, 'air_date.gte': isoDate(-14), 'air_date.lte': isoDate() }),
       get('/trending/all/week')
     ]);
-    const result = (part, type, feature) => part.status === 'fulfilled'
-      ? clean(part.value.results).map(entry => ({ ...tmdbTitle(entry, type), feature })).filter(item => item.title && item.backdrop && item.releaseDate && item.releaseDate <= isoDate())
-      : [];
-    const movieItems = result(films, 'movie', 'Recent film');
-    const tvItems = result(shows, 'tv', 'Recent TV');
-    const weekly = trending.status === 'fulfilled' ? mixed(trending.value.results).filter(item => item.title && item.backdrop && item.releaseDate && item.releaseDate <= isoDate()).map(item => ({ ...item, feature: 'Trending this week' })) : [];
-    const blend = (a,b) => Array.from({length: Math.max(a.length,b.length)}, (_,i) => [a[i],b[i]]).flat().filter(Boolean);
-    const blended = [...blend(movieItems.slice(0, 4), tvItems.slice(0, 4)), ...weekly, ...blend(movieItems.slice(4), tvItems.slice(4))];
-    if (!blended.length) {
+    const entries=part=>part.status==='fulfilled'?clean(part.value.results):[];
+    const picks=rankSpotlight({movie:entries(films),tv:entries(shows),weekly:entries(trending)},isoDate())
+      .map(({entry,type,feature})=>({...tmdbTitle(entry,type),feature}));
+    if (!picks.length) {
       if ([films, shows, trending].every(part => part.status === 'rejected')) throw new Error('Featured catalog unavailable.');
       return {items: []};
     }
-    const seen = new Set();
-    const picks = blended.filter(item => {
-      const key = item.type + item.id;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    }).slice(0, 10);
     const art = await Promise.all(picks.map(async item => {
       try {
         const detail = await get('/' + item.type + '/' + item.id, { append_to_response: 'images', include_image_language: 'en,null' });

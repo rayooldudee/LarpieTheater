@@ -205,7 +205,7 @@ function updateAccount(name) {
   if (user && name !== user) {
     if (roomId) leaveRoom();
     dismissWatchPage();
-    for (const id of ['profile-dialog','friends-dialog','title-dialog']) if (get(id)?.open) get(id).close();
+    for (const id of ['profile-dialog','friends-dialog','title-dialog','party-lobby','create-party-dialog','join-dialog']) if (get(id)?.open) get(id).close();
   }
   user = name;
   get('account-name').title = name ? 'Profile · ' + name : 'Your profile';
@@ -1313,7 +1313,12 @@ function clearPartyPassword(){
 async function refreshParties(){
   const generation=++directoryGeneration;
   const status=get('party-directory-status'), list=get('party-directory-list');
-  if(!user){list.replaceChildren();status.textContent='Sign in to browse and join parties.';return}
+  if(!user){
+    list.replaceChildren();status.textContent='Sign in to browse and join parties.';
+    const sign=document.createElement('button');sign.type='button';sign.textContent='Sign in';
+    sign.onclick=()=>{get('party-lobby').close();requireAccount(()=>{get('party-lobby').showModal();refreshParties()})};
+    list.append(sign);return;
+  }
   status.textContent='Loading parties…';
   try{
     const {rooms}=await api('/api/rooms');
@@ -1335,7 +1340,9 @@ async function refreshParties(){
 async function joinListedParty(id,password,control){
   if(control)control.disabled=true;
   try{
+    const expected=user;
     const {invite}=await api('/api/rooms/'+id+'/join',{password});
+    if(user!==expected||!get('party-lobby').open)return;
     clearPartyPassword();get('party-lobby').close();enterRoom(id,invite);
   }catch(error){get('party-directory-status').textContent=error.message}
   finally{if(control)control.disabled=false}
@@ -1363,7 +1370,9 @@ get('player-party').onclick=get('create-room').onclick=()=>{
 get('create-party-form').onsubmit=async event=>{
   event.preventDefault();const submit=event.currentTarget.querySelector('.primary');submit.disabled=true;
   try{
+    const expected=user;
     const {id,invite}=await api('/api/rooms',{name:get('party-name').value,visibility:get('party-visibility').value,password:get('party-password').value});
+    if(user!==expected||!get('create-party-dialog').open)return;
     get('create-party-dialog').close();enterRoom(id,invite,partyMedia);
   }catch(error){get('create-party-status').textContent=error.message}
   finally{submit.disabled=false;get('party-password').value=''}
