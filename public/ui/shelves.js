@@ -96,10 +96,11 @@ export function mediaShelves({entryFor, start, openTitle, libraryMenu, artwork, 
           return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
         };
         box.append(bar);
-        const time = el('small', Math.ceil((bar.max - bar.value) / 60) + ' min left', 'remaining');
-        time.title = clock(saved.position) + ' / ' + clock(saved.duration);
+        const exact = clock(saved.position) + ' / ' + clock(saved.duration);
+        const time = el('small', viewingEntry ? exact : Math.ceil((bar.max - bar.value) / 60) + ' min left', 'remaining');
+        time.title = exact;
         caption.append(time);
-      } else if (saved?.state === 'watching') {
+      } else if (saved?.state === 'watching' && Object.hasOwn(saved, 'position')) {
         caption.append(el('small', 'Episode opened · timestamp unavailable', 'quiet'));
       }
     }

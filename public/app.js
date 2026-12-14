@@ -192,7 +192,11 @@ async function api(path, body) {
   });
   const data = await response.json();
   if (data.code === 'account_changed') refreshSession();
-  if (!response.ok) throw new Error(data.error || 'Request failed.');
+  if (!response.ok) {
+    const error = new Error(data.error || 'Request failed.');
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 

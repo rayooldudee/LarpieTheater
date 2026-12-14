@@ -1,5 +1,5 @@
 import { matchesExpectedUser, accountChanged as accountChangedMessage } from './session-guard.mjs';
-import { profileSchema, profiles } from './profile.mjs';
+import { profileSchema, profiles, initNewProfile } from './profile.mjs';
 import { friendsSchema, friends } from './friends.mjs';
 import { discussionSchema, discussion } from './discussion.mjs';
 import { scryptSync, timingSafeEqual } from 'node:crypto';
@@ -185,7 +185,7 @@ export class Accounts {
           do { name = 'larper_' + randomHex(6); }
           while (this.sql.exec('SELECT 1 FROM users WHERE name = ?', name).toArray().length);
           this.sql.exec('INSERT INTO users VALUES (?, ?, ?)', name, randomHex(16), 'oauth-only');
-          this.sql.exec("INSERT INTO profiles (name, display, bio, public, subtitles, changed) VALUES (?, '', '', 0, '', ?)", name, now);
+          initNewProfile(this.sql, name, now);
         }
         this.sql.exec('INSERT OR IGNORE INTO oauth_identities VALUES (?, ?, ?)', provider, subject, name);
         if (email && !matched) this.sql.exec('INSERT OR IGNORE INTO oauth_emails VALUES (?, ?)', email, name);
@@ -278,7 +278,7 @@ export class Accounts {
       const hash = passwordHash(password, salt);
       this.storage.transactionSync(() => {
         this.sql.exec('INSERT INTO users VALUES (?, ?, ?)', name, salt, hash);
-        this.sql.exec("INSERT INTO profiles (name, display, bio, public, subtitles, changed) VALUES (?, '', '', 0, '', ?)", name, now);
+        initNewProfile(this.sql, name, now);
       });
     } else {
       if (!await checkPassword(password, user)) {

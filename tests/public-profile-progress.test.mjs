@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {profiles,profileSchema} from '../profile.mjs';
+import {profiles,profileSchema,initNewProfile} from '../profile.mjs';
 function setup() {
  const db=new DatabaseSync(':memory:');
  db.exec('CREATE TABLE users (name TEXT PRIMARY KEY); INSERT INTO users VALUES ("alice"),("bob");'.replaceAll('"',"'"));
@@ -13,7 +13,7 @@ function setup() {
  const read=async viewer=>(await profiles(sql,new Request('https://accounts/profile/view/alice'),viewer)).json();
  return {db,sql,item,post,read};
 }
-test('public profile includes episode but never precise position, duration or viewing timestamp',async()=>{
+test('existing public profile without a progress preference keeps exact timestamps private',async()=>{
  const f=setup();try {
  await f.post({playback:true,position:125,duration:2400,stamp:Date.now()});
  const data=await f.read('bob');
@@ -73,5 +73,27 @@ test('explicit privacy toggle is reversible and preserves existing data',async()
   assert.equal((await profiles(f.sql,new Request('https://accounts/profile/view/alice'),null)).status,404);
   assert.equal((await f.read('alice')).entries.length,1);
   await settings(true);assert.equal((await f.read('bob')).entries.length,1);
+ }finally{f.db.close()}
+});
+
+test('new profiles are public with progress sharing enabled; private and progress toggles are independent',async()=>{
+ const f=setup();try{
+  f.db.exec("INSERT INTO users VALUES ('charlie')");
+  initNewProfile(f.sql,'charlie',Date.now());
+  const read=async viewer=>profiles(f.sql,new Request('https://accounts/profile/view/charlie'),viewer);
+  const settings=async data=>profiles(f.sql,new Request('https://accounts/profile/settings',{method:'POST',body:JSON.stringify(data)}),'charlie');
+  const initial=(await (await read(null)).json()).profile;
+  assert.equal(initial.public,true);assert.equal(initial.publicProgress,true);
+  await profiles(f.sql,new Request('https://accounts/profile/entry',{method:'POST',body:JSON.stringify({item:f.item,playback:true,position:125,duration:2400,stamp:Date.now()})}),'charlie');
+  let publicEntry=(await (await read(null)).json()).entries[0];
+  assert.equal(publicEntry.position,125);assert.equal(publicEntry.duration,2400);assert.ok(publicEntry.changed>0);
+  assert.equal((await settings({publicProgress:false})).status,200);
+  publicEntry=(await (await read(null)).json()).entries[0];
+  assert.equal(publicEntry.position,undefined);assert.equal(publicEntry.duration,undefined);assert.equal(publicEntry.changed,undefined);
+  assert.equal((await (await read('charlie')).json()).entries[0].position,125);
+  await settings({display:'Changed name'});assert.equal((await (await read('charlie')).json()).profile.publicProgress,false);
+  assert.equal((await settings({publicProgress:'true'})).status,400);
+  await settings({publicProgress:true,public:false});assert.equal((await read(null)).status,404);
+  await settings({public:true});assert.equal((await (await read(null)).json()).entries[0].position,125);
  }finally{f.db.close()}
 });

@@ -2147,7 +2147,13 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     try {
       const data = await api('/api/profile/' + encodeURIComponent(name));
       if (page === 'profile' && profileName === name && profileGeneration === generation && JSON.stringify(data) !== publicProfileSignature) renderProfile(data);
-    } catch { /* Preserve the last successful profile while offline. */ }
+    } catch (error) {
+      if (error.status === 404 && page === 'profile' && profileName === name && profileGeneration === generation) {
+        publicProfileSignature = '';
+        get('profile-view').replaceChildren(el('p', 'Profile unavailable.', 'quiet'));
+      }
+      // Preserve the last successful profile on transient network errors.
+    }
     finally { refreshingPublicProfile = false; }
   }
   setInterval(refreshPublicProfile, 30000);
@@ -2232,6 +2238,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     get('bio').value = profile.bio || '';
     get('subtitles').value = profile.subtitles || '';
     get('publish-profile').checked = profile.public;
+    get('publish-progress').checked = Boolean(profile.publicProgress);
     for (const key of ['avatar','banner']) {
       get(key + '-upload').value = '';
       get(key + '-remove').checked = false;
@@ -2249,7 +2256,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     get('profile-status').textContent = 'Saving profile…';
     try {
       const data = { display: get('display').value, bio: get('bio').value,
-        subtitles: get('subtitles').value, public: get('publish-profile').checked, ...profileCrops() };
+        subtitles: get('subtitles').value, public: get('publish-profile').checked,
+        publicProgress: get('publish-progress').checked, ...profileCrops() };
       await save('settings', data);
       get('profile-dialog').close();
     } catch (error) { get('profile-status').textContent = error.message; }

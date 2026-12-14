@@ -89,3 +89,6 @@ An existing username and password account can attach a provider through Edit pro
 ## Watch progress
 
 Use the bookmark or title menu to save a title to Wants to Larp. A supported player moves it to Currently Larping as it plays. A movie moves to Larped on completion. For ended series, Larped requires completion of all regular episodes known to TMDB. Returning series can stay in Currently Larping between seasons. Progress is saved periodically and on pause, page exit and player close. External provider sites manage their own history.
+
+### Profile privacy
+New accounts have public profiles and viewing timestamps by default. Edit profile has independent profile and progress sharing controls. Existing profile visibility is retained, and existing users must opt in to sharing previously private precise progress. A private profile always hides its library from visitors. Follows remain private.

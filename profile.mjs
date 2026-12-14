@@ -21,6 +21,11 @@ export const profileSchema = `
     subtitles TEXT NOT NULL,
     changed INTEGER NOT NULL
   );
+  -- Existing profiles without this preference keep previously private progress.
+  CREATE TABLE IF NOT EXISTS larp_profile_privacy (
+    name TEXT PRIMARY KEY,
+    public_progress INTEGER NOT NULL CHECK (public_progress IN (0, 1))
+  );
   CREATE TABLE IF NOT EXISTS larp_log (
     name TEXT NOT NULL,
     title_key TEXT NOT NULL,
@@ -85,11 +90,16 @@ function getProfile(sql, name) {
   };
 }
 
-function getLists(sql, name, isOwner) {
+export function initNewProfile(sql, name, now) {
+  sql.exec("INSERT INTO profiles (name, display, bio, public, subtitles, changed) VALUES (?, '', '', 1, '', ?)", name, now);
+  sql.exec('INSERT INTO larp_profile_privacy (name, public_progress) VALUES (?, 1)', name);
+}
+
+function getLists(sql, name, isOwner, publicProgress) {
   return sql.exec('SELECT title_key, item, state, rating, position, duration, changed FROM larp_log WHERE name = ? ORDER BY changed DESC LIMIT 500', name)
     .toArray().filter(row => isOwner || row.state || row.rating).map(row => {
       const entry = { key: row.title_key, item: JSON.parse(row.item), state: row.state, rating: row.rating };
-      return isOwner ? { ...entry, position: row.position, duration: row.duration, changed: row.changed } : entry;
+      return isOwner || publicProgress ? { ...entry, position: row.position, duration: row.duration, changed: row.changed } : entry;
     });
 }
 
@@ -105,10 +115,11 @@ function view(sql, name, viewer, asset) {
     const bytes = Uint8Array.from(atob(row[asset]), character => character.charCodeAt(0));
     return new Response(bytes, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' } });
   }
+  const publicProgress = Boolean(sql.exec('SELECT public_progress FROM larp_profile_privacy WHERE name = ?', name).toArray()[0]?.public_progress);
   const assetUrl = key => row[key] ? '/api/profile/' + name + '/' + key + '?v=' + row.changed : null;
   return json({
-    profile: { name, display: row.display || name, bio: row.bio, public: Boolean(row.public), avatar: assetUrl('avatar'), banner: assetUrl('banner'), ...(isOwner ? { subtitles: row.subtitles } : {}) },
-    entries: getLists(sql, name, isOwner),
+    profile: { name, display: row.display || name, bio: row.bio, public: Boolean(row.public), avatar: assetUrl('avatar'), banner: assetUrl('banner'), ...(isOwner ? { subtitles: row.subtitles, publicProgress } : { publicProgress: Boolean(row.public && publicProgress) }) },
+    entries: getLists(sql, name, isOwner, Boolean(row.public && publicProgress)),
     follows: isOwner ? sql.exec('SELECT kind, id, label FROM larp_follow WHERE name = ? ORDER BY changed DESC', name).toArray() : []
   });
 }
@@ -135,8 +146,12 @@ export async function profiles(sql, request, viewer) {
     const bio = Object.hasOwn(data,'bio') ? trimmed(data.bio,300) : row.bio;
     const subtitles = Object.hasOwn(data,'subtitles') ? (/^[a-z]{2}$/.test(data.subtitles || '') ? data.subtitles : '') : row.subtitles;
     if (Object.hasOwn(data,'public') && typeof data.public !== 'boolean') return error('Invalid profile visibility.');
+    if (Object.hasOwn(data,'publicProgress') && typeof data.publicProgress !== 'boolean') return error('Invalid viewing progress visibility.');
     sql.exec('INSERT OR REPLACE INTO profiles VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       viewer, display, bio, typeof data.public === "boolean" ? Number(data.public) : row.public || data.publish === true ? 1 : 0, avatar, banner, subtitles, now);
+    if (typeof data.publicProgress === 'boolean') {
+      sql.exec('INSERT OR REPLACE INTO larp_profile_privacy (name, public_progress) VALUES (?, ?)', viewer, Number(data.publicProgress));
+    }
   } else if (action === 'follow') {
     const id = Number(data.id);
     if (!kinds.includes(data.kind) || !Number.isSafeInteger(id) || id <= 0) return error('Invalid follow.');
