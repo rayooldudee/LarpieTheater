@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
-import {chromium} from 'playwright';
-const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
-const origin='http://127.0.0.1:8787';
+const {chromium}=await import(process.env.LARPIE_PLAYWRIGHT||'playwright');
+const browser=await chromium.launch({headless:true,executablePath:process.env.LARPIE_CHROMIUM||undefined,args:['--no-sandbox']});
+const origin=process.env.LARPIE_TEST_ORIGIN||'http://127.0.0.1:8787';
+if(!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))throw Error('Local Worker only');
 const dir='test-holiday';await mkdir(dir,{recursive:true});
 const item={id:'80001',tmdb:'80001',type:'movie',title:'Holiday fixture',releaseDate:'2026-12-10',year:'2026',backdrop:'/test.jpg',poster:'/test.jpg',overview:'Local fixture',score:7,genres:[],episode:[]};
 const rooms=[{id:'a'.repeat(32),name:'Movie Night',host:'ray',owner:'ray',visibility:'public',count:2,capacity:8},{id:'b'.repeat(32),name:'Snow Party',host:'alice',visibility:'private',count:1,capacity:8}];

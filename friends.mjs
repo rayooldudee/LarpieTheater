@@ -1,3 +1,4 @@
+import { visibleCosmetics } from './cosmetics.mjs';
 const username = /^[a-z0-9_]{3,24}$/;
 const reply = (data, status = 200) => Response.json(data, { status });
 const error = (message, status = 400) => reply({ error: message }, status);
@@ -16,7 +17,7 @@ function identities(sql, names, viewer) {
       FROM users u LEFT JOIN profiles p ON p.name = u.name WHERE u.name = ?`, name).toArray()[0];
     if (!row) return [];
     const visible = row.public !== 0 || viewer === name;
-    return [{ name, display: visible && row.display || name, avatar: visible && row.has_avatar
+    return [{ name, ...visibleCosmetics(sql,name,viewer), display: visible && row.display || name, avatar: visible && row.has_avatar
       ? '/api/profile/' + name + '/avatar?v=' + row.changed : null }];
   });
 }

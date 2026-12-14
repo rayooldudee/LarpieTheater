@@ -1,3 +1,6 @@
+import { makeLightString } from './seasonal-decor.js?v=holiday2';
+import { avatar } from './social-ui.js?v=holiday2';
+import { cosmeticsPicker, paintProfileEffect } from './holiday-cosmetics.js?v=holiday2';
 import { spotlightDwell } from './ui/spotlight-timing.js';
 import { el, img, mark, button, link } from './ui/elements.js';
 import { mediaShelves } from './ui/shelves.js';
@@ -2187,8 +2190,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
   function updateIdentity() {
     const trigger = get('account-name');
     if (!account) return;
-    if (mine?.profile.avatar) trigger.replaceChildren(img(mine.profile.avatar));
-    else if (!trigger.querySelector('svg')) trigger.replaceChildren(get('account').querySelector('svg').cloneNode(true));
+    trigger.replaceChildren(avatar(account, mine?.profile.avatar, mine?.profile));
+    if (mine?.profile) document.dispatchEvent(new CustomEvent('larpie:identity', {detail: mine.profile}));
     trigger.title = mine?.profile.display || account;
     trigger.setAttribute('aria-label', 'Open your profile');
   }
@@ -2241,15 +2244,16 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       banner.onerror = () => banner.remove();
     }
     const heading = el('div', null, 'profile-heading');
-    const avatar = info.avatar ? img(info.avatar) : el('div', info.display.slice(0, 1).toUpperCase());
-    avatar.className = 'avatar';
+    const profileAvatar = avatar(info.name, info.avatar, info);
+    profileAvatar.classList.add('avatar');
+    paintProfileEffect(heading, info);
     const identity = el('div');
     identity.append(el('h2', info.display), el('p', '@' + info.name, 'quiet'));
     if (info.bio) identity.append(el('p', info.bio, 'bio'));
-    heading.append(avatar, identity);
+    heading.append(profileAvatar, identity);
     if (info.name === account) {
       const actions = el('div', null, 'actions');
-      actions.append(button('Edit profile', () => editProfile(info)));
+      actions.append(button('Edit profile', () => editProfile(info)),button('Holiday cosmetics', () => openCosmetics(info), 'cosmetics-open'));
       identity.append(el('small',info.public ? 'Public profile' : 'Private profile','quiet'));
       if (info.public) {
         const share = button('Copy public profile', async () => {
@@ -2304,6 +2308,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     display(profileShelf);
   }
 
+  const openCosmetics = cosmeticsPicker({save: data => save('cosmetics', data),avatar});
+  get('cosmetics-nav').onclick = () => { get('site-menu').open=false; if(account && mine?.profile) openCosmetics(mine.profile); };
   function editProfile(profile) {
     get('display').value = profile.display || '';
     get('bio').value = profile.bio || '';
@@ -2337,7 +2343,10 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
   async function onAccount(name) {
     if (account !== name) pendingPlayback = null;
     account = name;
+    get('cosmetics-nav').hidden = !name;
+    get('account-name').replaceChildren();
     mine = null;
+    updateIdentity();
     recommendations = null;
     recommendationKey = null;
     pendingRecommendation = null;
@@ -2443,7 +2452,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     const mini = el('span', null, 'holiday-mini');
     for (const item of featuredItems.slice(0, 3).reverse()) mini.append(img(poster(item)));
     const label = el('span', null, 'holiday-collection-copy');
-    label.append(el('strong', panel.classList.contains('anime-holiday') ? 'Cozy anime collection' : 'Holiday picks collection'), el('small', 'Browse all ' + items.length + ' films'));
+    label.append(el('strong', panel.classList.contains('anime-holiday') ? 'Explore winter anime' : 'Explore Holiday Picks'), el('small', items.length + ' festive films · Find your next watch'));
     const arrow = el('span', '→', 'holiday-arrow');
     arrow.setAttribute('aria-hidden', 'true');
     collection.append(mini, label, arrow);
@@ -2451,7 +2460,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     const previews = el('div', null, 'holiday-previews');
     for (const item of featuredItems) {
       const preview = button('', () => openTitle(item, preview), 'holiday-preview');
-      preview.append(img(poster(item)),el('span',item.title,'holiday-preview-title'));
+      const label=el('span',null,'holiday-preview-title');label.append(el('strong',item.title),el('small',item.year||'Film'));
+      preview.append(img(poster(item)),label);
       preview.setAttribute('aria-label', 'Open ' + item.title);
       previews.append(preview);
     }
@@ -2467,14 +2477,12 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       christmas ? 'Holiday Picks' : 'Thanksgiving Picks';
     copy.append(el('p', caption, 'holiday-count'), el('h2', title),
       el('p', anime ? 'Warm anime films to curl up with this season.' :
-        christmas ? 'Snow-day favorites and holiday classics.' : 'Fall comfort films, family favorites, and a few dinners that go sideways.', 'holiday-description'));
+        christmas ? 'The nights are brighter together. Unwrap timeless holiday classics, snowy adventures and films made for the whole crew.' : 'Fall comfort films, family favorites, and a few dinners that go sideways.', 'holiday-description'));
     const status = el('p', 'Loading the collection…', 'quiet');
     status.setAttribute('role', 'status');
     copy.append(status);
     if(christmas){
-      const lights=el('div',null,'holiday-lights');lights.setAttribute('aria-hidden','true');
-      for(let i=0;i<18;i++){const bulb=el('span');bulb.style.setProperty('--i',i);lights.append(bulb)}
-      panel.append(lights);
+      panel.append(makeLightString('holiday-lights', 24, false));
     }
     panel.append(copy);
     host.append(panel);

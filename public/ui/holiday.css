@@ -1,0 +1,125 @@
+/* Larpie winter: midnight pine, cold glass and champagne light.
+   Ornament artwork is original vector art in one local atlas. */
+:root{--winter-gold:#ffdfa0;--winter-ice:#cceeff;--winter-pine:#163c35}
+.brand-festive{width:110%;left:-5%;top:-17%;height:auto}
+body[data-season=christmas] .brand{isolation:isolate}
+.brand:hover img,.brand:focus-visible img{transform:translateY(-2px) scale(1.045);filter:drop-shadow(0 0 8px #ffda8960)}
+.brand:hover .brand-festive,.brand:focus-visible .brand-festive{transform:translateY(-2px) rotate(-2deg)}
+.neon-strand{height:14px;position:absolute;pointer-events:none;z-index:3;overflow:visible}
+.neon-strand svg{width:100%;height:14px;display:block;overflow:visible;position:absolute;inset:0}
+.neon-strand path{fill:none;stroke:#40675a;stroke-width:1.65;vector-effect:non-scaling-stroke;opacity:.78}
+.neon-strand i{position:absolute;display:block;width:5px;height:8px;transform:translateX(-50%) rotate(var(--bulb-tilt));transform-origin:50% 0;background:radial-gradient(ellipse at 30% 23%,#fff 0%,var(--bulb) 25%,color-mix(in srgb,var(--bulb),#161522 35%) 75%);border-radius:45% 45% 52% 52%;box-shadow:0 0 3px var(--bulb),0 0 9px var(--bulb),0 0 17px color-mix(in srgb,var(--bulb),transparent 28%);opacity:.82}
+.neon-strand i:before{content:"";position:absolute;left:0;right:0;top:-2px;height:2.5px;border-radius:1px;background:#759084;box-shadow:inset 0 0 1px #101417}
+.neon-strand i:after{content:"";position:absolute;left:1px;top:2px;width:1px;height:3px;background:#fff8;border-radius:50%}
+.navbar-lights-top{top:-1px;left:0;right:0}
+.navbar-lights-bottom{bottom:-8px;left:0;right:0;z-index:2}
+.navbar-lights-bottom i{width:4px;height:7px;opacity:.68}
+body:not([data-season=christmas]) :is(.navbar-lights-top,.navbar-lights-bottom){display:none}
+body[data-season=christmas] .masthead{border-bottom-color:#6284773d}
+body[data-season=christmas] .masthead:has(.brand:hover) .neon-strand i{opacity:1;filter:brightness(1.15)}
+@media(prefers-reduced-motion:no-preference){.neon-strand i:nth-child(3n+1){animation:winter-bulb 4.8s ease-in-out infinite alternate;animation-delay:calc(var(--phase)*-.31s)}@keyframes winter-bulb{0%,28%{opacity:.63}75%,100%{opacity:1}}}
+@media(max-width:760px){.navbar-lights-top i:nth-child(even),.navbar-lights-bottom i:nth-child(3n+1){display:none}.navbar-lights-top i{width:4px;height:6px}.navbar-lights-bottom{bottom:-6px}.brand-festive{top:-19%}}
+
+/* Campaign module: cinematic midnight-green stage and a shallow poster fan. */
+.holiday.christmas{--gap:15px;overflow:hidden;position:relative;min-height:320px;grid-template-columns:minmax(250px,.88fr) minmax(0,1.55fr);align-items:center;gap:clamp(16px,3.5vw,56px);padding:clamp(36px,4vw,62px) clamp(24px,4vw,56px) clamp(28px,3vw,44px);border-radius:15px;border:1px solid #6eae9290;background:radial-gradient(ellipse at 82% 24%,#71cbbb26,transparent 42%),radial-gradient(ellipse at 70% 100%,#22524b 0,transparent 58%),linear-gradient(110deg,#102824 0%,#0d2526 50%,#142d3c 100%);box-shadow:0 24px 56px #0004,inset 0 0 50px #d0fff00a}
+.holiday.christmas:before{background:radial-gradient(circle at 81% 23%,#d0fbff33 0%,#b5dfec12 14%,transparent 41%),radial-gradient(circle at 23% 15%,#fff2cb8b 0 1px,transparent 2px),radial-gradient(circle at 80% 63%,#a5d5ff77 0 1px,transparent 2px);background-size:auto,71px 89px,103px 116px;opacity:.85}
+.holiday.christmas:after{content:"";position:absolute;inset:auto 0 0;height:60%;z-index:-1;pointer-events:none;opacity:.6;background:linear-gradient(155deg,transparent 29%,#4b847e22 30%,#356d6330 51%,transparent 52%),linear-gradient(22deg,#14332e 0 22%,transparent 22% 53%,#0d2425 54%);mask-image:linear-gradient(transparent,#000)}
+.holiday-lights.neon-strand{inset:1px 8px auto;border:0;height:19px;display:block;overflow:visible}
+.holiday-lights.neon-strand i{width:7px;height:11px}
+.holiday.christmas .holiday-copy{z-index:2}
+.holiday.christmas .holiday-count{display:inline-flex;width:max-content;max-width:100%;padding:6px 11px;margin:0 0 12px;border:1px solid #e7d3a343;border-radius:99px;letter-spacing:.13em;font-size:10px;background:#060c132d;color:#ffe2a8}
+.holiday.christmas h2{font-family:Georgia,'Times New Roman',serif;font-size:clamp(44px,5.1vw,76px);font-weight:500;line-height:.96;letter-spacing:-.065em;color:#fff7e7;text-shadow:0 3px 30px #f8cf6e24;margin-bottom:14px;text-wrap:balance}
+.holiday.christmas .holiday-description{font-size:clamp(14px,1.15vw,17px);line-height:1.5;color:#d8e8e4;max-width:39ch}
+.holiday.christmas .holiday-collection-button{margin-top:24px;min-height:54px;padding:11px 16px;border-radius:10px;background:linear-gradient(125deg,#ffe5af,#f9c76e);color:#14251f;border:1px solid #fff1be;box-shadow:0 6px 28px #f6ce8136;transition:background .24s,box-shadow .24s,transform .24s;min-width:0}
+.holiday.christmas .holiday-collection-copy strong{display:block;font-weight:800;font-size:15px}
+.holiday.christmas .holiday-collection-copy small{font-size:11px}
+.holiday.christmas .holiday-collection-button:is(:hover,:focus-visible){background:#fff1cc;box-shadow:0 8px 30px #ffe1a15c;transform:translateY(-2px)}
+.holiday.christmas .holiday-previews{display:flex;align-items:center;justify-content:center;gap:0;padding:26px 18px 30px;overflow:visible;min-width:0;flex:initial}
+.holiday.christmas .holiday-preview{--tilt:0deg;--lift:0px;flex:0 0 21%;min-width:0;width:auto;max-width:176px;margin-left:-.8%;transform:translateY(var(--lift)) rotate(var(--tilt));border:1px solid #d7f9e958;border-radius:8px;box-shadow:0 12px 28px #0009,0 0 24px #94ebd916;transition:transform .32s cubic-bezier(.18,.85,.2,1),box-shadow .3s,border-color .3s;overflow:hidden}
+.holiday.christmas .holiday-preview:first-child{--tilt:-8deg;--lift:9px;margin-left:0}
+.holiday.christmas .holiday-preview:nth-child(2){--tilt:-4deg;--lift:-6px}
+.holiday.christmas .holiday-preview:nth-child(3){--lift:-10px;z-index:1}
+.holiday.christmas .holiday-preview:nth-child(4){--tilt:4deg;--lift:-3px}
+.holiday.christmas .holiday-preview:nth-child(5){--tilt:8deg;--lift:9px}
+.holiday.christmas .holiday-preview img{aspect-ratio:2/3;width:100%;object-fit:cover;object-position:center;transition:transform .38s cubic-bezier(.18,.85,.2,1),filter .3s}
+.holiday.christmas .holiday-preview-title{display:grid;gap:2px;padding:30px 8px 9px;background:linear-gradient(transparent,#07121be8 65%);opacity:1;transform:translateY(10px);font:600 12px/1.25 DM,sans-serif;text-align:left;text-wrap:balance}
+.holiday-preview-title strong{font-size:12px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.holiday-preview-title small{font-size:10px;color:#d9ebeb;opacity:0;transition:opacity .2s}
+.holiday.christmas .holiday-preview:is(:hover,:focus-visible){z-index:5;transform:translateY(-17px) rotate(0deg) scale(1.09);border-color:#fff5c9;box-shadow:0 18px 38px #000b,0 0 0 2px #ffe3a0,0 0 26px #ffe4aa55}
+.holiday.christmas .holiday-preview:is(:hover,:focus-visible) img{transform:scale(1.085);filter:saturate(1.13) contrast(1.04)}
+.holiday.christmas .holiday-preview:is(:hover,:focus-visible) .holiday-preview-title{transform:none}
+.holiday.christmas .holiday-preview:is(:hover,:focus-visible) .holiday-preview-title small{opacity:1}
+@media(max-width:900px){.holiday.christmas{grid-template-columns:minmax(200px,.9fr) minmax(0,1.4fr);gap:16px;padding-inline:26px}.holiday.christmas .holiday-previews{padding-inline:8px}}
+@media(max-width:760px){.holiday.christmas{min-height:0;grid-template-columns:1fr;gap:10px;padding:32px 20px 15px}.holiday.christmas h2{font-size:46px}.holiday.christmas .holiday-description{font-size:14px}.holiday.christmas .holiday-collection-button{margin-top:16px}.holiday.christmas .holiday-previews{justify-content:flex-start;padding:18px 6px 20px;gap:9px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity}.holiday.christmas .holiday-preview{--tilt:0deg!important;--lift:0px!important;flex:0 0 34%;margin:0;max-width:none}.holiday.christmas .holiday-preview-title{font-size:11px;transform:none}.holiday-preview-title small{opacity:1}.holiday-lights.neon-strand i:nth-child(even){display:none}}
+/* Stronger, contained card feedback. No horizontal rail movement or clipping. */
+.media-tile .poster-box,.media-tile .resume-image,.stream-card-art{transition:box-shadow .26s,transform .3s cubic-bezier(.18,.85,.2,1)}
+.media-tile .tile-title,.stream-card-meta strong{transition:color .2s,transform .23s}
+.poster-rail,.resume-rail{padding-block:10px 8px;margin-block:-10px -8px}
+.media-tile :is(.poster-box,.resume-image):after,.stream-card-art:after{content:"";position:absolute;inset:0;border:1px solid transparent;border-radius:inherit;pointer-events:none;transition:border-color .22s;z-index:3}
+@media(hover:hover) and (pointer:fine){.media-tile:enabled:hover :is(.poster-box,.resume-image),.stream-card:enabled:hover .stream-card-art{transform:translateY(-5px);box-shadow:0 0 0 2px #f6ed7bd1,0 10px 24px #000b,0 0 19px #f6ed7b2c}.media-tile:enabled:hover :is(.poster-box,.resume-image) img{transform:scale(1.13);filter:saturate(1.08)}.media-tile:enabled:hover .tile-title,.stream-card:enabled:hover .stream-card-meta strong{color:#fff2a3;transform:translateX(3px)}}
+.media-tile:focus-visible :is(.poster-box,.resume-image),.stream-card:focus-visible .stream-card-art{box-shadow:0 0 0 2px var(--key)}
+/* Reusable avatar surface; photo stays circular, vectors remain outside it. */
+.cosmetic-avatar{position:relative;isolation:isolate;overflow:visible!important}
+.cosmetic-avatar .avatar-photo{position:absolute!important;inset:0;width:100%!important;height:100%!important;object-fit:cover;border-radius:50%;z-index:0}
+.cosmetic-avatar[data-frame]:not([data-frame=none]):before{content:"";position:absolute;inset:-5%;border-radius:50%;background:var(--frame);z-index:1;pointer-events:none;mask-image:radial-gradient(circle,transparent 0 58%,#000 62% 73%,transparent 74%);filter:drop-shadow(0 0 3px var(--frame-glow))}
+.cosmetic-avatar[data-frame=gold]{--frame:conic-gradient(#fff9bf,#b98129,#ffeda1,#a55d20,#fff9bf);--frame-glow:#e9b84e}
+.cosmetic-avatar[data-frame=pine]{--frame:conic-gradient(#a3eed3,#236c60,#dcf8c8,#0d5949,#a3eed3);--frame-glow:#17b19a}
+.cosmetic-avatar[data-frame=ice]{--frame:conic-gradient(#e9ffff,#61a7f0,#c2f5ff,#4275b8,#e9ffff);--frame-glow:#83d7ff}
+.cosmetic-avatar[data-frame=aurora]{--frame:conic-gradient(#7efbe4,#758af8,#ee95fd,#a4f5c6,#7efbe4);--frame-glow:#91e4ff}
+.cosmetic-avatar[data-frame=ember]{--frame:conic-gradient(#ffe2a0,#d95938,#ffc25f,#a54a35,#ffe2a0);--frame-glow:#f69c3c}
+.cosmetic-avatar[data-frame=berry]{--frame:conic-gradient(#f8b2d4,#a94374,#e9a8f7,#611e53,#f8b2d4);--frame-glow:#ed88bc}
+.cosmetic-avatar[data-decoration]:not([data-decoration=none]):after{content:"";position:absolute;inset:-23%;z-index:2;background-image:url(/brand/holiday-cosmetics.svg?v=2);background-size:600% 400%;background-position:var(--cosmetic-x) var(--cosmetic-y);background-repeat:no-repeat;pointer-events:none;filter:drop-shadow(0 1px 1px #0009)}
+#account-name .cosmetic-avatar{width:32px;font-size:14px}
+.profile-heading .cosmetic-avatar.avatar{border:0;border-radius:50%;box-shadow:0 0 0 4px var(--ink);margin:0;flex:none}
+.profile-heading[data-profile-effect]:not([data-profile-effect=none]){position:relative;isolation:isolate;padding:clamp(14px,2vw,24px);border:1px solid #8fb7af3d;border-radius:14px}
+[data-profile-effect=frost]{--atmosphere:radial-gradient(ellipse at 20% 0,#8bdcff46,transparent 65%),radial-gradient(circle,#eefbffb5 0 1px,transparent 2px);--atmosphere-size:auto,43px 53px}
+[data-profile-effect=aurora]{--atmosphere:radial-gradient(ellipse at 0% 0,#7bdebc57,transparent 55%),radial-gradient(ellipse at 80% 80%,#aa81ef4a,transparent 70%);--atmosphere-size:auto}
+[data-profile-effect=ember]{--atmosphere:radial-gradient(ellipse at 20% 100%,#ee8a4057,transparent 65%),radial-gradient(circle,#ffc786aa 0 1px,transparent 2px);--atmosphere-size:auto,69px 59px}
+[data-profile-effect=lights]{--atmosphere:radial-gradient(ellipse at 0 0,#ff68864b,transparent 34%),radial-gradient(ellipse at 50% 0,#f7dc754d,transparent 40%),radial-gradient(ellipse at 100% 0,#6ce3eb56,transparent 44%);--atmosphere-size:auto}
+:is(.profile-heading,.cosmetic-preview)[data-profile-effect]:not([data-profile-effect=none]){background-image:var(--atmosphere);background-size:var(--atmosphere-size)}
+.cosmetics-open{color:#ffe3a0;border:1px solid #e3c87c55;background:#24413a}
+.cosmetics-open:hover{background:#365e50!important}
+#cosmetics-dialog{width:min(1050px,95vw);max-height:92dvh;padding:0;overflow:auto;border:1px solid #a5dfd33b;border-radius:16px;background:#101b23;color:#f1f5f2}
+#cosmetics-form{gap:0;display:flex;flex-direction:column}
+.cosmetics-head{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:24px 29px;background:radial-gradient(ellipse at 75% 100%,#27776d70,transparent 70%),radial-gradient(ellipse at 12% 0,#5380a255,transparent 55%),linear-gradient(115deg,#203445,#142d39);border-bottom:1px solid #b0e9e135}
+.cosmetics-head h2{font-family:Georgia,'Times New Roman',serif;font-size:clamp(28px,3vw,47px);font-weight:500;letter-spacing:-.045em;color:#fff5d8;margin:6px 0}
+.cosmetics-head p{color:#d4e9ec}
+.cosmetics-head .cosmetics-kicker{font-size:10px;letter-spacing:.18em;font-weight:800;color:#ffdca0}
+.cosmetics-head>button{width:36px;min-width:36px;padding:0;font-size:25px;background:#ffffff15;color:#fff}
+.cosmetic-workspace{display:grid;grid-template-columns:230px minmax(0,1fr);gap:18px;padding:18px 24px;align-items:start}
+.cosmetic-side{position:sticky;top:8px;display:grid;gap:10px;padding:15px;border:1px solid #ffffff16;border-radius:13px;background:#17252d}
+.cosmetic-preview{min-height:160px;display:grid;place-items:center;border-radius:8px;background-color:#111b25;background-image:radial-gradient(ellipse,#446a7c49,transparent 65%);overflow:hidden}
+.cosmetic-preview .cosmetic-avatar{width:95px;font-size:35px;background:linear-gradient(140deg,#537b88,#344251)}
+.cosmetic-current{font-size:16px;font-weight:700;color:#ffdda1;text-align:center}
+.cosmetic-toggle{padding:9px 0;border-block:1px solid #ffffff17;line-height:1.2}
+.cosmetic-side label:not(.check){font-size:12px;color:#d8e6e4;font-weight:700}
+.cosmetic-side select{font-size:14px;min-height:36px}
+.cosmetic-side .quiet{font-size:11px;line-height:1.4}
+#cosmetic-filters{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.cosmetic-filter{min-height:36px;font-size:12px;padding:6px 11px;border-radius:999px;background:#23343d}
+.cosmetic-filter[aria-pressed=true]{background:#ffdda0;color:#132a29}
+.cosmetic-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-height:53dvh;overflow:auto;padding:5px 5px 8px;scrollbar-width:thin}
+.cosmetic-choice{position:relative;display:flex;align-items:center;flex-direction:column;justify-content:flex-start;gap:4px;padding:16px 7px 10px;min-height:147px;min-width:0;border:1px solid #b6e3e21a;border-radius:10px;background:radial-gradient(ellipse at 50% 32%,#37556766,transparent 68%),linear-gradient(155deg,#243744,#172530);color:#f5eeee;text-align:center;transition:transform .22s,box-shadow .22s,background .22s}
+.cosmetic-choice .cosmetic-avatar{width:65px;font-size:23px;background:linear-gradient(145deg,#557a8b,#3a475b);margin:5px 0 8px}
+.cosmetic-choice strong{font-size:12px;line-height:1.25}
+.cosmetic-choice small{font-size:10px;color:#bccfd3;line-height:1.2;font-weight:500}
+.cosmetic-choice[aria-pressed=true]{background:radial-gradient(ellipse at 50% 35%,#526c8155,transparent 70%),#293d46;color:#fff2d9;border-color:#ffe0a8;box-shadow:inset 0 0 0 1px #ffe0a84f}
+.cosmetic-choice[aria-pressed=true]:after{content:"✓";position:absolute;top:6px;right:7px;display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#ffe1a2;color:#13352d;font-size:12px}
+.cosmetic-choice:is(:hover,:focus-visible){background:#385361!important;box-shadow:0 0 0 1px #cdf2ef92;transform:translateY(-2px)}
+.cosmetic-footer{display:flex;gap:10px;align-items:center;margin:0;padding:13px 24px;border-top:1px solid #a6dcdb26;background:#16252d;position:sticky;bottom:0;z-index:5;flex-wrap:wrap}
+.cosmetic-footer p{margin-right:auto;color:#e3eae7;font-size:13px}
+.cosmetic-footer .primary{background:#ffe0a8;color:#192b29}
+@media(max-width:780px){.cosmetic-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.cosmetic-workspace{grid-template-columns:190px minmax(0,1fr);gap:12px;padding:12px}.cosmetic-side{padding:10px}}
+@media(max-width:540px){#cosmetics-dialog{width:96vw;max-height:95dvh}.cosmetics-head{padding:16px}.cosmetic-workspace{display:flex;flex-direction:column;padding:11px;gap:12px}.cosmetic-side{position:relative;top:auto;width:100%;grid-template-columns:1fr 1fr;gap:8px}.cosmetic-preview{grid-row:span 3;min-height:120px;align-self:stretch}.cosmetic-preview .cosmetic-avatar{width:72px}.cosmetic-current{align-self:center;font-size:13px}.cosmetic-side .check{padding:3px;font-size:12px;border:0}.cosmetic-side select{min-height:40px}.cosmetic-side .quiet{grid-column:1/-1}.cosmetic-collection{width:100%}.cosmetic-grid{max-height:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.cosmetic-choice{min-height:131px;padding:12px 4px 8px}.cosmetic-choice .cosmetic-avatar{width:52px}.cosmetic-choice small{font-size:9px}.cosmetic-footer{padding:10px 14px}.cosmetic-footer p{flex:1 0 100%;margin:0}.cosmetic-footer p:empty{display:none}.cosmetic-filter{min-height:40px}}
+@media(prefers-reduced-motion:reduce){.neon-strand i{animation:none!important}.holiday.christmas .holiday-preview{--tilt:0deg!important;--lift:0px!important;transform:none!important}.holiday.christmas .holiday-preview img,.holiday.christmas .holiday-collection-button,.cosmetic-choice,.media-tile :is(.poster-box,.resume-image),.media-tile .tile-title,.media-tile img,.stream-card-art,.stream-card-meta strong{transform:none!important}.holiday.christmas .holiday-preview-title{transform:none}}
+/* Compact, explicit picker layout at phone widths. */
+@media(max-width:540px){
+  .cosmetic-preview{grid-column:1;grid-row:1/span 2;min-height:96px}
+  .cosmetic-current{grid-column:2;grid-row:1}
+  .cosmetic-side .cosmetic-toggle{grid-column:2;grid-row:2}
+  .cosmetic-side label[for=cosmetic-frame]{grid-column:1;grid-row:3;align-self:center}
+  #cosmetic-frame{grid-column:2;grid-row:3}
+  .cosmetic-side label[for=cosmetic-effect]{grid-column:1;grid-row:4;align-self:center}
+  #cosmetic-effect{grid-column:2;grid-row:4}
+  .cosmetic-footer>button{flex:1 1 0;min-width:0}
+}

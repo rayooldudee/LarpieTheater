@@ -1,3 +1,4 @@
+import { getCosmetics } from './cosmetics.mjs';
 import { matchesExpectedUser, accountChanged as accountChangedMessage } from './session-guard.mjs';
 import { profileSchema, profiles } from './profile.mjs';
 import { friendsSchema, friends } from './friends.mjs';
@@ -187,6 +188,7 @@ export class Accounts {
           while (this.sql.exec('SELECT 1 FROM users WHERE name = ?', name).toArray().length);
           this.sql.exec('INSERT INTO users VALUES (?, ?, ?)', name, randomHex(16), 'oauth-only');
           this.sql.exec("INSERT INTO profiles (name, display, bio, public, subtitles, changed) VALUES (?, '', '', 0, '', ?)", name, now);
+          getCosmetics(this.sql, name);
         }
         this.sql.exec('INSERT OR IGNORE INTO oauth_identities VALUES (?, ?, ?)', provider, subject, name);
         if (email && !matched) this.sql.exec('INSERT OR IGNORE INTO oauth_emails VALUES (?, ?)', email, name);
@@ -292,6 +294,7 @@ export class Accounts {
       this.storage.transactionSync(() => {
         this.sql.exec('INSERT INTO users VALUES (?, ?, ?)', name, salt, hash);
         this.sql.exec("INSERT INTO profiles (name, display, bio, public, subtitles, changed) VALUES (?, '', '', 0, '', ?)", name, now);
+          getCosmetics(this.sql, name);
       });
     } else {
       if (!await checkPassword(password, user)) {

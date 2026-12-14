@@ -1,19 +1,22 @@
+import { paintCosmetics } from './holiday-cosmetics.js?v=holiday2';
 const get = id => document.getElementById(id);
 
-export function avatar(name, photo = '') {
+export function avatar(name, photo = '', cosmetics = null) {
   const node = document.createElement('span');
   node.className = 'person-avatar';
   node.dataset.user = name;
   node.setAttribute('aria-hidden', 'true');
-  paintAvatar(node, photo);
+  paintAvatar(node, photo, cosmetics);
   return node;
 }
 
-export function paintAvatar(node, photo) {
+export function paintAvatar(node, photo, cosmetics = null) {
+  paintCosmetics(node, cosmetics);
   if (typeof photo === 'string' && /^\/api\/profile\/[a-z0-9_]{3,24}\/avatar(?:\?v=\d+)?$/.test(photo)) {
-    if (node.querySelector('img')?.getAttribute('src') === photo) return;
+    if (node.querySelector('img.avatar-photo')?.getAttribute('src') === photo) return;
     const image = document.createElement('img');
     image.alt = '';
+    image.className = 'avatar-photo';
     image.draggable = false;
     image.onload = () => node.classList.add('has-picture');
     image.onerror = () => { image.remove(); node.classList.remove('has-picture'); };
@@ -81,7 +84,7 @@ export function friendsDialog(api, requireAccount, showProfile) {
           dialog.close();
           showProfile(person.name);
         });
-        profile.append(avatar(person.name, person.avatar));
+        profile.append(avatar(person.name, person.avatar, person));
         const text = document.createElement('span');
         text.textContent = person.display;
         const handle = document.createElement('small');

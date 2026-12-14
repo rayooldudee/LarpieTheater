@@ -15,7 +15,8 @@
 <link rel="stylesheet" href="/ui/detail.css">
 <link rel="stylesheet" href="/ui/player.css">
 <link rel="stylesheet" href="/ui/party.css">
-<script type="module" src="/app.js?v=53"></script>
+<link rel="stylesheet" href="/ui/holiday.css?v=2">
+<script type="module" src="/app.js?v=holiday2"></script>
 <script type="module" src="/install.js?v=51"></script>
 </head>
 <body>
@@ -28,10 +29,9 @@
 <header class="masthead">
   <div class="mast-inner">
     <a class="brand" href="/" aria-label="Larpie home"><img src="/brand/larpie-white.svg" alt="" width="892" height="356"><svg class="brand-festive" viewBox="0 0 112 48" aria-hidden="true" focusable="false">
-      <path d="M3 11Q3 1 14 2L25 7 15 16Z" fill="#c83b48" stroke="#802b36" stroke-width=".7"/><path d="M1 12Q8 9 16 14L17 17Q8 15 1 16Z" fill="#fff8e9"/><circle cx="25" cy="7" r="3" fill="#fff8e9"/>
-      <path d="M12 16Q28 26 44 17T78 18T105 14" fill="none" stroke="#446958" stroke-width="1.2"/>
-      <g class="brand-bulbs"><circle cx="17" cy="19" r="1.8" fill="#ffd986"/><circle cx="31" cy="22" r="1.8" fill="#f46b70"/><circle cx="46" cy="17" r="1.8" fill="#8fe4bd"/><circle cx="60" cy="15" r="1.8" fill="#ffd986"/><circle cx="74" cy="18" r="1.8" fill="#f46b70"/><circle cx="88" cy="20" r="1.8" fill="#9fcbff"/><circle cx="102" cy="15" r="1.8" fill="#ffd986"/></g>
-      <path d="M101 35q-9-8-11 1q6 6 11 1q7-11 12-5q-1 7-12 5" fill="#55896a"/><circle cx="101" cy="37" r="2" fill="#d94650"/><circle cx="105" cy="39" r="1.8" fill="#d94650"/>
+      <defs><linearGradient id="hat-velvet" x2=".8" y2="1"><stop stop-color="#fc8b94"/><stop offset=".45" stop-color="#cc304d"/><stop offset="1" stop-color="#7f1b3c"/></linearGradient><linearGradient id="hat-fur" x2="0" y2="1"><stop stop-color="#fffdf2"/><stop offset="1" stop-color="#c6d8df"/></linearGradient></defs>
+      <g transform="translate(16 -2) rotate(11 13 8) scale(.75)"><path d="M3 11Q3 1 14 2L25 7 15 16Z" fill="url(#hat-velvet)" stroke="#6c2540" stroke-width=".8"/><path d="M1 12Q8 9 16 14L17 17Q8 15 1 16Z" fill="url(#hat-fur)"/><circle cx="25" cy="7" r="3.5" fill="url(#hat-fur)"/><path d="M6 8Q9 3 13 4" fill="none" stroke="#fca8b7" stroke-width="1"/></g>
+      <path d="M101 35q-9-8-11 1q6 6 11 1q7-11 12-5q-1 7-12 5" fill="#6aba83"/><circle cx="101" cy="37" r="2.3" fill="#eb5271"/><circle cx="105" cy="39" r="1.8" fill="#fe7590"/>
     </svg></a>
     <button id="mobile-search" class="icon-control" type="button" aria-expanded="false" aria-controls="search-form" aria-label="Search titles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button>
     <form id="search-form" role="search">
@@ -57,6 +57,7 @@
           <button id="replay-intro">Replay intro with sound</button>
           <button id="install-app" type="button" hidden>Install Larpie</button>
           <a href="/offline">Offline player</a>
+          <button id="cosmetics-nav" type="button" hidden>Holiday cosmetics</button>
           <button id="account-security" type="button" hidden>Account security</button>
           <button id="sign-out" hidden>Sign out</button>
         </div>
@@ -218,6 +219,16 @@
 <dialog id="media-extra-dialog" class="media-extra-dialog" aria-labelledby="media-extra-title">
   <header class="dialog-heading"><h2 id="media-extra-title"></h2><button type="button" data-close="media-extra-dialog" aria-label="Close details">×</button></header>
   <div id="media-extra-content"></div>
+</dialog>
+<dialog id="cosmetics-dialog" aria-labelledby="cosmetics-title">
+  <form id="cosmetics-form">
+    <header class="cosmetics-head"><div><p class="cosmetics-kicker">LARPIE · WINTER COLLECTION</p><h2 id="cosmetics-title">Dress for the season.</h2><p>24 original decorations. Every look is free.</p></div><button type="button" data-close="cosmetics-dialog" aria-label="Close cosmetics picker">×</button></header>
+    <div class="cosmetic-workspace">
+      <aside class="cosmetic-side"><div id="cosmetic-preview" class="cosmetic-preview"></div><p id="cosmetic-current" class="cosmetic-current"></p><label class="check cosmetic-toggle"><input id="cosmetics-enabled" type="checkbox"> Enable holiday cosmetics</label><label for="cosmetic-frame">Avatar frame</label><select id="cosmetic-frame"></select><label for="cosmetic-effect">Profile atmosphere</label><select id="cosmetic-effect"></select><p class="quiet">Your avatar look is visible to signed-in people in parties and social views. Private profile content and images stay private.</p></aside>
+      <section class="cosmetic-collection" aria-label="Free seasonal avatar decorations"><nav id="cosmetic-filters" aria-label="Decoration categories"></nav><div id="cosmetic-grid" class="cosmetic-grid"></div></section>
+    </div>
+    <footer class="cosmetic-footer"><p id="cosmetics-status" role="status"></p><button type="button" data-close="cosmetics-dialog">Cancel</button><button id="cosmetics-save" class="primary" type="submit">Save look</button></footer>
+  </form>
 </dialog>
 <dialog id="profile-dialog" aria-labelledby="edit-heading">
   <form id="profile-form">

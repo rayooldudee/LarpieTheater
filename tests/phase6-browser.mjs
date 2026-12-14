@@ -46,7 +46,7 @@ const stats=p=>p.evaluate(async()=>{
 });
 try{
  const a=await client('qa_a_'+tag,{width:1440,height:900}),b=await client('qa_b_'+tag,{width:390,height:844});
- await a.locator('#party-nav').click();await a.locator('#create-room').click();await a.locator('#party-workspace').waitFor({state:'visible'});
+ await a.locator('#party-nav').click();await a.locator('#create-room').click();if(await a.locator('#create-party-dialog').isVisible())await a.locator('#create-party-form .primary').click();await a.locator('#party-workspace').waitFor({state:'visible'});
  await a.waitForFunction(()=>/^#room=/.test(location.hash));
  // Same-document navigation from the existing home page must join as well.
  const invite=a.url();await b.goto(invite,{waitUntil:'domcontentloaded'});await b.locator('#party-workspace').waitFor({state:'visible'});

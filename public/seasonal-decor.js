@@ -1,6 +1,22 @@
+const colors=['#ff617a','#ffd76c','#65f0c6','#66c8ff','#ed9aff','#fff2cb'];
+export function makeLightString(className,count=32,lower=false){
+ const strand=document.createElement('div');strand.className='neon-strand '+className;strand.setAttribute('aria-hidden','true');
+ const ns='http://www.w3.org/2000/svg',wire=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+ wire.setAttribute('viewBox','0 0 1000 14');wire.setAttribute('preserveAspectRatio','none');
+ const sag=x=>1.7+(lower?2.1:3.4)*(1-Math.cos(x*Math.PI*2*(lower?4:5)))/2;
+ const points=Array.from({length:101},(_,i)=>[i*10,sag(i/100)]);
+ path.setAttribute('d',points.map(([x,y],i)=>(i?'L':'M')+x+' '+y.toFixed(2)).join(' '));wire.append(path);strand.append(wire);
+ for(let i=0;i<count;i++){
+  const x=(i+.5)/count;
+  const bulb=document.createElement('i');bulb.style.setProperty('--bulb',colors[(i+(lower?2:0)+(i%7===0?1:0))%colors.length]);bulb.style.setProperty('--phase',String((i*7)%17));bulb.style.left=x*100+'%';bulb.style.top=sag(x)+'px';bulb.style.setProperty('--bulb-tilt',((i%3-1)*(lower?15:9))+'deg');strand.append(bulb)
+ }
+ return strand;
+}
 export function initSeasonalDecor(){
  const canvas=document.getElementById('seasonal-snow'),toggle=document.getElementById('snow-toggle');
  if(!canvas||!toggle||document.body.dataset.season!=='christmas')return;
+ const mast=document.querySelector('.masthead');
+ if(mast&&!mast.querySelector('.navbar-lights-top'))mast.append(makeLightString('navbar-lights-top',38),makeLightString('navbar-lights-bottom',33,true));
  const ctx=canvas.getContext('2d');if(!ctx)return;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let enabled=true;
@@ -12,7 +28,7 @@ export function initSeasonalDecor(){
   const dpr=Math.min(devicePixelRatio||1,1.5);
   canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  particles=Array.from({length:Math.max(20,Math.min(95,Math.round(width*height/18000)))},()=>({x:random(0,width),y:random(0,height),r:random(.65,2.4),speed:random(14,39),phase:random(0,Math.PI*2),alpha:random(.25,.72)}));
+  particles=Array.from({length:Math.max(18,Math.min(68,Math.round(width*height/23500)))},()=>({x:random(0,width),y:random(0,height),r:random(.65,2.1),speed:random(12,36),phase:random(0,Math.PI*2),alpha:random(.25,.72)}));
  }
  function allowed(){
   const watch=document.getElementById('watch-page');
@@ -21,6 +37,7 @@ export function initSeasonalDecor(){
  function draw(time){
   raf=0;
   if(!allowed()){sync();return}
+  if(last&&time-last<30){raf=requestAnimationFrame(draw);return}
   const dt=last?Math.min(.05,(time-last)/1000):.016;last=time;
   wind+=(target-wind)*Math.min(1,dt*2.5);
   ctx.clearRect(0,0,width,height);
@@ -28,7 +45,8 @@ export function initSeasonalDecor(){
    p.phase+=dt*.7;p.y+=p.speed*dt;p.x+=(Math.sin(p.phase)*8+wind*(.45+p.r*.25))*dt;
    if(p.y>height+5){p.y=-5;p.x=random(0,width)}
    if(p.x<-5)p.x=width+5;if(p.x>width+5)p.x=-5;
-   ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle='rgba(248,252,255,'+p.alpha+')';ctx.fill();
+   ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle='rgba(218,241,255,'+p.alpha+')';ctx.fill();
+   if(p.r>1.9){ctx.beginPath();ctx.arc(p.x,p.y,p.r*1.8,0,Math.PI*2);ctx.fillStyle='rgba(190,224,255,.07)';ctx.fill()}
   }
   raf=requestAnimationFrame(draw);
  }

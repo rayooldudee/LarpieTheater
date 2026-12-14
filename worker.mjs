@@ -272,7 +272,7 @@ export default {
       if (request.method !== 'POST') return json({}, 405);
       if (!await allowed(env.CATALOG_LIMIT)) return rateError();
       const action = url.pathname.slice('/api/profile-actions/'.length);
-      if (!['settings', 'follow', 'entry'].includes(action)) return json({}, 404);
+      if (!['settings', 'follow', 'entry', 'cosmetics'].includes(action)) return json({}, 404);
       const reader = request.body?.getReader();
       if (!reader) return json({ error: 'Missing profile data.' }, 400);
       const chunks = [];

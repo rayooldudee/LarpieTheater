@@ -1,3 +1,4 @@
+import { cosmeticsSchema, visibleCosmetics, updateCosmetics } from './cosmetics.mjs';
 const kinds = ['actor', 'director', 'collection', 'genre'];
 const states = ['watching', 'want', 'watched'];
 const namePattern = /^[a-z0-9_]{3,24}$/;
@@ -11,6 +12,7 @@ const image = value => assetPattern.test(value || '') ? value : null;
 const number = value => typeof value === 'number' && Number.isFinite(value) ? value : 0;
 
 export const profileSchema = `
+  ${cosmeticsSchema}
   CREATE TABLE IF NOT EXISTS profiles (
     name TEXT PRIMARY KEY,
     display TEXT NOT NULL,
@@ -107,7 +109,7 @@ function view(sql, name, viewer, asset) {
   }
   const assetUrl = key => row[key] ? '/api/profile/' + name + '/' + key + '?v=' + row.changed : null;
   return json({
-    profile: { name, display: row.display || name, bio: row.bio, public: Boolean(row.public), avatar: assetUrl('avatar'), banner: assetUrl('banner'), ...(isOwner ? { subtitles: row.subtitles } : {}) },
+    profile: { name, display: row.display || name, bio: row.bio, public: Boolean(row.public), avatar: assetUrl('avatar'), banner: assetUrl('banner'), ...visibleCosmetics(sql,name,viewer), ...(isOwner ? { subtitles: row.subtitles } : {}) },
     entries: getLists(sql, name, isOwner),
     follows: isOwner ? sql.exec('SELECT kind, id, label FROM larp_follow WHERE name = ? ORDER BY changed DESC', name).toArray() : []
   });
@@ -124,7 +126,9 @@ export async function profiles(sql, request, viewer) {
   try { data = await request.json(); } catch { return error('Invalid request.'); }
   if (!data || typeof data !== 'object') return error('Invalid request.');
   const now = Date.now();
-  if (action === 'settings') {
+  if (action === 'cosmetics') {
+    if (!updateCosmetics(sql, viewer, data)) return error('Choose a decoration, frame and effect from the free collection.');
+  } else if (action === 'settings') {
     const row = getProfile(sql, viewer);
     let avatar, banner;
     try {

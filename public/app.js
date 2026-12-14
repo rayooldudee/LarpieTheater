@@ -1,10 +1,10 @@
 import { initIntro } from './intro.js';
-import { initSeasonalDecor } from './seasonal-decor.js';
+import { initSeasonalDecor } from './seasonal-decor.js?v=holiday2';
 import { filterParties } from './ui/party-search.js';
 import { icon } from './icons.js';
-import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
+import { avatar, paintAvatar, friendsDialog } from './social-ui.js?v=holiday2';
 import { Voice } from './voice.js?v=51';
-import { theater } from './theater.js?v=53';
+import { theater } from './theater.js?v=holiday2';
 import { openFilmCredit, playbackSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=51';
 import { mountNativeControls } from './player-controls.js?v=51';
 import { initAccountSecurity } from './account-security.js?v=51';
@@ -31,6 +31,9 @@ let afterAuth;
 let roomId;
 let roomMinimized = false;
 const roomPeople = new Map();
+const roomPeopleFetched = new Map();
+let identityRevision=0;
+document.addEventListener('larpie:identity',event=>{const person=event.detail;if(person?.name===user&&roomId){identityRevision++;roomPeople.set(person.name,person);roomPeopleFetched.set(person.name,Date.now());paintRoomPeople()}});
 let roomInvite;
 const invitePattern = /^[a-f0-9]{32}\.[a-f0-9]{32}$/;
 let socket;
@@ -207,7 +210,7 @@ function updateAccount(name) {
   if (user && name !== user) {
     if (roomId) leaveRoom();
     dismissWatchPage();
-    for (const id of ['profile-dialog','friends-dialog','title-dialog','party-lobby','create-party-dialog','join-dialog']) if (get(id)?.open) get(id).close();
+    for (const id of ['profile-dialog','cosmetics-dialog','friends-dialog','title-dialog','party-lobby','create-party-dialog','join-dialog']) if (get(id)?.open) get(id).close();
   }
   user = name;
   get('account-name').title = name ? 'Profile · ' + name : 'Your profile';
@@ -838,20 +841,21 @@ function roomIdentityNodes() {
 function paintRoomPeople() {
   for (const node of roomIdentityNodes()) {
     const person = roomPeople.get(node.dataset.user);
-    if (node.classList.contains('person-avatar')) paintAvatar(node, person?.avatar);
+    if (node.classList.contains('person-avatar')) paintAvatar(node, person?.avatar, person);
     else node.textContent = person?.display || node.dataset.user;
   }
 }
 function loadRoomPeople() {
   const room = roomId;
   const names = [...new Set(roomIdentityNodes().map(node => node.dataset.user))]
-    .filter(name => /^[a-z0-9_]{3,24}$/.test(name) && !roomPeople.has(name));
+    .filter(name => /^[a-z0-9_]{3,24}$/.test(name) && (!roomPeopleFetched.has(name)||Date.now()-roomPeopleFetched.get(name)>45000));
   for (let i = 0; i < names.length; i += 20) {
     const batch = names.slice(i, i + 20);
-    for (const name of batch) roomPeople.set(name, null);
+    const revision=identityRevision;
+    for (const name of batch) roomPeopleFetched.set(name,Date.now());
     api('/api/people?' + new URLSearchParams({ names: batch.join(',') })).then(data => {
       if (roomId !== room) return;
-      for (const person of data.people) roomPeople.set(person.name, person);
+      for (const person of data.people) if(person.name!==user||revision===identityRevision) roomPeople.set(person.name, person);
       paintRoomPeople();
     }).catch(() => {});
   }
@@ -880,7 +884,7 @@ function appendMessage(message) {
   text.textContent = message.text;
   body.append(meta, text);
   if (line.dataset.messageId) body.append(reactionControls(message.id, message.reactions || []));
-  line.append(avatar(message.name, roomPeople.get(message.name)?.avatar), body);
+  line.append(avatar(message.name, roomPeople.get(message.name)?.avatar, roomPeople.get(message.name)), body);
   const log = get('messages');
   const prev = log.lastElementChild;
   line.dataset.author = message.name;
@@ -1062,7 +1066,7 @@ function receive(event) {
       voiceBadge.setAttribute('aria-label', status);
       if (member.voice) voiceBadge.append(icon(member.deaf ? 'deaf' : member.muted ? 'mute' : 'mic'));
       if (member.deaf) voiceBadge.append(icon('mute'));
-      line.append(avatar(member.name, roomPeople.get(member.name)?.avatar), identity, voiceBadge);
+      line.append(avatar(member.name, roomPeople.get(member.name)?.avatar, roomPeople.get(member.name)), identity, voiceBadge);
       if (member.id !== ownId) {
         const menu = document.createElement('details');
         menu.className = 'member-menu';
@@ -1111,7 +1115,7 @@ function receive(event) {
       label.textContent = member.id === hostId ? 'Playback host' : member.voice ? (member.muted ? 'Muted' : 'In voice') : 'Voice off';
       const activity = document.createElement('small'); activity.className = 'speaking-state';
       activity.textContent = speaking.has(member.id) ? 'Speaking' : '';
-      tile.append(avatar(member.name, roomPeople.get(member.name)?.avatar), personName(member.name), label, activity);
+      tile.append(avatar(member.name, roomPeople.get(member.name)?.avatar, roomPeople.get(member.name)), personName(member.name), label, activity);
       const row = memberRows.get(member.id);
       const menu = row.querySelector('details');
       if (menu) workspace.memberMenu(row, tile, menu);
@@ -1266,7 +1270,7 @@ function leaveRoom() {
   }
   roomMinimized = false;
   roomEpisodeHost = false;
-  roomPeople.clear();
+  roomPeople.clear(); roomPeopleFetched.clear();
   get('party-nav').classList.remove('party-active');
   get('party-members').hidden = true;
   get('minimize-room').hidden = true;
@@ -1649,3 +1653,5 @@ window.addEventListener('hashchange', () => {
 });
 if (initialRoute && !invitePattern.test(inviteCode)) openWatchRoute(initialRoute);
 
+
+setInterval(()=>{if(roomId&&!document.hidden)loadRoomPeople()},45000);
