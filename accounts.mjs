@@ -1,4 +1,6 @@
 import { getCosmetics } from './cosmetics.mjs';
+import {sourceSchema,sourceAction,visibleSources} from './source-store.mjs';
+import {sourceOwner} from './public/source-registry.js';
 import { matchesExpectedUser, accountChanged as accountChangedMessage } from './session-guard.mjs';
 import { profileSchema, profiles } from './profile.mjs';
 import { friendsSchema, friends } from './friends.mjs';
@@ -59,6 +61,7 @@ export class Accounts {
       CREATE TABLE IF NOT EXISTS party_directory (room TEXT PRIMARY KEY, created INTEGER NOT NULL);
     `);
     this.sql.exec(profileSchema);
+    this.sql.exec(sourceSchema);
     this.sql.exec(friendsSchema);
     this.sql.exec(discussionSchema);
     this.sql.exec(`
@@ -149,6 +152,20 @@ export class Accounts {
     const action = new URL(request.url).pathname.slice(1);
     const now = Date.now();
     const token = (request.headers.get('Cookie') || '').match(/(?:^|;\s*)__Host-larpie=([a-f0-9]{64})(?=;|$)/)?.[1];
+
+    if(action==='sources-public')return request.method==='GET'?reply({sources:visibleSources(this.sql)}):reply({},405);
+    if(action==='sources-owner'){
+      const id=token&&await digest(token);
+      const active=id&&this.sql.exec('SELECT name FROM sessions WHERE id=? AND expires>?',id,now).toArray()[0];
+      if(!active)return reply({error:'Sign in first.'},401);
+      if(!matchesExpectedUser(request.headers.get('X-Larpie-Expected-User'),active.name))return accountChanged();
+      if(!sourceOwner(this.env.LARPIE_SOURCE_OWNER,active.name))return reply({error:'Source Manager is restricted to the configured owner.'},403);
+      let input;
+      if(request.method==='POST'){
+        try{input=await request.json()}catch{return reply({error:'Invalid source request.'},400)}
+      }
+      return sourceAction(this.sql,this.env.LARPIE_SOURCE_OWNER,active.name,request.method,input,request.headers.get('X-Larpie-Site-Origin'));
+    }
 
     if (action === 'password') {
       return request.method === 'POST' ? this.changePassword(request, token, now) : reply({}, 405);
@@ -267,7 +284,7 @@ export class Accounts {
       if (!session) return reply({ user: null });
       return action === 'validate'
         ? reply({ user: session.name, id, expires: session.expires })
-        : reply({ user: session.name });
+        : reply({ user: session.name, sourceOwner:sourceOwner(this.env.LARPIE_SOURCE_OWNER,session.name) });
     }
 
     if (action !== 'signup' && action !== 'login') return reply({}, 404);

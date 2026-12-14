@@ -1,7 +1,7 @@
 name: Larpie feature validation
 on:
   push:
-    branches: ['feature/party-directory','feature/cinematic-motion','feature/fresh-spotlight','feature/weekly-spotlight','feature/holiday-party-polish','feature/dunesday-spotlight']
+    branches: ['feature/party-directory','feature/cinematic-motion','feature/fresh-spotlight','feature/weekly-spotlight','feature/holiday-party-polish','feature/dunesday-spotlight','feature/cinema-player']
   pull_request:
     branches: [main]
 permissions:
@@ -57,4 +57,20 @@ jobs:
         with:
           name: holiday-preview
           path: test-holiday/
+          if-no-files-found: ignore
+
+      - name: Cinema player browser checks
+        if: github.ref_name == 'feature/cinema-player'
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          npm install --no-save --no-package-lock wrangler@4.173.1 playwright@1.61.1
+          npx playwright install --with-deps chromium
+          npx wrangler dev --local --config wrangler.staging.toml --ip 127.0.0.1 --port 8787 --persist-to /tmp/larpie-player-state >/tmp/larpie-player-worker.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8787/ >/dev/null && break; sleep 1; done
+          node tests/cinema-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && github.ref_name == 'feature/cinema-player'
+        with:
+          name: cinema-preview
+          path: test-cinema/
           if-no-files-found: ignore

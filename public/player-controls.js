@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 const captionKinds = new Set(['captions', 'subtitles']);
 const languageNames = Intl.DisplayNames && new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
 
@@ -10,7 +11,7 @@ function trackName(track, index, fallback) {
   return track.label || name || language || fallback + ' ' + (index + 1);
 }
 
-export function mountNativeControls(video, screen, dialog, { party, preferredLanguage, report, credit, settings }) {
+export function mountNativeControls(video, screen, dialog, { party, preferredLanguage, report, credit, settings, sourceAction }) {
   const panel = document.createElement('div');
   panel.className = 'player-controls native-player-controls';
   panel.setAttribute('role', 'group');
@@ -20,6 +21,40 @@ export function mountNativeControls(video, screen, dialog, { party, preferredLan
     target?.addEventListener(event, listener, { signal: lifetime.signal });
   };
   const commands = new Map();
+  const overlay=!party?document.createElement('div'):null;
+  let transport,seek,clock,volume,hideTimer;
+  const fmt=seconds=>{const n=Math.max(0,Math.floor(Number(seconds)||0));return (n>=3600?Math.floor(n/3600)+':':'')+String(Math.floor(n/60)%60).padStart(n>=3600?2:1,'0')+':'+String(n%60).padStart(2,'0')};
+  if(overlay){
+    overlay.className='cinema-controls';
+    const top=document.createElement('div');top.className='cinema-top';
+    const title=document.createElement('span');title.textContent=video.getAttribute('aria-label')?.replace(/ video$/,'')||'Larpie';
+    const sources=document.createElement('button');sources.type='button';sources.textContent='Sources';sources.onclick=sourceAction;
+    top.append(title,sources);overlay.append(top);
+    const bottom=document.createElement('div');bottom.className='cinema-bottom';
+    seek=document.createElement('input');seek.type='range';seek.min=0;seek.max=1000;seek.value=0;seek.setAttribute('aria-label','Seek through video');
+    clock=document.createElement('span');clock.className='cinema-clock';
+    transport=document.createElement('div');transport.className='cinema-transport';
+    bottom.append(seek,transport);overlay.append(bottom);
+    screen.append(overlay);screen.classList.add('cinema-screen');video.controls=false;
+    function reveal(){
+      overlay.classList.remove('controls-hidden');clearTimeout(hideTimer);
+      if(!video.paused&&!video.ended)hideTimer=setTimeout(()=>{if(!overlay.contains(document.activeElement))overlay.classList.add('controls-hidden')},3200);
+    }
+    on(screen,'pointermove',reveal);on(screen,'pointerdown',reveal);on(overlay,'focusin',reveal);on(overlay,'focusout',reveal);
+    on(video,'play',reveal);on(video,'pause',reveal);on(video,'ended',reveal);on(video,'error',reveal);
+    on(video,'click',()=>{if(video.controls)return;video.paused?video.play().catch(()=>report('Playback could not start.')):video.pause()});
+    const update=()=>{
+      const duration=video.duration,valid=Number.isFinite(duration)&&duration>0;
+      seek.disabled=!valid;
+      seek.value=valid?Math.round(video.currentTime/duration*1000):0;
+      seek.style.setProperty('--played',Number(seek.value)/10+'%');
+      clock.textContent=fmt(video.currentTime)+' / '+(valid?fmt(duration):'—');
+      seek.setAttribute('aria-valuetext',fmt(video.currentTime)+' of '+(valid?fmt(duration):'unknown duration'));
+    };
+    seek.oninput=()=>{if(Number.isFinite(video.duration))video.currentTime=Number(seek.value)/1000*video.duration};
+    for(const event of ['loadedmetadata','durationchange','timeupdate','seeked','emptied'])on(video,event,update);
+    update();reveal();
+  }
   const shortcutHelp = new Map();
 
   function shortcut(control, keys, display, description) {
@@ -58,6 +93,7 @@ export function mountNativeControls(video, screen, dialog, { party, preferredLan
     shortcut(play, ['Space', 'K'], 'Space / K', 'Play or pause');
     shortcut(back, ['ArrowLeft', 'J'], '← / J', 'Back 10 seconds');
     shortcut(ahead, ['ArrowRight', 'L'], '→ / L', 'Forward 10 seconds');
+    if(transport)transport.append(play,back,ahead);
     const syncTransport = () => {
       syncAction(play, video.paused ? 'Play' : 'Pause', Boolean(video.error));
       back.disabled = ahead.disabled = !Number.isFinite(video.duration) || video.duration <= 0 || Boolean(video.error);
@@ -67,6 +103,13 @@ export function mountNativeControls(video, screen, dialog, { party, preferredLan
   }
 
   const mute = button('Mute', () => { video.muted = !video.muted; }, 'Could not change the volume.');
+  if(transport){
+    transport.append(mute);
+    volume=document.createElement('input');volume.type='range';volume.min=0;volume.max=1;volume.step=.05;volume.value=video.volume;volume.setAttribute('aria-label','Video volume');
+    volume.oninput=()=>{video.volume=Number(volume.value);video.muted=Number(volume.value)===0};
+    on(video,'volumechange',()=>{volume.value=video.muted?0:video.volume});
+    transport.append(volume,clock);
+  }
   shortcut(mute, ['M'], 'M', 'Mute or unmute video');
   const syncMute = () => { mute.textContent = video.muted ? 'Unmute' : 'Mute'; };
   on(video, 'volumechange', syncMute);
@@ -105,6 +148,7 @@ export function mountNativeControls(video, screen, dialog, { party, preferredLan
     if (tracks.some(track => track.mode === 'showing')) selectCaption(null);
     else selectCaption(tracks.includes(lastCaption) ? lastCaption : tracks[0]);
   }, 'Could not change captions.');
+  if(transport)transport.append(captionsToggle);
   captionsToggle.setAttribute('aria-label', 'Toggle closed captions');
   shortcut(captionsToggle, ['C'], 'C', 'Turn captions on or off');
 
@@ -139,17 +183,19 @@ export function mountNativeControls(video, screen, dialog, { party, preferredLan
     updateHelp();
   }
 
-  const canFullscreen = Boolean(document.fullscreenEnabled && video.requestFullscreen);
+  const fullscreenTarget=overlay?screen:video;
+  const canFullscreen = Boolean(document.fullscreenEnabled && fullscreenTarget.requestFullscreen);
   if (canFullscreen || video.webkitEnterFullscreen) {
     const full = button('Fullscreen', async () => {
-      if (document.fullscreenElement === video) await document.exitFullscreen();
+      if (document.fullscreenElement === fullscreenTarget) await document.exitFullscreen();
       else if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen();
-      else if (canFullscreen) await video.requestFullscreen();
+      else if (canFullscreen) await fullscreenTarget.requestFullscreen();
       else video.webkitEnterFullscreen();
     }, 'Fullscreen is unavailable for this video.');
+    if(transport)transport.append(full);
     shortcut(full, ['F'], 'F', 'Enter or exit fullscreen');
     const syncFull = () => syncAction(full,
-      document.fullscreenElement === video || video.webkitDisplayingFullscreen ? 'Exit fullscreen' : 'Fullscreen',
+      document.fullscreenElement === fullscreenTarget || video.webkitDisplayingFullscreen ? 'Exit fullscreen' : 'Fullscreen',
       !video.videoWidth);
     for (const event of ['loadedmetadata', 'emptied', 'webkitbeginfullscreen', 'webkitendfullscreen']) on(video, event, syncFull);
     on(document, 'fullscreenchange', syncFull);
@@ -166,6 +212,7 @@ export function mountNativeControls(video, screen, dialog, { party, preferredLan
         else await video.requestPictureInPicture();
       } else video.webkitSetPresentationMode(inPiP() ? 'inline' : 'picture-in-picture');
     }, 'Picture in picture is unavailable for this video.');
+    if(transport)transport.append(pip);
     const syncPiP = () => {
       pip.hidden = webkitPiP && !video.webkitSupportsPresentationMode('picture-in-picture');
       syncAction(pip, inPiP() ? 'Exit picture in picture' : 'Picture in picture', !video.videoWidth);
@@ -182,6 +229,15 @@ export function mountNativeControls(video, screen, dialog, { party, preferredLan
     on(video, 'webkitplaybacktargetavailabilitychanged', event => { airplay.hidden = event.availability !== 'available'; });
   }
 
+  if(overlay){
+    const browserControls=button('Use browser controls',()=>{
+      video.controls=!video.controls;
+      overlay.hidden=video.controls;
+      browserControls.textContent=video.controls?'Use Larpie controls':'Use browser controls';
+    },'Could not change controls.');
+    const gear=document.createElement('button');gear.type='button';gear.className='cinema-gear';gear.setAttribute('aria-label','Playback settings');gear.title='Playback settings';gear.append(icon('settings'));
+    gear.onclick=sourceAction;transport.append(gear);
+  }
   const help = document.createElement('details');
   help.className = 'native-shortcuts';
   const summary = document.createElement('summary');
@@ -206,7 +262,7 @@ export function mountNativeControls(video, screen, dialog, { party, preferredLan
 
   on(dialog, 'keydown', event => {
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (event.target !== video && (!panel.contains(event.target) || event.target.closest('select, summary'))) return;
+    if (event.target !== video && (!(panel.contains(event.target)||overlay?.contains(event.target)) || event.target.closest('select, summary,input'))) return;
     const key = event.key === ' ' ? 'space' : event.key.toLowerCase();
     if (key === 'space' && event.target !== video) return;
     const control = commands.get(key);
@@ -244,6 +300,8 @@ export function mountNativeControls(video, screen, dialog, { party, preferredLan
   else screen.after(panel);
   return () => {
     lifetime.abort();
+    clearTimeout(hideTimer);
+    overlay?.remove();screen.classList.remove('cinema-screen');
     panel.remove();
     attribution?.remove();
   };

@@ -1,13 +1,14 @@
 import { makeLightString } from './seasonal-decor.js?v=holiday2';
 import { avatar } from './social-ui.js?v=holiday2';
 import { cosmeticsPicker, paintProfileEffect } from './holiday-cosmetics.js?v=holiday2';
+import {managedSources} from './authorized-sources.js';
 import { spotlightDwell } from './ui/spotlight-timing.js';
 import { el, img, mark, button, link } from './ui/elements.js';
 import { mediaShelves } from './ui/shelves.js';
-import { openFilm, playbackStatus, canWatch } from './availability.js';
+import { openFilm, playbackStatus, canWatch } from './availability.js?v=cinema1';
 import { icon } from './icons.js';
 import { initProfileCrop, profileCrops } from './crop.js';
-import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=51';
+import { genres, liveSources, openMovies, openFilmSources, openFilmCredit, officialAnimePrograms, officialAnimeEpisode, animeServices, animeViewingOptions, isAnimeTitle } from './program.js?v=cinema1';
 import { providerTitleId } from './provider-sources.js?v=51';
 import { parseWatchPath } from './watch-route.js?v=51';
 
@@ -1807,12 +1808,15 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
 
   function renderAnimeSources(item) {
     const target = get('anime-sources');
-    target.hidden = !isAnimeTitle(item) && !officialAnimeEpisode(item);
+    const managed=managedSources(item).filter(s=>s.kind==='link'||s.kind==='embed');
+    target.hidden = !isAnimeTitle(item) && !officialAnimeEpisode(item) && !managed.length;
     if (target.hidden) { target.replaceChildren(); return; }
-    const head = el('h3', 'Anime sources');
-    target.replaceChildren(head, sourceGroups(item));
+    const head = el('h3', 'Viewing options');
+    const external=el('div',null,'actions');
+    for(const source of managed)external.append(link(source.label+' ↗',source.url,'button'));
+    target.replaceChildren(head,...(isAnimeTitle(item)||officialAnimeEpisode(item)?[sourceGroups(item)]:[]),external);
     if (item.tmdb && !item.watchLink) titleDetails(item.type, item.tmdb).then(detail => {
-      if (head.isConnected) target.replaceChildren(head, sourceGroups({ ...detail, ...item, watchLink: detail.watchLink || item.watchLink }));
+      if (head.isConnected&&isAnimeTitle(item)) target.replaceChildren(head, sourceGroups({ ...detail, ...item, watchLink: detail.watchLink || item.watchLink }),external);
     }).catch(() => {});
   }
 
@@ -2146,6 +2150,13 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     }
     if (anime) {
       sourceSection.append(el('h3', 'Where to watch'), sourceGroups(item));
+    }
+    const listed=managedSources(item).filter(source=>source.kind==='link'||source.kind==='embed');
+    if(listed.length){
+      sourceSection.append(el('h3','Owner-listed viewing links'));
+      const choices=el('div',null,'actions');
+      for(const source of listed)choices.append(link(source.label+' ↗',source.url,'button'));
+      sourceSection.append(choices,el('p','Opens the provider website. Access and playback depend on the provider.','quiet'));
     }
     if (sourceSection.childElementCount) {
       body.append(sourceSection);
