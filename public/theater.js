@@ -171,10 +171,27 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
 
   const { tile, row } = mediaShelves({ entryFor, start, openTitle, libraryMenu, artwork, metadata, keyOf });
 
+  let heroMotion=0;
+  let nextHeroArt;
   function setHero(item) {
+    const changed=selectedHero!==item;
+    const hero=get('hero-image');
+    const stage=hero.closest('.spotlight');
+    const motion=++heroMotion;
+    stage.querySelectorAll('.hero-outgoing').forEach(node=>node.remove());
+    let outgoing;
+    if(changed && !reducedMotion.matches && !hero.hidden && hero.complete && hero.naturalWidth && hero.currentSrc){
+      outgoing=hero.cloneNode(false);
+      outgoing.removeAttribute('id');
+      outgoing.removeAttribute('fetchpriority');
+      outgoing.classList.add('hero-outgoing');
+      outgoing.src=hero.currentSrc;
+      outgoing.alt='';
+      outgoing.setAttribute('aria-hidden','true');
+      stage.insertBefore(outgoing,stage.querySelector('.feature-copy'));
+    }
     selectedHero = item;
     const art = artwork(item.backdrop || item.poster, 'w1280');
-    const hero = get('hero-image');
     hero.hidden = !art;
     hero.classList.toggle('poster-crop', !item.backdrop);
     get('hero-mobile').removeAttribute('srcset');
@@ -182,7 +199,25 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       hero.onerror = () => { hero.hidden = true; };
       hero.src = art;
       get('hero-mobile').srcset = artwork(item.backdrop || item.poster, 'w780');
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) hero.animate([{ opacity: .42 }, { opacity: 1 }], { duration: 360 });
+      if(changed && !reducedMotion.matches){
+        // A filmic dissolve: retain the old decoded frame until the new one can paint.
+        hero.getAnimations().forEach(animation=>animation.cancel());
+        const reveal=()=>{
+          if(motion!==heroMotion)return;
+          hero.animate([{opacity:.65,transform:'scale(1.035)'},{opacity:1,transform:'scale(1)'}],{duration:650,easing:'cubic-bezier(.2,.75,.2,1)'});
+          if(outgoing){
+            const fade=outgoing.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.025)'}],{duration:500,easing:'ease-out',fill:'forwards'});
+            fade.finished.catch(()=>{}).finally(()=>outgoing.remove());
+          }
+        };
+        if(hero.complete&&hero.naturalWidth)reveal();
+        else{
+          let done=false;
+          const finish=()=>{if(done)return;done=true;hero.removeEventListener('load',finish);hero.removeEventListener('error',finish);reveal()};
+          hero.addEventListener('load',finish,{once:true});hero.addEventListener('error',finish,{once:true});
+          setTimeout(finish,700);
+        }
+      }
     }
     get('hero-kicker').hidden = false;
     get('hero-kicker').textContent = item.feature || 'Featured';
@@ -247,11 +282,25 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       }
     }
     get('feature-count').textContent = String(pool.indexOf(item) + 1).padStart(2, '0') + ' / ' + String(pool.length).padStart(2, '0');
+    if(changed && !reducedMotion.matches){
+      [get('hero-kicker'),title,get('hero-meta'),get('hero-overview'),get('hero-actions')].forEach((node,index)=>{
+        node.getAnimations().forEach(animation=>animation.cancel());
+        node.animate([{opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'translateY(0)'}],
+          {duration:360,delay:index*35,easing:'cubic-bezier(.2,.75,.2,1)',fill:'backwards'});
+      });
+    }
+    const following=pool[(pool.indexOf(item)+1)%pool.length];
+    if(following&&following!==item){
+      nextHeroArt=new Image();
+      nextHeroArt.src=artwork(following.backdrop||following.poster,matchMedia('(max-width:640px)').matches?'w780':'w1280')||'';
+    }
 
   }
   function emptyFeature() {
     selectedHero = null;
     const hero = get('hero-image');
+    heroMotion++;
+    hero.closest('.spotlight').querySelectorAll('.hero-outgoing').forEach(node=>node.remove());
     hero.hidden = true;
     hero.removeAttribute('src');
     get('hero-mobile').removeAttribute('srcset');
@@ -1875,7 +1924,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     hero.append(keyArt);
     const copy = el('div', null, 'detail-copy');
     const facts = [metadata(item), item.contentRating, item.runtime ? item.runtime + ' min' : item.seasons ? item.seasons + ' seasons' : '',
-      item.score > 0 ? '★ ' + item.score.toFixed(1) + ' TMDB' : ''].filter(Boolean).join(' · ');
+      playbackStatus(item).kind !== 'upcoming' && item.score > 0 ? '★ ' + item.score.toFixed(1) + ' TMDB' : ''].filter(Boolean).join(' · ');
     const label = el('h2', item.title);
     const logo = artwork(item.logo, 'w500');
     if (logo) {

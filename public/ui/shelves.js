@@ -68,7 +68,8 @@ export function mediaShelves({entryFor, start, openTitle, libraryMenu, artwork, 
       image.onerror = () => { image.remove(); missingArt(); };
       box.append(image);
     } else missingArt();
-    if (item.score > 0 && !wide) {
+    const showScore=status.kind!=='upcoming' && item.score>0;
+    if (showScore && !wide) {
       const rating = scoreRing(item.score, 'tile-score');
       rating.setAttribute('aria-hidden', 'true');
       box.append(rating);
@@ -116,7 +117,7 @@ export function mediaShelves({entryFor, start, openTitle, libraryMenu, artwork, 
     }
     node.append(box, caption);
     node.setAttribute('aria-label', [resume ? 'Continue ' + item.title : item.title, subtitle, badge,
-      status.label, item.score > 0 ? item.score.toFixed(1) + ' out of 10' : ''].filter(Boolean).join(' · '));
+      status.label, showScore ? item.score.toFixed(1) + ' out of 10' : ''].filter(Boolean).join(' · '));
     return node;
   }
 

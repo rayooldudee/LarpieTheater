@@ -17,7 +17,7 @@ test('popular overlapping titles rank ahead of weak recent titles; preserve mix 
 });
 test('no invented titles when only one feed is available',()=>assert.equal(rankSpotlight({weekly:[item(1,'movie')]},today).length,1));
 test('dwell grows with synopsis but stays bounded',()=>{
- assert.equal(spotlightDwell({overview:''}),9500);
- assert.ok(spotlightDwell({overview:'word '.repeat(40)})>9500);
- assert.equal(spotlightDwell({overview:'word '.repeat(100)}),18000);
+ assert.equal(spotlightDwell({overview:''}),5000);
+ assert.ok(spotlightDwell({overview:'word '.repeat(20)})>5000);
+ assert.equal(spotlightDwell({overview:'word '.repeat(100)}),7000);
 });

@@ -9,7 +9,7 @@ export function tmdbTitle(entry, type, episode = []) {
   return {
     title: entry.title || entry.name, type, id: String(entry.id), tmdb: String(entry.id),
     year: date(entry), poster: entry.poster_path, backdrop: entry.backdrop_path, overview: entry.overview,
-    score: entry.vote_average, language: entry.original_language, originalTitle: entry.original_title || entry.original_name,
+    score: (entry.release_date || entry.first_air_date || '') > isoDate() ? null : entry.vote_average, language: entry.original_language, originalTitle: entry.original_title || entry.original_name,
     genres: entry.genre_ids || entry.genres?.map(genre => genre.id) || [], episode,
     releaseDate: entry.release_date || entry.first_air_date || null
   };

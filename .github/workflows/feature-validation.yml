@@ -1,7 +1,7 @@
 name: Larpie feature validation
 on:
   push:
-    branches: ['feature/party-directory']
+    branches: ['feature/party-directory','feature/cinematic-motion']
   pull_request:
     branches: [main]
 permissions:

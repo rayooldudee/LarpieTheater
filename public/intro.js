@@ -2,13 +2,23 @@ export function initIntro() {
   const stage = document.getElementById('theater-intro');
   const replay = document.getElementById('replay-intro');
   let finish;
-  function animate() {
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  function dismiss(){
     clearTimeout(finish);
     stage.classList.remove('intro-running');
+  }
+  function animate() {
+    dismiss();
+    if(reduced.matches || document.hidden)return;
     stage.getBoundingClientRect();
     stage.classList.add('intro-running');
-    finish = setTimeout(() => stage.classList.remove('intro-running'), 2250);
+    finish = setTimeout(dismiss, 1450);
   }
+  // The ident is cosmetic, silent on load, and never intercepts input.
+  document.addEventListener('pointerdown',dismiss,{capture:true,passive:true});
+  document.addEventListener('keydown',dismiss,{capture:true});
+  reduced.addEventListener('change',dismiss);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)dismiss()});
   async function cue() {
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
@@ -45,6 +55,6 @@ export function initIntro() {
     animate();
     cue();
   };
-  // The branded intro remains explicitly replayable, without delaying access on load.
+  animate();
 }
 

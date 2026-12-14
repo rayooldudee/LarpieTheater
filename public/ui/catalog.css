@@ -153,3 +153,24 @@ progress::-moz-progress-bar{background:var(--key)}
  #hero-actions svg{width:17px}
  .primary-nav button{padding-inline:1px}
 }
+
+/* Projection dissolve: old frame remains behind the existing contrast scrim. */
+.spotlight{overflow:hidden}
+.spotlight .hero-outgoing{position:absolute;inset:0 0 0 auto;width:79%;height:100%;object-fit:cover;object-position:50% 36%;z-index:-2;pointer-events:none}
+.spotlight .hero-outgoing.poster-crop{width:44%;object-position:50% 34%;mask-image:linear-gradient(90deg,transparent,black 35%)}
+@media(max-width:640px){.spotlight .hero-outgoing{width:100%;object-position:center 30%}}
+@media(prefers-reduced-motion:no-preference){
+  .media-tile .poster-box,.media-tile .resume-image{transition:box-shadow 200ms ease,transform 200ms cubic-bezier(.2,.75,.2,1)}
+  .media-tile:focus-visible :is(.poster-box,.resume-image){box-shadow:inset 0 0 0 2px var(--key)}
+  .media-tile:active :is(.poster-box,.resume-image){transform:scale(.98)}
+  #hero-select button:before{transition:background 180ms,transform 180ms cubic-bezier(.2,.75,.2,1)}
+  #hero-select button[aria-pressed=true]:before{transform:skew(-20deg) scaleY(1.6)}
+  #hero-actions button{transition:background 160ms,color 160ms,transform 160ms}
+  #hero-actions button:active{transform:scale(.96)}
+  @media(hover:hover) and (pointer:fine){
+    .media-tile:enabled:hover :is(.poster-box,.resume-image){box-shadow:0 0 0 1px #ffffff39,0 8px 18px #0005}
+    .media-tile:enabled:hover img{transform:scale(1.065)}
+  }
+  dialog[open]:not(#party-workspace):not([data-full-page]){animation:larpie-dialog-in 190ms cubic-bezier(.2,.75,.2,1) both}
+  @keyframes larpie-dialog-in{from{opacity:0;translate:0 7px}to{opacity:1;translate:0}}
+}

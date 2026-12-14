@@ -47,5 +47,6 @@ test('upcoming feed uses returned release dates without manually fabricated over
   const response=await media(new URL('https://test.invalid/api/media/upcoming'), 'fixture-token');
   assert.equal(response.items.length,1);
   assert.equal(response.items[0].releaseDate,future);
+  assert.equal(response.items[0].score,null);
   assert.ok(calls.every(p=>!p.includes('/search/')));
 });

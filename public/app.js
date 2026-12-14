@@ -2,7 +2,7 @@ import { initIntro } from './intro.js';
 import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js';
 import { Voice } from './voice.js?v=51';
-import { theater } from './theater.js?v=51';
+import { theater } from './theater.js?v=52';
 import { openFilmCredit, playbackSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=51';
 import { mountNativeControls } from './player-controls.js?v=51';
 import { initAccountSecurity } from './account-security.js?v=51';
