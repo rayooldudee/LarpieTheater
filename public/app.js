@@ -781,7 +781,9 @@ function switchNative(index,options={}){
   const sources=openFilmSources(current);
   if(!current||!sources[index])return;
   const startPlaying=options.startPlaying??Boolean(frame instanceof HTMLVideoElement&&!frame.paused&&!frame.ended);
-  const position=saveCurrentPlayback(true)??current.start;
+  const localPosition=frame instanceof HTMLVideoElement&&frame.readyState>0&&Number.isFinite(frame.currentTime)?frame.currentTime:undefined;
+  const saved=saveCurrentPlayback(true);
+  const position=localPosition??saved??current.start;
   current.start=resumeForSource(sources[nativeSource],sources[index],position);
   if(!options.fallback)resetSourceRecovery();
   nativeSource=index;get('server').value=String(index);
