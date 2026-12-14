@@ -205,14 +205,20 @@ export class Voice {
       }
       peer.attempts = (peer.attempts || 0) + 1;
       try {
-        if (pc.signalingState === 'stable') {
-          await this.refreshIce();
-          if (!isCurrent()) return;
+        // Roll back an unanswered local offer, then generate a fresh ICE offer.
+        // Serialize it with inbound signaling to avoid overlapping SDP operations.
+        peer.signals = peer.signals.catch(()=>{}).then(async () => {
+          if (!isCurrent() || pc.connectionState === 'connected') return;
+          await this.refreshIce(this.ice?.reason === 'relay_unavailable');
+          if (!isCurrent() || pc.connectionState === 'connected') return;
+          if (pc.signalingState === 'have-local-offer') await pc.setLocalDescription({type:'rollback'});
+          if (pc.signalingState !== 'stable') return;
           peer.hasCandidate = false;
           pc.restartIce();
           await pc.setLocalDescription();
           if (isCurrent()) this.send({type:'signal',to:id,signal:{description:pc.localDescription.toJSON()}});
-        }
+        });
+        await peer.signals;
       } catch { /* Bounded retry, without acquiring microphone permission. */ }
       if (isCurrent() && pc.connectionState !== 'connected') peer.retry = setTimeout(restart, 7000 * peer.attempts);
     };
@@ -283,7 +289,7 @@ export class Voice {
     peer.signals = peer.signals.then(async () => {
       if (!isCurrent()) return;
       if (signal.description) {
-        if (signal.description.type === 'offer') await this.refreshIce();
+        if (signal.description.type === 'offer') await this.refreshIce(this.ice?.reason === 'relay_unavailable');
         if (!isCurrent()) return;
         await pc.setRemoteDescription(signal.description);
         if (signal.description.type === 'offer') {

@@ -66,7 +66,7 @@ export async function oauth(request, url, env, account, headers) {
     if (action === 'start' && request.method === 'GET') {
       if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return finish('retry');
       const state = random(), nonce = random(), proof = random(), verifier = random();
-      const saved = await internal('oauth-start', { name, state, nonce, proof, verifier, link: url.searchParams.get('link') === '1', redirect });
+      const saved = await internal('oauth-start', { name, state, nonce, proof, verifier, link: url.searchParams.get('link') === '1', expected: url.searchParams.get('expected'), redirect });
       if (!saved.ok) return finish('retry');
       const target = new URL(providers[name][0]);
       target.search = new URLSearchParams({ client_id: client, redirect_uri: redirect,

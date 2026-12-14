@@ -1,3 +1,4 @@
+import { matchesExpectedUser, accountChanged as accountChangedMessage } from './session-guard.mjs';
 import { profileSchema, profiles } from './profile.mjs';
 import { friendsSchema, friends } from './friends.mjs';
 import { discussionSchema, discussion } from './discussion.mjs';
@@ -35,7 +36,7 @@ async function checkPassword(password, user) {
 }
 
 const reply = (body, status = 200, headers) => Response.json(body, { status, headers });
-const accountChanged = () => reply({ error: "Your account changed in another tab. Refresh and try again.", code: "account_changed" }, 409);
+const accountChanged = () => reply({ error: accountChangedMessage, code: "account_changed" }, 409);
 const cookie = (token, maxAge) =>
   '__Host-larpie=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge;
 
@@ -92,7 +93,7 @@ export class Accounts {
     const sessionId = await digest(token);
     const active = this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?', sessionId, now).toArray()[0];
     if (!active) return needSession();
-    if (request.headers.has("X-Larpie-Expected-User") && request.headers.get("X-Larpie-Expected-User") !== active.name) return accountChanged();
+    if (!matchesExpectedUser(request.headers.get("X-Larpie-Expected-User"), active.name)) return accountChanged();
     let input;
     try { input = await request.json(); } catch { return reply({ error: 'Invalid password request.' }, 400); }
     const { currentPassword, newPassword } = input || {};
@@ -152,9 +153,13 @@ export class Accounts {
     }
 
     if (action === 'oauth-start') {
-      const { state, proof, name, redirect, nonce, verifier, link } = await request.json();
+      const { state, proof, name, redirect, nonce, verifier, link, expected } = await request.json();
       const session = link && token ? await digest(token) : null;
-      if (link && (!session || !this.sql.exec('SELECT 1 FROM sessions WHERE id = ? AND expires > ?', session, now).toArray().length)) return reply({}, 401);
+      if (link) {
+        const active = session && this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?', session, now).toArray()[0];
+        if (!active) return reply({}, 401);
+        if (!matchesExpectedUser(expected, active.name)) return accountChanged();
+      }
       this.sql.exec('DELETE FROM oauth_flows WHERE expires <= ?', now);
       this.sql.exec('INSERT INTO oauth_flows VALUES (?, ?, ?, ?, ?, ?, ?, ?)', state, proof, name, redirect, nonce, verifier, session, now + 600000);
       return reply({});
@@ -194,7 +199,7 @@ export class Accounts {
     if (action.startsWith('profile/') || action.startsWith('discussion/') || action.startsWith('friends/')) {
       const viewer = token && this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?',
         await digest(token), now).toArray()[0]?.name;
-      if (request.headers.has('X-Larpie-Expected-User') && request.headers.get('X-Larpie-Expected-User') !== (viewer || '')) return accountChanged();
+      if (!matchesExpectedUser(request.headers.get('X-Larpie-Expected-User'), viewer)) return accountChanged();
       if (action.startsWith('friends/')) return friends(this.storage, request, viewer);
       return action.startsWith('discussion/') ? discussion(this.sql, request, viewer) : profiles(this.sql, request, viewer);
     }
@@ -233,7 +238,7 @@ export class Accounts {
       if (request.headers.has('X-Larpie-Expected-User')) {
         const id = token && await digest(token);
         const active = id && this.sql.exec('SELECT name FROM sessions WHERE id = ? AND expires > ?', id, now).toArray()[0];
-        if (request.headers.get('X-Larpie-Expected-User') !== (active?.name || '')) return accountChanged();
+        if (!matchesExpectedUser(request.headers.get('X-Larpie-Expected-User'), active?.name)) return accountChanged();
       }
       if (token) await this.revoke(await digest(token));
       return reply({ user: null }, 200, { 'Set-Cookie': cookie('', 0) });

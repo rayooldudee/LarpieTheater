@@ -1524,6 +1524,10 @@ api('/api/oauth/providers').then(enabled => {
       const anchor = document.createElement('a');
       anchor.className = 'button';
       anchor.href = '/api/oauth/' + provider + '/start' + (linking ? '?link=1' : '');
+      if (linking) anchor.addEventListener('click', event => {
+        if (!user) { event.preventDefault(); requireAccount(); return; }
+        anchor.href = '/api/oauth/' + provider + '/start?' + new URLSearchParams({link:'1',expected:user});
+      });
       anchor.textContent = (linking ? 'Link ' : 'Continue with ') + names[provider];
       target.append(anchor);
     }
@@ -1542,17 +1546,29 @@ setInterval(() => { if (roomId) send({ type: 'heartbeat', nonce: performance.now
 const initialUrl = new URL(location.href);
 const initialRoute = parseWatchPath(initialUrl.pathname);
 const inviteCode = initialUrl.hash.replace(/^#room=/, '');
+function joinInviteFromLocation() {
+  const code = location.hash.replace(/^#room=/, '');
+  if (!invitePattern.test(code)) return;
+  const [id, invite] = code.split('.');
+  if (roomId === id && roomInvite === invite && [WebSocket.OPEN, WebSocket.CONNECTING].includes(socket?.readyState)) { returnToParty(); return; }
+  requireAccount(() => {
+    // An invite may have been changed while the sign-in dialog was open.
+    if (location.hash === '#room=' + code) enterRoom(id, invite);
+  });
+}
 accountReady = api('/api/auth/session').then(async result => {
   await updateAccount(result.user);
-  if (location.href !== initialUrl.href) return;
-  if (invitePattern.test(inviteCode)) {
-    const [id, invite] = inviteCode.split('.');
-    requireAccount(() => enterRoom(id, invite));
-  } else if (initialUrl.searchParams.has('room')) {
+  joinInviteFromLocation();
+  if (initialUrl.searchParams.has('room') && !roomId) {
     get('home-status').textContent = 'This invite predates the security update. Ask your friend to create a new room.';
   }
 }).catch(() => {
   get('home-status').textContent = 'Account service unavailable. Refresh to retry.';
+});
+window.addEventListener('hashchange', () => {
+  if (invitePattern.test(location.hash.replace(/^#room=/, ''))) {
+    Promise.resolve(accountReady).then(joinInviteFromLocation);
+  }
 });
 if (initialRoute && !invitePattern.test(inviteCode)) openWatchRoute(initialRoute);
 

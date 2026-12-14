@@ -1,3 +1,4 @@
+import { matchesExpectedUser, accountChanged } from './session-guard.mjs';
 import { curatedCatalog } from './open-catalog.mjs';
 import { iceConfiguration } from './ice-config.mjs';
 import { download } from './downloads.mjs';
@@ -144,7 +145,9 @@ export default {
           return json({ error: 'Invalid room connection.' }, 403);
         }
         const protocols = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(value => value.trim());
-        expectedMember = protocols.find(value => /^account\.[a-z0-9_]{3,24}$/.test(value))?.slice(8);
+        const identities = protocols.filter(value => /^(?:account|user)\.[a-z0-9_]{3,24}$/.test(value)).map(value=>value.split('.')[1]);
+        if (new Set(identities).size > 1) return json({error:accountChanged,code:'account_changed'},409);
+        expectedMember = identities[0];
         invite = protocols.find(value => /^invite\.[a-f0-9]{32}$/.test(value))?.slice(7);
         if (!invite || !protocols.includes('larpie-v2')) return json({ error: 'A current invite is required.' }, 403);
       }
@@ -153,7 +156,7 @@ export default {
       });
       const { user, id: sessionId, expires } = await response.json();
       if (!user) return json({ error: 'Sign in to join a room.' }, 401);
-      if ((expected !== null && expected !== user) || (expectedMember && expectedMember !== user)) return json({error:'Your account changed in another tab. Refresh and try again.',code:'account_changed'},409);
+      if (!matchesExpectedUser(expected,user) || !matchesExpectedUser(expectedMember,user)) return json({error:accountChanged,code:'account_changed'},409);
       const member = { 'X-Larpie-User': user, 'X-Larpie-Session': sessionId, 'X-Larpie-Expires': String(expires) };
       if (room) {
         const headers = { ...member, Upgrade: 'websocket', 'X-Larpie-Invite': invite, 'X-Larpie-Room': room[1] };
