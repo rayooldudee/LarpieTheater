@@ -1,3 +1,4 @@
+import { mountLocalCaptions } from './local-captions.js';
 const captionKinds = new Set(['captions', 'subtitles']);
 const languageNames = Intl.DisplayNames && new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
 
@@ -240,10 +241,12 @@ export function mountNativeControls(video, screen, dialog, { party, preferredLan
     if (settings) settings.after(attribution);
     else screen.after(attribution);
   }
+  const releaseLocal = !party ? mountLocalCaptions(video,panel,selectCaption) : null;
   if (settings) settings.append(panel);
   else screen.after(panel);
   return () => {
     lifetime.abort();
+    releaseLocal?.();
     panel.remove();
     attribution?.remove();
   };
