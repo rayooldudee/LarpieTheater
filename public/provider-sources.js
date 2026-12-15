@@ -6,7 +6,7 @@ export function providerTitleId(item) {
   return idOf(item?.tmdb || item?.id);
 }
 
-const standard = (id, label, origin, path, query) => ({id, label, origin, path, query, modes:['standard']});
+const standard = (id, label, origin, path, query, events) => ({id, label, origin, path, query, modes:['standard'], ...(events ? {events} : {})});
 const anime = (id, label, origin, path, query, modes) => ({id, label, origin, path, query, modes});
 const route = (prefix = '') => ({type, tmdbId, season, episode}) =>
   prefix + '/' + type + '/' + tmdbId + (type === 'tv' ? '/' + season + '/' + episode : '');
@@ -32,7 +32,7 @@ const providers = [
   standard('vidrock','Main 5 · VidRock','https://vidrock.to',route(),{theme:'0278fd',autonext:'false',download:'false',nextbutton:'false',episodeselector:'false'}),
   standard('vidzee','Main 6 · VidZee','https://player.vidzee.wtf',route('/embed'),{color:'0278fd'}),
   standard('viduki-multi','Multi-language · Viduki','https://www.viduki.net',route('/2'),{color:'0278fd'}),
-  standard('xpass','Premium · XPass','https://play.xpass.top',route('/e'),{}),
+  standard('xpass','Premium · XPass','https://play.xpass.top',route('/e'),{},'xpass'),
   // Candidate adapters: authorization remains separate from the URL definitions.
   ...vidSrcOrigins.map(([id,label,origin]) => standard(id,label,origin,route('/embed'),{})),
   standard('superembed','SuperEmbed','https://multiembed.mov',superEmbedPath,{}),
@@ -114,7 +114,7 @@ export function createProviderRegistry(approvals = [], providerAgreements = []) 
       const a = found.get(p.id);
       const path = p.path({type:item.type,tmdbId:providerTitleId(item),season,episode,
         anilistId:a.anilistId,malId:a.malId,animeEpisode:a.animeEpisode,mode});
-      const source = Object.freeze({id:p.id,label:p.label,origin:p.origin,path,mode,tmdbId:providerTitleId(item),type:item.type,season,episode});
+      const source = Object.freeze({id:p.id,label:p.label,origin:p.origin,path,mode,tmdbId:providerTitleId(item),type:item.type,season,episode,events:p.events});
       issued.add(source);
       return source;
     });
@@ -130,15 +130,29 @@ export function createProviderRegistry(approvals = [], providerAgreements = []) 
     return url;
   }
   // VidLink documents PLAYER_EVENT; no guessed schemas for other origins.
+  // `ready` and `error` carry no timing data, so they skip the position checks but
+  // still identify the title when the payload supplies identity. `tmdbId` is accepted
+  // alongside `mtmdbId` because the documented key spelling is unconfirmed.
   function parseProviderEvent(source, message) {
     if (!issued.has(source) || source.id !== 'vidlink' || message?.type !== 'PLAYER_EVENT') return null;
     const d = message.data;
-    const statuses = {play:'playing',pause:'paused',seeked:'seeked',ended:'completed',timeupdate:'playing'};
-    if (!d || !Object.hasOwn(statuses,d.event) || String(d.mtmdbId) !== source.tmdbId ||
-        d.mediaType !== source.type || (source.type === 'tv' && (Number(d.season) !== source.season || Number(d.episode) !== source.episode))) return null;
-    const position=d.currentTime, duration=d.duration;
+    const statuses = {play:'playing',pause:'paused',seeked:'seeked',ended:'completed',
+      timeupdate:'playing',error:'error',ready:'ready'};
+    if (!d || !Object.hasOwn(statuses,d.event)) return null;
+    const status = statuses[d.event];
+    const timed = status !== 'error' && status !== 'ready';
+    const id = d.mtmdbId ?? d.tmdbId;
+    const identity = String(id) === source.tmdbId && d.mediaType === source.type &&
+      (source.type !== 'tv' || (Number(d.season) === source.season && Number(d.episode) === source.episode));
+    if (timed && !identity) return null;
+    if (!timed && ((id != null && String(id) !== source.tmdbId) ||
+        (d.mediaType != null && d.mediaType !== source.type) ||
+        (source.type === 'tv' && ((d.season != null && Number(d.season) !== source.season) ||
+          (d.episode != null && Number(d.episode) !== source.episode))))) return null;
+    if (!timed) return {status,position:null,duration:null};
+    const position = d.currentTime, duration = d.duration;
     if (!Number.isFinite(position) || !Number.isFinite(duration) || position < 0 || duration <= 0 || position > duration + 2) return null;
-    return {status:statuses[d.event],position:Math.min(position,duration),duration};
+    return {status,position:Math.min(position,duration),duration};
   }
   return {embedOrigins,providerAudioModes,providerSources,providerUrl,parseProviderEvent};
 }
@@ -151,3 +165,8 @@ const providerAgreements = Object.freeze([
 export const {embedOrigins,providerAudioModes,providerSources,providerUrl,parseProviderEvent} =
   createProviderRegistry(approvedPlayback,providerAgreements);
 export const hasProviderSource = item => providerSources(item).length > 0 || providerAudioModes(item).length > 0;
+
+// Next source in a chain, or null when the current one is last.
+export function fallbackIndex(index, length) {
+  return Number.isInteger(index) && index >= 0 && index + 1 < length ? index + 1 : null;
+}

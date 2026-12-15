@@ -382,7 +382,10 @@ export default {
     const response = await env.ASSETS.fetch(pageRequest);
     const secured = new Response(response.body, response);
     for (const [name, value] of Object.entries(privateHeaders)) secured.headers.set(name, value);
-    secured.headers.set('Content-Security-Policy', offline
+    const harness = url.pathname === '/harness.html';
+    secured.headers.set('Content-Security-Policy', harness
+      ? "default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-+I9KsUJLmQCPlF21LEGuPWnKzNsRth31DjkjXdKrEPo='; style-src 'sha256-zPmelxvdKWKa6Tl9D1KZeKM95AJIn9FIMTani7HrW50='; frame-src https://archive.org; media-src blob: https://devstreaming-cdn.apple.com; connect-src https://devstreaming-cdn.apple.com; worker-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
+      : offline
       ? "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
       : `default-src 'self'; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; style-src 'self'; img-src 'self' https://image.tmdb.org; frame-src https://www.youtube-nocookie.com ${embedOrigins.join(' ')}; media-src 'self' https://video.blender.org https://upload.wikimedia.org; connect-src 'self' ${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`);
     if (url.protocol === 'https:') secured.headers.set('Strict-Transport-Security', 'max-age=31536000');
