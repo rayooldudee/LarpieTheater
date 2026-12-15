@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Larpie provider harness</title>
+<style>
+  body{font:14px/1.5 system-ui,sans-serif;margin:0;padding:16px;background:#111;color:#eee}
+  iframe,video{width:100%;aspect-ratio:16/9;border:1px solid #333;background:#000}
+  #verdict{font-weight:700;padding:8px;border-radius:4px;background:#222}
+  .pass{background:#14361c}.fail{background:#3a1616}
+  pre{white-space:pre-wrap;font-size:12px;color:#9aa}
+</style>
+</head>
+<body>
+<p id="verdict">running…</p>
+<div id="stage"></div>
+<pre id="log"></pre>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+<script type="module">
+import { createProviderRegistry, fallbackIndex } from './provider-sources.js';
+import { attachHls } from './hls.js';
+
+const kind = new URLSearchParams(location.search).get('case') === 'hls' ? 'hls' : 'embed';
+const verdict = document.getElementById('verdict');
+const log = document.getElementById('log');
+const stage = document.getElementById('stage');
+const started = performance.now();
+const mark = text => { log.textContent += Math.round(performance.now() - started) + 'ms  ' + text + '\n'; };
+function settle(pass, reason) {
+  if (verdict.dataset.done) return;
+  verdict.dataset.done = '1';
+  verdict.className = pass ? 'pass' : 'fail';
+  verdict.textContent = (pass ? 'PASS ' : 'FAIL ') + kind + ' — ' + reason;
+  window.__harness = { case: kind, pass, reason };
+}
+
+if (kind === 'embed') {
+  const registry = createProviderRegistry([], ['vidsrc','vidsrc2','vidsrc-ir']
+    .map(providerId => ({ providerId, authorization: 'harness' })));
+  const choices = registry.providerSources({ type: 'movie', id: '10378', episode: [] });
+  mark('sources: ' + choices.map(s => s.id).join(','));
+  if (choices.length !== 3) settle(false, 'expected 3 sources, got ' + choices.length);
+  mark('next from 0 of 3: ' + fallbackIndex(0, choices.length));
+  mark('next from 2 of 3: ' + fallbackIndex(2, choices.length));
+  if (fallbackIndex(2, choices.length) !== null) settle(false, 'chain should end at the last source');
+  if (choices.length === 3) {
+    // archive.org is the authorized, officially embeddable reference for this class.
+    const frame = document.createElement('iframe');
+    frame.src = 'https://archive.org/embed/BigBuckBunny_124';
+    frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    frame.title = 'harness embed';
+    frame.addEventListener('load', () => {
+      mark('load fired');
+      if (frame.contentWindow === null) return settle(false, 'no content window');
+      settle(true, 'frame loaded, content window present');
+    });
+    stage.append(frame);
+    setTimeout(() => { if (!verdict.dataset.done) settle(false, 'no load event in 10s'); }, 10000);
+  }
+} else {
+  const probe = document.createElement('video');
+  if (!globalThis.Hls && !probe.canPlayType('application/vnd.apple.mpegurl')) {
+    settle(false, 'neither Hls nor native HLS available');
+  } else {
+    mark('client: ' + (globalThis.Hls ? 'hls.js' : 'native'));
+    const video = document.createElement('video');
+    video.controls = true;
+    video.playsInline = true;
+    video.preload = 'metadata';
+    const release = attachHls(video, 'https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8');
+    if (!release) settle(false, 'attach returned null');
+    else {
+      stage.append(video);
+      video.addEventListener('loadedmetadata', () => {
+        mark('metadata: ' + video.videoWidth + 'x' + video.videoHeight + ' ' + video.duration.toFixed(1) + 's');
+        if (!video.videoWidth) return settle(false, 'no video dimensions');
+        if (!(video.duration > 0)) return settle(false, 'no duration');
+        settle(true, 'decoded metadata ' + video.videoWidth + 'x' + video.videoHeight);
+      });
+      video.addEventListener('error', () => settle(false, 'video error ' + (video.error?.code ?? '?')));
+      setTimeout(() => { if (!verdict.dataset.done) settle(false, 'no metadata in 15s'); }, 15000);
+    }
+  }
+}
+</script>
+</body>
+</html>

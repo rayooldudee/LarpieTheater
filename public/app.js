@@ -9,7 +9,7 @@ import { openFilmCredit, playbackSources, officialAnimeEpisode, isAnimeTitle } f
 import { mountNativeControls } from './player-controls.js?v=viewing-tools3';
 import { initAccountSecurity } from './account-security.js?v=51';
 
-import { providerAudioModes, providerSources, providerUrl, parseProviderEvent } from './provider-sources.js?v=51';
+import { providerAudioModes, providerSources, providerUrl, parseProviderEvent, fallbackIndex } from './provider-sources.js?v=52';
 import { parseWatchPath, watchPath } from './watch-route.js?v=51';
 
 const get = id => document.getElementById(id);
@@ -538,6 +538,9 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
   else if (provider) watchProvider(next, provider, resume, startPlaying);
 }
 
+// Tune against the slowest provider that still works; too short skips a loading source.
+const PROVIDER_TIMEOUT = 10000;
+
 function watchProvider(element, provider, resume, startPlaying) {
   providerLifetime = new AbortController();
   const { signal } = providerLifetime;
@@ -548,13 +551,23 @@ function watchProvider(element, provider, resume, startPlaying) {
   playbackSnapshot = () => latest;
   const unavailable = () => {
     if (frame !== element) return;
-    if (!started && selectedProvider + 1 < providerChoices.length) {
-      switchProvider(selectedProvider + 1, { startPlaying, fallback: true });
+    const nextIndex = fallbackIndex(selectedProvider, providerChoices.length);
+    if (!started && nextIndex !== null) {
+      switchProvider(nextIndex, { startPlaying, fallback: true });
     } else {
       playbackMessage(provider.label + ' couldn’t play this title. Try another source or retry.', true);
     }
   };
-  element.addEventListener('error', unavailable, { signal });
+  // Silent cross-origin frames cannot distinguish playback from a failed load.
+  // Only a known event channel with requested autoplay is eligible for timeout fallback.
+  // For other frames, offer manual switching without interrupting possible playback.
+  const watchdog = setTimeout(() => {
+    if (started || frame !== element) return;
+    if (provider.id === 'vidlink' && startPlaying && !roomId) unavailable();
+    else playbackMessage('Playback is not confirmed. If the video is not playing, try another source.');
+  }, PROVIDER_TIMEOUT);
+  signal.addEventListener('abort', () => clearTimeout(watchdog), { once: true });
+  element.addEventListener('error', () => { clearTimeout(watchdog); unavailable(); }, { signal });
   element.addEventListener('load', () => {
     if (frame === element && !started) playbackMessage(roomId
       ? 'Each viewer controls playback in their own player.'
@@ -564,6 +577,7 @@ function watchProvider(element, provider, resume, startPlaying) {
     if (frame !== element || event.source !== element.contentWindow || event.origin !== provider.origin) return;
     const report = parseProviderEvent(provider, event.data);
     if (!report) return;
+    clearTimeout(watchdog);
     const { status, position, duration } = report;
     if (status === 'error') return unavailable();
     if (status === 'ready') {
@@ -582,7 +596,7 @@ function watchProvider(element, provider, resume, startPlaying) {
     if (status === 'paused' || status === 'completed') playing = false;
     element.dataset.playing = String(playing);
     if (!started) return;
-    latest = status === 'completed' ? undefined : { position, duration };
+    if (Number.isFinite(position)) latest = status === 'completed' ? undefined : { position, duration };
     recordPlayback(status, position, duration);
   }, { signal });
 }
