@@ -15,6 +15,7 @@ export function mountLocalCaptions(video,panel,selectCaption) {
   let track, cues=[], generation=0, disposed=false;
   function apply(){
     if(!track)return;
+    track.mode='hidden';
     const delay=Math.max(-60,Math.min(60,Number(offset.value)||0));
     for(const cue of Array.from(track.cues||[]))track.removeCue(cue);
     for(const {start,end,text} of cues)if(end+delay>0)track.addCue(new VTTCue(Math.max(0,start+delay),end+delay,text));
