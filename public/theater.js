@@ -1,4 +1,4 @@
-import { bingePanel,libraryTools,discoveryPanel } from './viewing-tools.js?v=2';
+import { bingePanel,libraryTools,discoveryPanel } from './viewing-tools.js?v=3';
 import { makeLightString } from './seasonal-decor.js?v=holiday2';
 import { avatar } from './social-ui.js?v=holiday2';
 import { cosmeticsPicker, paintProfileEffect } from './holiday-cosmetics.js?v=holiday2';
@@ -2131,7 +2131,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       const { season, number, date } = item.nextEpisode;
       body.append(el('p', 'Next listed episode · S' + season + ' E' + number + ' · ' + date, 'quiet'));
     }
-    const planner=bingePanel(item,entryFor(item));
+    const planner=bingePanel(item,entryFor(item),seasonDetails);
     if(planner)body.append(planner);
     const episodes = episodeBrowser(item);
     if (episodes) { body.append(episodes); jump('Episodes', episodes); }
@@ -2313,14 +2313,27 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       control.dataset.shelf = key;
       tabs.append(control);
     }
-    host.replaceChildren(heading, libraryTools(data,{owner:info.name===account,details:titleDetails,openTitle,api,commit:async entries=>{
+    const refreshLibrary=async()=>{
+      if(account!==info.name)return;
+      const owner=account,fresh=await api('/api/profile/me');
+      if(account!==owner||profileName!==info.name)return;
+      mine=fresh;data.entries=fresh.entries;
+      for(const tab of tabs.children){const key=tab.dataset.shelf;
+        const count=key==='ratings'?data.entries.filter(e=>reaction(e.rating)).length:data.entries.filter(e=>e.state===key).length;
+        tab.textContent=sections.find(([name])=>name===key)[1]+' ('+count+')'}
+      const stats={films:data.entries.filter(e=>e.state==='watched'&&e.item.type==='movie').length,series:data.entries.filter(e=>e.state==='watched'&&e.item.type==='tv').length,watching:data.entries.filter(e=>e.state==='watching').length,want:data.entries.filter(e=>e.state==='want').length,rated:data.entries.filter(e=>e.rating>0).length};
+      for(const node of host.querySelectorAll('[data-stat]'))node.querySelector('strong').textContent=stats[node.dataset.stat];
+      rated.splice(0,rated.length,...data.entries.filter(e=>reaction(e.rating)).sort((a,b)=>b.rating-a.rating));
+      display(profileShelf);loadRecommendations();
+    };
+    host.replaceChildren(heading, libraryTools(data,{owner:info.name===account,details:titleDetails,openTitle,api,refreshLibrary,commit:async entries=>{
       if(account!==info.name||!entries.length)throw Error('Select films while signed into your own account.');
       const owner=account;
       const job=mutations.catch(()=>{}).then(async()=>{
         if(account!==owner)throw Error('Account changed.');
         const result=await api('/api/profile-actions/library-import',{entries});
         if(account===owner){
-          try{const fresh=await api('/api/profile/me');if(account===owner){mine=fresh;data.entries=fresh.entries;display(profileShelf);loadRecommendations();}}
+          try{await refreshLibrary();}
           catch{/* Save succeeded; refresh on next profile visit. */}
         }
         return result;

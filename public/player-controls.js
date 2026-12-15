@@ -11,7 +11,7 @@ function trackName(track, index, fallback) {
   return track.label || name || language || fallback + ' ' + (index + 1);
 }
 
-export function mountNativeControls(video, screen, dialog, { party, preferredLanguage, report, credit, settings }) {
+export function mountNativeControls(video, screen, dialog, { party, preferredLanguage, report, credit, settings, subtitleSearch }) {
   const panel = document.createElement('div');
   panel.className = 'player-controls native-player-controls';
   panel.setAttribute('role', 'group');
@@ -65,6 +65,14 @@ export function mountNativeControls(video, screen, dialog, { party, preferredLan
     };
     for (const event of ['play', 'pause', 'ended', 'durationchange', 'error', 'emptied']) on(video, event, syncTransport);
     syncTransport();
+  }
+
+  // Measured native stream properties, never imply ABR or an unavailable resolution selector.
+  if(!party){
+    const info=document.createElement('span');info.className='native-stream-info quiet';info.setAttribute('role','status');
+    const update=(event)=>{const resolution=video.videoHeight?video.videoHeight+'p · ':'';const state=video.error?'Source unavailable':event?.type==='waiting'||event?.type==='stalled'?'Buffering…':video.readyState<1?'Loading metadata…':video.paused?'Paused':'Ready';const next=resolution+state;if(info.textContent!==next)info.textContent=next};
+    for(const event of ['loadedmetadata','resize','playing','pause','waiting','stalled','canplay','error','emptied'])on(video,event,update);
+    panel.append(info);update();
   }
 
   const mute = button('Mute', () => { video.muted = !video.muted; }, 'Could not change the volume.');
@@ -207,7 +215,7 @@ export function mountNativeControls(video, screen, dialog, { party, preferredLan
 
   on(dialog, 'keydown', event => {
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (event.target !== video && (!panel.contains(event.target) || event.target.closest('select, summary'))) return;
+    if (event.target !== video && (!panel.contains(event.target) || event.target.closest('select, summary, input, textarea, [contenteditable]'))) return;
     const key = event.key === ' ' ? 'space' : event.key.toLowerCase();
     if (key === 'space' && event.target !== video) return;
     const control = commands.get(key);
@@ -241,7 +249,7 @@ export function mountNativeControls(video, screen, dialog, { party, preferredLan
     if (settings) settings.after(attribution);
     else screen.after(attribution);
   }
-  const releaseLocal = !party ? mountLocalCaptions(video,panel,selectCaption) : null;
+  const releaseLocal = !party ? mountLocalCaptions(video,panel,selectCaption,{subtitleSearch}) : null;
   if (settings) settings.append(panel);
   else screen.after(panel);
   return () => {

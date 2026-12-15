@@ -8,7 +8,8 @@ export function traceMatches(data) {
     if(typeof title!=='string'||!title.trim())continue;
     const episode=typeof entry.episode==='number'||typeof entry.episode==='string'?String(entry.episode).slice(0,40):'Unknown';
     const key=id+':'+episode;
-    const match={id,title:title.slice(0,200),episode,seconds:Math.round(entry.from),similarity:entry.similarity};
+    const aliases=[entry.anilist.title?.english,entry.anilist.title?.romaji,entry.anilist.title?.native].filter(t=>typeof t==="string"&&t.trim()).map(t=>t.slice(0,200));
+    const match={id,title:title.slice(0,200),aliases:[...new Set(aliases)].filter(t=>t!==title).slice(0,2),episode,seconds:Math.round(entry.from),similarity:entry.similarity};
     if(!matches.has(key)||matches.get(key).similarity<match.similarity)matches.set(key,match);
   }
   return [...matches.values()].sort((a,b)=>b.similarity-a.similarity).slice(0,5);
@@ -30,4 +31,13 @@ export async function traceSearch(request,fetcher=fetch){
     if(!result.ok)return reply({error:result.status===429?'Scene search quota is temporarily exhausted.':'Scene search is temporarily unavailable.'},result.status===429?429:502);
     return reply({matches:traceMatches(await result.json())});
   }catch{return reply({error:'Scene search is temporarily unavailable.'},502);}
+}
+
+export function plotTerms(query){
+ const words=String(query||'').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+ const stop=new Set('a an the movie film show tv about where who that which is are was were in on at of to with and or but as into from by for i remember someone some they he she it their his her'.split(' '));
+ const phrases=[];let group=[];
+ for(const w of words){if(stop.has(w)){if(group.length)phrases.push(group);group=[]}else group.push(w)}if(group.length)phrases.push(group);
+ const terms=phrases.flatMap(p=>[...(p.length>1&&p.length<=4?[p.join(' ')]:[]),...p.slice(0,4).filter(w=>w.length>2)]);
+ return [...new Set([query.trim(),...terms].filter(t=>t.length>=2&&t.length<=160))].slice(0,5)
 }

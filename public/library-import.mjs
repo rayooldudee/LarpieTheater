@@ -34,14 +34,16 @@ export function exactMovieMatch(row,items){
  const matches=[...new Map(items.filter(i=>i.type==='movie'&&/^\d{1,12}$/.test(i.tmdb||'')&&String(i.year)===row.year&&[i.title,i.originalTitle].some(t=>norm(t)===norm(row.title))).map(i=>[i.tmdb,i])).values()];
  return matches.length===1?matches[0]:null;
 }
-export function calendarFile(rows,now=new Date()){
- const esc=s=>String(s).replaceAll('\\','\\\\').replace(/\r?\n/g,'\\n').replaceAll(';','\\;').replaceAll(',','\\,');
+export function calendarFile(rows,now=new Date(),reminder=false){
+ const esc=s=>String(s).replaceAll('\\','\\\\').replace(/\r\n?|\n/g,'\\n').replaceAll(';','\\;').replaceAll(',','\\,');
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Larpie//Release Calendar//EN','CALSCALE:GREGORIAN'];
  const stamp=now.toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z');
- for(const {item,date,episode} of rows){
+ for(const {item,date,episode,season} of rows){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{1,12}$/.test(item.tmdb||item.id||''))continue;
   const id=item.tmdb||item.id;
-  lines.push('BEGIN:VEVENT','UID:'+item.type+'-'+id+(episode?'-'+episode.season+'-'+episode.number:'')+'-'+date+'@larpie','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+date.replaceAll('-',''),'SUMMARY:'+esc(item.title+(episode?' S'+episode.season+' E'+episode.number:'')),'DESCRIPTION:Listed release date from TMDB. Dates may change.','END:VEVENT');
+  lines.push('BEGIN:VEVENT','UID:'+item.type+'-'+id+(episode?'-'+episode.season+'-'+episode.number:season?'-season-'+season:'')+'-'+date+'@larpie','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+date.replaceAll('-',''),'SUMMARY:'+esc(item.title+(episode?' S'+episode.season+' E'+episode.number:season?' Season '+season:'')),'DESCRIPTION:Listed release date from TMDB. Dates may change.');
+  if(reminder)lines.push('BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-P1D','DESCRIPTION:Upcoming Larpie release','END:VALARM');
+  lines.push('END:VEVENT');
  }
  lines.push('END:VCALENDAR');
  // RFC 5545 folding: limit physical lines to 75 octets, continuation starts with space.

@@ -6,7 +6,7 @@ import { avatar, paintAvatar, friendsDialog } from './social-ui.js?v=holiday2';
 import { Voice } from './voice.js?v=51';
 import { theater } from './theater.js?v=viewing-tools2';
 import { openFilmCredit, playbackSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=51';
-import { mountNativeControls } from './player-controls.js?v=viewing-tools1';
+import { mountNativeControls } from './player-controls.js?v=viewing-tools3';
 import { initAccountSecurity } from './account-security.js?v=51';
 
 import { providerAudioModes, providerSources, providerUrl, parseProviderEvent } from './provider-sources.js?v=51';
@@ -190,7 +190,7 @@ const sameMedia = (a, b) => a?.type === b?.type && a?.id === b?.id &&
 
 async function api(path, body) {
   const expected = user || '';
-  const guarded = /^\/api\/(profile\/me|profile-actions\/|discussion\/|friends|people|rooms|auth\/(?:logout|password))/.test(path);
+  const guarded = /^\/api\/(profile\/me|profile-actions\/|tools\/subtitles|discussion\/|friends|people|rooms|auth\/(?:logout|password))/.test(path);
   const headers = { ...(guarded ? { 'X-Larpie-Expected-User': expected } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) };
   const response = await fetch(path, body === undefined ? {headers} : {
     method: 'POST', headers, body: JSON.stringify(body)
@@ -529,6 +529,7 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
       party: Boolean(roomId),
       settings: get('watch-settings'),
       preferredLanguage: catalog.subtitles,
+      subtitleSearch: user ? {item,api,keyOwner:user} : null,
       credit: openFilmCredit(item),
       report: message => playbackMessage(message, true)
     });
@@ -762,7 +763,12 @@ get('retry-player').onclick = () => {
   current.start = saveCurrentPlayback(true) ?? current.start;
   mountFrame({ startPlaying: true });
 };
+try {
+  const stored=localStorage.getItem('larpie-native-speed');
+  if([...get('speed').options].some(option=>option.value===stored))get('speed').value=stored;
+}catch{}
 get('speed').onchange = () => {
+  try{localStorage.setItem('larpie-native-speed',get('speed').value)}catch{}
   if (frame instanceof HTMLVideoElement && !roomId) frame.playbackRate = Number(get('speed').value);
 };
 get('sync').onclick = () => syncPlayer(true);

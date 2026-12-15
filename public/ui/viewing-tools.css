@@ -17,3 +17,25 @@ video[data-caption-color=yellow]::cue{color:#ffeb57}
 video[data-caption-color=white]::cue{color:white}
 video[data-caption-background=clear]::cue{background-color:transparent;text-shadow:0 1px 3px #000,0 0 5px #000}
 video[data-caption-background=dark]::cue{background-color:#000c}
+video[data-caption-size=xlarge]::cue{font-size:175%}
+video[data-caption-color=cyan]::cue{color:#b5f1ff}
+video[data-caption-opacity=high]::cue{opacity:.85}
+video[data-caption-opacity=medium]::cue{opacity:.7}
+video[data-caption-background=soft]::cue{background-color:#0007}
+.local-caption-tools .viewing-tool-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));align-items:end}
+.local-caption-tools .viewing-tool-actions :is(input,select,button){width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.local-caption-tools .viewing-results{margin:10px 0;max-height:180px;overflow:auto}
+.viewing-journal-editor{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.viewing-journal-editor h4{margin:0}.viewing-journal-editor :is(select,input,textarea){min-width:0;width:100%;box-sizing:border-box}
+.journal-picks{max-height:180px;overflow:auto;display:grid;gap:8px}
+.journal-picks label{display:flex;align-items:center;gap:10px}.journal-picks label input{width:auto;flex:none}
+.native-stream-info{font-size:12px;white-space:normal;min-width:0;font-variant-numeric:tabular-nums}
+.journal-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.journal-layout>div,.journal-layout>section{min-width:0}
+.journal-layout .viewing-journal-editor>button,.journal-layout .viewing-match>button{justify-self:start}
+.journal-layout .viewing-match p{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:760px){.journal-layout{grid-template-columns:minmax(0,1fr);gap:8px}}
+.local-caption-tools>.viewing-tool-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
+.caption-slot{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(100px,auto);gap:10px;align-items:end;padding-top:10px;border-top:1px solid var(--line)}
+.local-caption-tools .caption-slot input[type=file]{font-size:12px}
+@media(max-width:760px){.local-caption-tools>.viewing-tool-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.caption-slot{grid-template-columns:repeat(2,minmax(0,1fr))}.caption-slot label:first-child{grid-column:1/-1}}

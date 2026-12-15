@@ -1,3 +1,4 @@
+import {journalSchema,journal} from './viewing-journal.mjs';
 import { cosmeticsSchema, visibleCosmetics, updateCosmetics } from './cosmetics.mjs';
 const kinds = ['actor', 'director', 'collection', 'genre'];
 const states = ['watching', 'want', 'watched'];
@@ -13,6 +14,7 @@ const number = value => typeof value === 'number' && Number.isFinite(value) ? va
 
 export const profileSchema = `
   ${cosmeticsSchema}
+  ${journalSchema}
   CREATE TABLE IF NOT EXISTS profiles (
     name TEXT PRIMARY KEY,
     display TEXT NOT NULL,
@@ -126,6 +128,7 @@ export async function profiles(sql, request, viewer) {
   try { data = await request.json(); } catch { return error('Invalid request.'); }
   if (!data || typeof data !== 'object') return error('Invalid request.');
   const now = Date.now();
+  if (action === 'viewing-journal') return journal(sql,viewer,data);
   if (action === 'library-import') {
     if (!Array.isArray(data.entries)||data.entries.length>15) return error('Choose up to fifteen titles per import.');
     const entries=data.entries.map(row=>({item:safeMedia(row?.item),state:row?.state,rating:row?.rating}));
@@ -137,6 +140,7 @@ export async function profiles(sql, request, viewer) {
       if(count>=500||sql.exec('SELECT 1 FROM larp_log WHERE name = ? AND title_key = ?',viewer,key).toArray().length)continue;
       const item={...row.item,episode:[]};
       sql.exec('INSERT INTO larp_log VALUES (?, ?, ?, ?, ?, ?, ?, ?)',viewer,key,JSON.stringify(item),row.state,row.rating,0,0,now);
+      sql.exec('INSERT OR IGNORE INTO larp_import_record VALUES (?,?,?,?)',viewer,key,'Letterboxd',now);
       count++;imported++;
     }
     return json({imported,skipped:entries.length-imported});

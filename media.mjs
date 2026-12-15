@@ -1,3 +1,4 @@
+import {plotTerms} from './discovery-tools.mjs';
 import { resolveAnimeEpisode } from './anime.mjs';
 import { rankSpotlight, spotlightWindows } from './spotlight-ranking.mjs';
 import { activeSpotlightEvents, eventSpotlightEntry, combineSpotlight } from './spotlight-events.mjs';
@@ -60,9 +61,10 @@ export async function media(url, token) {
 
 
   if (path.length===1 && path[0]==='plot') {
-    const query=(url.searchParams.get('q')||'').trim().slice(0,80);
+    const query=(url.searchParams.get('q')||'').trim().slice(0,160);
     if(query.length<2)return {items:[],keywords:[]};
-    const tags=clean((await get('/search/keyword',{query})).results).filter(t=>typeof t.name==='string').slice(0,3);
+    const terms=plotTerms(query),groups=await Promise.allSettled(terms.map(term=>get('/search/keyword',{query:term})));
+    const tags=[...new Map(groups.flatMap((out,i)=>out.status==='fulfilled'?clean(out.value.results).filter(t=>typeof t.name==='string').slice(0,i===0?3:1):[]).map(t=>[t.id,t])).values()].slice(0,5);
     if(!tags.length)return {items:[],keywords:[]};
     const params={with_keywords:tags.map(t=>t.id).join('|'),include_adult:'false',sort_by:'popularity.desc'};
     const [films,shows]=await Promise.all([get('/discover/movie',params),get('/discover/tv',params)]);

@@ -26,11 +26,20 @@ export function bingeEstimate(item, position, episode) {
   return {total:runtime?episodes*runtime:null,remaining:runtime?Math.max(0,(episodes-before)*runtime-(current&&Number.isFinite(position)?position/60:0)):null,episodes};
 }
 export function releaseRows(items,today) {
-  return items.flatMap(item=>{
-    const ep=item.type==='tv'?item.nextEpisode:null;
-    const date=ep?.date||item.releaseDate||item.date;
-    return /^\d{4}-\d{2}-\d{2}$/.test(date||'')&&date>=today?[{item,date,episode:ep}]:[];
-  }).sort((a,b)=>a.date.localeCompare(b.date)||a.item.title.localeCompare(b.item.title));
+  const results=[];
+  for(const item of items){
+    if(item.type==='tv'){
+      for(const ep of [item.nextEpisode,...(item.upcomingEpisodes||[])]){
+        if(validCalendarDate(ep?.date)&&ep.date>=today)results.push({item,date:ep.date,episode:ep});
+      }
+      for(const season of item.seasonList||[]){
+        if(season.number>0&&validCalendarDate(season.date)&&season.date>=today&&!results.some(r=>r.item===item&&r.episode?.season===season.number&&r.date===season.date))results.push({item,date:season.date,episode:null,season:season.number});
+      }
+      if(results.some(r=>r.item===item))continue;
+    }
+    const date=item.releaseDate||item.date;if(validCalendarDate(date)&&date>=today)results.push({item,date,episode:null});
+  }
+  return [...new Map(results.map(r=>[r.item.type+':'+(r.item.tmdb||r.item.id||r.item.title)+':'+r.date+':'+(r.episode?r.episode.season+'-'+r.episode.number:r.season||''),r])).values()].sort((a,b)=>a.date.localeCompare(b.date)||a.item.title.localeCompare(b.item.title));
 }
 export function parseCaptions(input) {
   const blocks=input.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim().split(/\n[ \t]*\n/);
@@ -54,4 +63,45 @@ export function parseCaptions(input) {
   }
   if(!cues.length)throw Error('No readable SRT or WebVTT captions found.');
   return cues;
+}
+
+// One native track containing both languages, allowing the existing CC selector,
+// captions, fullscreen and platform accessibility to work without an overlay.
+export function combineCaptionCues(tracks){
+ const events=[];
+ for(let i=0;i<tracks.length;i++){
+  const {cues,offset}=tracks[i];const delay=Math.max(-60,Math.min(60,Number(offset)||0));
+  for(const [j,c] of cues.entries()){
+   const start=Math.max(0,c.start+delay),end=c.end+delay;
+   if(end<=start)continue;
+   events.push({at:start,id:i+':'+j,i,j,text:c.text,add:true},{at:end,id:i+':'+j,i,j,add:false});
+  }
+ }
+ events.sort((a,b)=>a.at-b.at);const active=new Map(),out=[];let previous=0;
+ for(let i=0;i<events.length;){
+  const at=events[i].at;
+  if(at>previous&&active.size){const text=[...active.values()].sort((a,b)=>a.i-b.i||a.j-b.j).map(e=>e.text).join('\n').slice(0,4000);const last=out.at(-1);
+   if(last?.text===text&&last.end===previous)last.end=at;else out.push({start:previous,end:at,text})}
+  while(i<events.length&&events[i].at===at){const e=events[i++];if(e.add)active.set(e.id,e);else active.delete(e.id)}
+  if(active.size>24)throw Error('Too many overlapping subtitle cues. Choose a simpler caption file.');
+  previous=at;
+ }
+ return out;
+}
+
+export function episodeRuntimeSummary(seasons,entry){
+ const eps=seasons.flatMap(s=>(s.episodes||[]).filter(e=>Number.isInteger(e.number)&&e.number>0).map(e=>({...e,season:s.number})));
+ const aired=eps.filter(e=>e.aired===true);
+ const known=aired.filter(e=>Number.isFinite(e.runtime)&&e.runtime>0);
+ const ep=entry?.item?.episode;
+ const remaining=ep?.length===2?aired.filter(e=>e.season>ep[0]||e.season===ep[0]&&e.number>=ep[1]):aired;
+ const knownRemaining=remaining.filter(e=>Number.isFinite(e.runtime)&&e.runtime>0);
+ const current=knownRemaining.find(e=>e.season===ep?.[0]&&e.number===ep?.[1]);
+ return {aired:aired.length,totalMinutes:known.reduce((a,e)=>a+e.runtime,0),unknown:aired.length-known.length,
+  remainingMinutes:Math.max(0,knownRemaining.reduce((a,e)=>a+e.runtime,0)-Math.min(current?.runtime||0,Math.max(0,Number(entry?.position)||0)/60)),
+  remainingUnknown:remaining.length-knownRemaining.length,upcoming:eps.filter(e=>e.aired!==true&&validCalendarDate(e.date)).length};
+}
+export function validCalendarDate(value){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return false;
+ const date=new Date(value+'T00:00:00Z');return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
 }

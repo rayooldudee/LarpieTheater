@@ -1,3 +1,4 @@
+import { subtitleRequest } from './subtitle-tools.mjs';
 import { traceSearch } from './discovery-tools.mjs';
 import { matchesExpectedUser, accountChanged } from './session-guard.mjs';
 import { partyOptions, smallPartyBody } from './party-directory.mjs';
@@ -273,7 +274,7 @@ export default {
       if (request.method !== 'POST') return json({}, 405);
       if (!await allowed(env.CATALOG_LIMIT)) return rateError();
       const action = url.pathname.slice('/api/profile-actions/'.length);
-      if (!['settings', 'follow', 'entry', 'cosmetics', 'library-import', 'viewing-stats'].includes(action)) return json({}, 404);
+      if (!['settings', 'follow', 'entry', 'cosmetics', 'library-import', 'viewing-stats', 'viewing-journal'].includes(action)) return json({}, 404);
       const reader = request.body?.getReader();
       if (!reader) return json({ error: 'Missing profile data.' }, 400);
       const chunks = [];
@@ -301,6 +302,17 @@ export default {
       if (!['GET','HEAD'].includes(request.method)) return json({}, 405);
       if (!await allowed(env.CATALOG_LIMIT)) return rateError();
       return download(filmDownload[1], Number(filmDownload[2]));
+    }
+
+    if (url.pathname === '/api/tools/subtitles') {
+      if (request.method !== 'POST') return json({},405);
+      if (!await allowed(env.ACCOUNT_LIMIT)) return rateError();
+      const {user}=await (await account.fetch('https://accounts/validate',{headers:{Cookie:accountHeaders.Cookie}})).json();
+      if(!user)return json({error:'Sign in to search for subtitles.'},401);
+      if(!matchesExpectedUser(expected,user))return json({error:accountChanged,code:'account_changed'},409);
+      const quota=await account.fetch('https://accounts/quota',{method:'POST',headers:{'X-Larpie-User':user,'X-Larpie-Quota':'captions','CF-Connecting-IP':address}});
+      if(!quota.ok)return rateError();
+      return subtitleRequest(request);
     }
 
     if (url.pathname === '/api/tools/scene') {

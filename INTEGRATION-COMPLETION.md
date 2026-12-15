@@ -1,0 +1,15 @@
+# Integration completion — December 2026
+
+Production baseline: main `1700f9f41bf86971a3eed08a156e7f8543b9babe`; Cloudflare dashboard showed active version `741bf73f` at 100% traffic, Ready, built from main. Railway is a proxy. Existing Git-connected Worker pipeline remains unchanged. Roll back by selecting that version on the existing Worker (do not delete the Worker or database).
+
+## Additive changes
+- Native solo playback: two SRT/VTT tracks combined into one native text track, independent delay, size/color/opacity/background and saved device style/speed preference. Measured video height and buffering status; native PiP/keyboard/retry controls preserved. Input controls no longer intercept transport shortcuts. No ABR claim for single-file media; no new player dependency or iframe/source adapter changes.
+- Optional personal-key SubDL v2 search and raw single-file SRT/VTT retrieval, exact media type/ID + episode/language matching, fixed upstream domains, server request/response caps, authenticated same-origin account guard, rate limits, safe error handling, session-only search cache. No shared key, credentials in source, paid services, archive processing or subtitle injection into embedded providers. Live key/response compatibility requires a user's valid personal key.
+- Plot-description discovery uses bounded phrase/keyword lookups against TMDB, not AI semantic identification. trace.moe adds exact Japanese-animation title match/navigation via TMDB search, no inferred episode equivalence.
+- Planner can fetch actual aired episode runtimes for up to 20 seasons, retaining unknown counts; saved-title calendar includes upcoming season and episode dates, countdowns and optional all-day calendar reminder export.
+- Private persisted journal, manual viewing dates, personal notes, collections, last recorded completion diary, and provenance for new Letterboxd imports. Existing import conflicts continue to skip. Imported/manual/recorded data are explicitly not measured viewing hours. Changes create additive owner-only tables, preserve existing library/profile data.
+- Friend activity remains limited to existing profiles and social features; favorites continue through current follows. No new sharing or privacy defaults. No provider changes.
+- Trakt withdrawn by owner; no Trakt code, credentials, app connection or OAuth route ships.
+
+## Services and limitations
+SubDL official v2 documentation (https://subdl.com/developers) and terms (https://subdl.com/terms/) allow personal keys; free quota is per account and a free key cannot be shared commercially. OpenSubtitles consumer registration (https://www.opensubtitles.com/consumers) and SubSource (https://subsource.net/api-docs) require their own credentials and usage review. Other subtitle sites are not scraped; no credential or authorized API access was established. Valossa WhatIsMyMovie search API is testing-only and not enabled. Native HLS/DASH libraries were not added because no authorized adaptive manifests were verified. No paid cost. Existing TMDB/JustWatch integration preserved. trace.moe uses the existing image-only consent and fixed endpoint.
