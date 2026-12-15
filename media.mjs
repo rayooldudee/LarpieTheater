@@ -59,6 +59,17 @@ export async function media(url, token) {
   }
 
 
+  if (path.length===1 && path[0]==='plot') {
+    const query=(url.searchParams.get('q')||'').trim().slice(0,80);
+    if(query.length<2)return {items:[],keywords:[]};
+    const tags=clean((await get('/search/keyword',{query})).results).filter(t=>typeof t.name==='string').slice(0,3);
+    if(!tags.length)return {items:[],keywords:[]};
+    const params={with_keywords:tags.map(t=>t.id).join('|'),include_adult:'false',sort_by:'popularity.desc'};
+    const [films,shows]=await Promise.all([get('/discover/movie',params),get('/discover/tv',params)]);
+    const items=[...clean(films.results).map(item=>({item,type:'movie'})),...clean(shows.results).map(item=>({item,type:'tv'}))].sort((a,b)=>(b.item.popularity||0)-(a.item.popularity||0)).slice(0,16).map(({item,type})=>tmdbTitle(item,type));
+    return {items,keywords:tags.map(t=>t.name)};
+  }
+
   if (path[0] === 'anime' && path[1] === 'resolve' && path.length === 6) {
     const [, , type, id, seasonText, episodeText] = path;
     const season = Number(seasonText), episode = Number(episodeText);

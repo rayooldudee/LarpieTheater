@@ -1,3 +1,4 @@
+import { bingePanel,libraryTools,discoveryPanel } from './viewing-tools.js';
 import { makeLightString } from './seasonal-decor.js?v=holiday2';
 import { avatar } from './social-ui.js?v=holiday2';
 import { cosmeticsPicker, paintProfileEffect } from './holiday-cosmetics.js?v=holiday2';
@@ -175,6 +176,10 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
 
   const { tile, row } = mediaShelves({ entryFor, start, openTitle, libraryMenu, artwork, metadata, keyOf });
 
+  const plotTools=discoveryPanel({api,openTitle});
+  const sceneTools=discoveryPanel({api,openTitle,anime:true});
+  get('discover-layout').before(plotTools,sceneTools);
+  plotTools.hidden=sceneTools.hidden=true;
   let heroMotion=0;
   let nextHeroArt;
   function setHero(item) {
@@ -1196,6 +1201,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
     if (hasFilters && filtersOpen) catalogFilters(page === 'movies' || (page === 'anime' && animeMode === 'films') ? 'movie' : 'tv');
     get('query').placeholder = page === 'anime' ? 'Search anime' : 'Search titles';
     if (page === 'profile') return;
+    plotTools.hidden=!(query&&page!=='anime');
+    sceneTools.hidden=page!=='anime';
     const dynamic = get('dynamic-sections');
     const holiday=get('holiday-feature');
     if(dynamic.contains(holiday))get('genre-shelf').before(holiday);
@@ -2124,6 +2131,8 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       const { season, number, date } = item.nextEpisode;
       body.append(el('p', 'Next listed episode · S' + season + ' E' + number + ' · ' + date, 'quiet'));
     }
+    const planner=bingePanel(item,entryFor(item));
+    if(planner)body.append(planner);
     const episodes = episodeBrowser(item);
     if (episodes) { body.append(episodes); jump('Episodes', episodes); }
     if (item.spoken?.length) body.append(el('p', 'Original audio: ' + item.spoken.join(', ') + '. Dub availability varies by provider.', 'quiet'));
@@ -2304,7 +2313,7 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       control.dataset.shelf = key;
       tabs.append(control);
     }
-    host.replaceChildren(heading, tabs, library);
+    host.replaceChildren(heading, libraryTools(data,{owner:info.name===account,details:titleDetails,openTitle}), tabs, library);
     if (banner) host.prepend(banner);
     display(profileShelf);
   }

@@ -1,3 +1,4 @@
+import { traceSearch } from './discovery-tools.mjs';
 import { matchesExpectedUser, accountChanged } from './session-guard.mjs';
 import { partyOptions, smallPartyBody } from './party-directory.mjs';
 import { curatedCatalog } from './open-catalog.mjs';
@@ -300,6 +301,12 @@ export default {
       if (!['GET','HEAD'].includes(request.method)) return json({}, 405);
       if (!await allowed(env.CATALOG_LIMIT)) return rateError();
       return download(filmDownload[1], Number(filmDownload[2]));
+    }
+
+    if (url.pathname === '/api/tools/scene') {
+      if (request.method !== 'POST') return json({},405);
+      if (!await allowed(env.CATALOG_LIMIT)) return rateError();
+      return traceSearch(request);
     }
 
     if (url.pathname.startsWith('/api/media/')) {
