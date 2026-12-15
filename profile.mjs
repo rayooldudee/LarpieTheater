@@ -126,7 +126,26 @@ export async function profiles(sql, request, viewer) {
   try { data = await request.json(); } catch { return error('Invalid request.'); }
   if (!data || typeof data !== 'object') return error('Invalid request.');
   const now = Date.now();
-  if (action === 'cosmetics') {
+  if (action === 'library-import') {
+    if (!Array.isArray(data.entries)||data.entries.length>15) return error('Choose up to fifteen titles per import.');
+    const entries=data.entries.map(row=>({item:safeMedia(row?.item),state:row?.state,rating:row?.rating}));
+    if(entries.some(row=>!row.item||row.item.type!=='movie'||!row.item.tmdb||!['want','watched'].includes(row.state)||row.rating!==null&&(!Number.isInteger(row.rating)||row.rating<1||row.rating>10))) return error('Invalid import data.');
+    let count=sql.exec('SELECT count(*) AS total FROM larp_log WHERE name = ? AND (state IS NOT NULL OR rating IS NOT NULL)',viewer).toArray()[0].total;
+    let imported=0;
+    for(const row of entries){
+      const key='movie:'+row.item.tmdb;
+      if(count>=500||sql.exec('SELECT 1 FROM larp_log WHERE name = ? AND title_key = ?',viewer,key).toArray().length)continue;
+      const item={...row.item,episode:[]};
+      sql.exec('INSERT INTO larp_log VALUES (?, ?, ?, ?, ?, ?, ?, ?)',viewer,key,JSON.stringify(item),row.state,row.rating,0,0,now);
+      count++;imported++;
+    }
+    return json({imported,skipped:entries.length-imported});
+  } else if(action==='viewing-stats'){
+    const year=new Date(now).getUTCFullYear();
+    const start=Date.UTC(year,0,1),end=Date.UTC(year+1,0,1);
+    const query=(where,args)=>sql.exec("SELECT count(*) AS completed, coalesce(sum(CASE WHEN duration>0 THEN duration ELSE 0 END),0) AS runtime, coalesce(sum(CASE WHEN season=0 AND episode=0 THEN 1 ELSE 0 END),0) AS films, coalesce(sum(CASE WHEN episode>0 THEN 1 ELSE 0 END),0) AS episodes FROM larp_playback WHERE name = ? AND complete=1 "+where,viewer,...args).toArray()[0];
+    return json({year,all:query('',[]),annual:query('AND stamp>=? AND stamp<?',[start,end])});
+  } else if (action === 'cosmetics') {
     if (!updateCosmetics(sql, viewer, data)) return error('Choose a decoration, frame and effect from the free collection.');
   } else if (action === 'settings') {
     const row = getProfile(sql, viewer);

@@ -1,4 +1,6 @@
 import {el,button,link} from './ui/elements.js';
+import {importPanel} from './library-import-ui.js';
+import {calendarFile} from './library-import.mjs';
 import {libraryCounts,runtimeLabel,bingeEstimate,releaseRows} from './viewing-math.mjs';
 function region(title){
   const box=el('section',null,'viewing-tools');
@@ -19,18 +21,31 @@ export function bingePanel(item,entry){
   if(estimate.episodes!==null)box.append(el('p',estimate.total===null?'Episode runtimes are unavailable.':'Uses listed regular-season episode counts and typical runtime; remaining time assumes earlier episodes were watched. Counts may include announced episodes.','quiet'));
   return box;
 }
-export function libraryTools(data,{owner,details,openTitle}){
+export function libraryTools(data,{owner,details,openTitle,api,commit}){
   const box=region('Larping statistics');
   const counts=libraryCounts(data.entries);
   const stats=el('div',null,'viewing-stats');
   for(const [label,key] of [['Films marked Larped','films'],['Series marked Larped','series'],['Currently Larping','watching'],['Wants to Larp','want'],['Rated titles','rated']])stats.append(info(label,counts[key]));
   box.append(stats,el('p','Based on titles in this library, not total viewing hours or individual episode plays.','quiet'));
   if(!owner)return box;
+  const history=el('details',null,'release-calendar');history.append(el('summary','Recorded playback & annual recap'));
+  const report=liveStatus();
+  const refresh=button('Load private playback summary',async()=>{
+    refresh.disabled=true;report.textContent='Reading recorded completions…';
+    try{
+      const data=await api('/api/profile-actions/viewing-stats',{});
+      report.textContent='All recorded completions: '+data.all.films+' films, '+data.all.episodes+' episodes; known runtime '+runtimeLabel(data.all.runtime/60)+'. '+data.year+' last-recorded completions: '+data.annual.films+' films, '+data.annual.episodes+' episodes; known runtime '+runtimeLabel(data.annual.runtime/60)+'.';
+    }catch(error){report.textContent=error.message;}finally{refresh.disabled=false;}
+  });
+  history.append(el('p','Private summary of unique completed playback records. Runtime is not measured time spent watching. Imported and manually marked titles without playback records are excluded. Annual attribution uses the most recent recorded timestamp, not a complete viewing diary.','quiet'),refresh,report);
+  box.append(history,importPanel({api,commit}));
   const calendar=el('details',null,'release-calendar');calendar.append(el('summary','My release calendar'));
   const status=liveStatus(),list=el('div',null,'viewing-results');
+  let upcoming=[];
+  const download=button('Export dates to calendar (.ics)',()=>{const url=URL.createObjectURL(new Blob([calendarFile(upcoming)],{type:'text/calendar;charset=utf-8'}));const a=el('a');a.href=url;a.download='larpie-releases.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});download.hidden=true;
   const load=button('Check upcoming releases',async()=>{
     const saved=data.entries.filter(e=>['want','watching'].includes(e.state)&&/^\d{1,12}$/.test(e.item.tmdb||'')).slice(0,20);
-    load.disabled=true;list.replaceChildren();status.textContent='Checking saved titles…';
+    load.disabled=true;download.hidden=true;upcoming=[];list.replaceChildren();status.textContent='Checking saved titles…';
     const results=[];
     let failures=0;
     for(let i=0;i<saved.length;i+=4){
@@ -39,7 +54,7 @@ export function libraryTools(data,{owner,details,openTitle}){
       for(const outcome of batch)if(outcome.status==='fulfilled')results.push(outcome.value);else failures++;
     }
     if(!box.isConnected)return;
-    const rows=releaseRows(results,new Date().toISOString().slice(0,10));
+    const rows=releaseRows(results,new Date().toISOString().slice(0,10));upcoming=rows;download.hidden=!rows.length;
     for(const row of rows){
       const action=button(row.item.title+' · '+row.date+(row.episode?' · S'+row.episode.season+' E'+row.episode.number:''),()=>openTitle(row.item,action));
       list.append(action);
@@ -47,7 +62,7 @@ export function libraryTools(data,{owner,details,openTitle}){
     status.textContent=(rows.length?rows.length+' upcoming listing(s).':'No upcoming dates found.')+' Checked up to 20 recent saved titles.'+(failures?' '+failures+' could not be checked.':'');
     load.disabled=false;
   });
-  calendar.append(el('p','Check upcoming dates from your saved and in-progress titles. Dates are metadata estimates and can change.','quiet'),load,status,list);
+  calendar.append(el('p','Check upcoming dates from your saved and in-progress titles. Dates are metadata estimates and can change.','quiet'),load,download,status,list);
   box.append(calendar);return box;
 }
 export function discoveryPanel({api,openTitle,anime=false}){

@@ -1,4 +1,4 @@
-import { bingePanel,libraryTools,discoveryPanel } from './viewing-tools.js';
+import { bingePanel,libraryTools,discoveryPanel } from './viewing-tools.js?v=2';
 import { makeLightString } from './seasonal-decor.js?v=holiday2';
 import { avatar } from './social-ui.js?v=holiday2';
 import { cosmeticsPicker, paintProfileEffect } from './holiday-cosmetics.js?v=holiday2';
@@ -2313,7 +2313,20 @@ export function theater({ api, play, requireAccount, inRoom, openFriends, onBrow
       control.dataset.shelf = key;
       tabs.append(control);
     }
-    host.replaceChildren(heading, libraryTools(data,{owner:info.name===account,details:titleDetails,openTitle}), tabs, library);
+    host.replaceChildren(heading, libraryTools(data,{owner:info.name===account,details:titleDetails,openTitle,api,commit:async entries=>{
+      if(account!==info.name||!entries.length)throw Error('Select films while signed into your own account.');
+      const owner=account;
+      const job=mutations.catch(()=>{}).then(async()=>{
+        if(account!==owner)throw Error('Account changed.');
+        const result=await api('/api/profile-actions/library-import',{entries});
+        if(account===owner){
+          try{const fresh=await api('/api/profile/me');if(account===owner){mine=fresh;data.entries=fresh.entries;display(profileShelf);loadRecommendations();}}
+          catch{/* Save succeeded; refresh on next profile visit. */}
+        }
+        return result;
+      });
+      mutations=job;return job;
+    }}), tabs, library);
     if (banner) host.prepend(banner);
     display(profileShelf);
   }

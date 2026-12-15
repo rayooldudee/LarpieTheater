@@ -4,7 +4,7 @@ import { filterParties } from './ui/party-search.js';
 import { icon } from './icons.js';
 import { avatar, paintAvatar, friendsDialog } from './social-ui.js?v=holiday2';
 import { Voice } from './voice.js?v=51';
-import { theater } from './theater.js?v=viewing-tools1';
+import { theater } from './theater.js?v=viewing-tools2';
 import { openFilmCredit, playbackSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=51';
 import { mountNativeControls } from './player-controls.js?v=viewing-tools1';
 import { initAccountSecurity } from './account-security.js?v=51';
