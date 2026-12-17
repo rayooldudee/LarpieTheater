@@ -1,4 +1,63 @@
 import { mountLocalCaptions } from './local-captions.js';
+
+const playbackSourceCache = new Map();
+const popupHeavy = new Set();
+const popupEvents = [];
+
+export function blockedKey(origin) {
+  return 'lp:blocked:' + origin;
+}
+export function rememberBlocked(origin, storage = globalThis.localStorage) {
+  try { storage?.setItem(blockedKey(origin), String(Date.now())); } catch {}
+}
+export function isBlocked(origin, now = Date.now(), storage = globalThis.localStorage) {
+  try {
+    const timestamp = Number(storage?.getItem(blockedKey(origin)));
+    if (!timestamp) return false;
+    if (now - timestamp > 7 * 24 * 60 * 60 * 1000) { storage.removeItem(blockedKey(origin)); return false; }
+    return true;
+  } catch { return false; }
+}
+export function clearBlocked(origin, storage = globalThis.localStorage) {
+  try { storage?.removeItem(blockedKey(origin)); } catch {}
+}
+export function recordPopup(origin, now = Date.now()) {
+  popupEvents.push({ origin, at: now });
+  for (let i = popupEvents.length - 1; i >= 0; i--) {
+    if (now - popupEvents[i].at > 30 * 1000) popupEvents.splice(i, 1);
+  }
+  const count = popupEvents.filter(event => event.origin === origin && now - event.at <= 30 * 1000).length;
+  if (count > 2) popupHeavy.add(origin);
+  return count > 2;
+}
+export function isPopupHeavy(origin) { return popupHeavy.has(origin); }
+
+export function playbackSourceKey(item, mode) {
+  const id = item?.tmdb || item?.id;
+  return [item?.type, id, item?.episode?.[0] || '', item?.episode?.[1] || '', mode].join(':');
+}
+
+export async function fetchPlaybackSources(item, mode = 'standard', refresh = false) {
+  const key = playbackSourceKey(item, mode);
+  if (!refresh && playbackSourceCache.has(key)) return playbackSourceCache.get(key);
+  const id = item?.tmdb || item?.id;
+  const params = new URLSearchParams({ type: item.type, id, mode });
+  if (item.type === 'tv') {
+    params.set('season', String(item.episode?.[0] || 1));
+    params.set('episode', String(item.episode?.[1] || 1));
+  }
+  const promise = fetch('/api/playback/sources?' + params, { headers: { Accept: 'application/json' }, cache: 'no-store' })
+    .then(response => response.ok ? response.json() : null).catch(() => null);
+  playbackSourceCache.set(key, promise);
+  return promise;
+}
+
+export function reportPlayback(providerId, item, outcome, mode) {
+  const body = { providerId, type: item.type, id: item.tmdb || item.id,
+    season: item.episode?.[0], episode: item.episode?.[1], outcome, mode };
+  navigator.sendBeacon('/api/playback/report', new Blob([JSON.stringify(body)], { type: 'application/json' }));
+}
+
 const captionKinds = new Set(['captions', 'subtitles']);
 const languageNames = Intl.DisplayNames && new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
 

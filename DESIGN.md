@@ -30,3 +30,7 @@ Theater mode clears the stage while retaining voice controls. Fullscreen uses br
 - Native playback uses the credited open film records in public/program.js. Preserve the creator and license links alongside the film. Pin the room to a single Big Buck Bunny cut. Alternate encodes with different runtimes remain available to solo viewers.
 - Selected official uploads use the [YouTube IFrame API](https://developers.google.com/youtube/iframe_api_reference). Wait for player readiness. Embedding, location, ads and autoplay can limit sync. Other providers open their own sites.
 - Before adding commercial streams, obtain distribution and group-viewing permissions by territory, define entitlement and expiry checks, and validate the licensed provider's player, captions, seeking and synchronization terms. Do not infer access from a title ID, a trailer, a search link or a metadata match.
+
+## Playback health
+
+Playback provider health is measured operationally, not authorization. The optional playback health store records failures and successful reports, applies a circuit-breaker cooldown, and server-orders approved embed sources. Health is not proof that a title is licensed or playable, and an origin response is not proof that a title will play. The client can fail over in place, but it remains heuristic outside VidLink; this branch has a verified public event contract only for VidLink. `PLAYBACK_HEALTH=off` restores static source ordering.

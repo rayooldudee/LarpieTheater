@@ -45,6 +45,7 @@ def interceptor(route):
     if path=='/api/oauth/providers':data=[]
     elif path=='/api/auth/session':data={'user':None}
     elif path=='/api/media/spotlight':data={'items':items}
+    elif path=='/api/playback/sources':data={'sources':[],'degraded':True}
     elif path=='/api/titles':
         q=query.get('q',[''])[0].lower();feed=query.get('feed',['movies'])[0]
         data={'items':[i for i in items if (q in i['title'].lower() if q else i['type']==('movie' if feed=='movies' else 'tv'))],'more':False,'source':'tmdb'}
@@ -63,6 +64,8 @@ with sync_playwright() as pw:
         ctx=browser.new_context(viewport={'width':width,'height':height},device_scale_factor=1,reduced_motion='reduce',service_workers='block')
         ctx.route('**/*',interceptor)
         p=ctx.new_page();p.set_default_timeout(8000);errors=[];p.on('pageerror',lambda err:errors.append(str(err)))
+        console_errors=[]
+        p.on('console',lambda message: console_errors.append(message.text) if message.type=='error' else None)
         p.goto(f'http://127.0.0.1:{port}/')
         p.locator('#hero-select button').first.wait_for(timeout=10000)
         p.wait_for_timeout(400)
@@ -117,6 +120,8 @@ with sync_playwright() as pw:
                 assert not p.locator("#browse-shell").is_visible()
                 p.locator("#watch-settings summary").click()
                 assert p.locator('#next-source').is_visible()
+                assert p.url.startswith('http://127.0.0.1:')
+                assert not [error for error in console_errors if 'favicon' not in error.lower()]
                 prev=p.locator('#server').input_value()
                 p.locator('#next-source').click()
                 assert p.locator('#server').input_value()!=prev
