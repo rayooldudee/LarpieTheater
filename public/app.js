@@ -6,7 +6,7 @@ import { avatar, paintAvatar, friendsDialog } from './social-ui.js?v=holiday2';
 import { Voice } from './voice.js?v=51';
 import { theater } from './theater.js?v=viewing-tools2';
 import { openFilmCredit, playbackSources, officialAnimeEpisode, isAnimeTitle } from './program.js?v=51';
-import { mountNativeControls } from './player-controls.js?v=viewing-tools3';
+import { mountNativeControls, fetchPlaybackSources, reportPlayback, isBlocked, rememberBlocked, clearBlocked, recordPopup, isPopupHeavy } from './player-controls.js?v=viewing-tools3';
 import { initAccountSecurity } from './account-security.js?v=51';
 
 import { providerAudioModes, providerSources, providerUrl, parseProviderEvent } from './provider-sources.js?v=51';
@@ -55,6 +55,8 @@ let nativeSource = 0;
 let selectedProvider = 0;
 let providerAudio = 'standard';
 let providerChoices = [];
+let manualProviderOverride = null;
+let automaticProviderAdvances = 0;
 let providerLifetime;
 let youtubeAPI;
 let releaseYouTube;
@@ -349,7 +351,11 @@ function dismissWatchPage() {
   document.title = 'Larpie';
 }
 
-function showPlayer(item, options = {}) {
+async function showPlayer(item, options = {}) {
+  if (!options.keepSource) {
+    manualProviderOverride = null;
+    automaticProviderAdvances = 0;
+  }
   saveCurrentPlayback(true);
   current = { ...item, episode: item.episode || [] };
   item = current;
@@ -384,6 +390,23 @@ function showPlayer(item, options = {}) {
   audio.value = providerAudio;
   const oldProvider = options.keepSource ? providerChoices[selectedProvider]?.id : null;
   providerChoices = sources.length || official ? [] : providerSources(item, providerAudio);
+  if (!sources.length && !official && providerChoices.length) {
+    const ordered = await fetchPlaybackSources(item, providerAudio);
+    if (ordered?.sources?.length) {
+      const byId = new Map(providerChoices.map(source => [source.id, source]));
+      providerChoices = ordered.sources.map(entry => ({...byId.get(entry.id), url: entry.url})).filter(source => source.id && !isBlocked(new URL(source.url || source.origin).origin));
+      if (!providerChoices.length) providerChoices = providerSources(item, providerAudio);
+    }
+  }
+  providerChoices.sort((a,b) => Number(isPopupHeavy(a.origin)) - Number(isPopupHeavy(b.origin)));
+  for (const provider of providerChoices.slice(0,2)) {
+    const origin = provider.url ? new URL(provider.url).origin : provider.origin;
+    if (document.querySelector('link[rel="dns-prefetch"][href="' + origin + '"]')) continue;
+    const link = document.createElement('link');
+    link.rel = 'dns-prefetch';
+    link.href = origin;
+    document.head.append(link);
+  }
   selectedProvider = Math.max(0, providerChoices.findIndex(source => source.id === oldProvider));
   select.hidden = document.querySelector('[for="server"]').hidden = !sources.length && !providerChoices.length;
   select.replaceChildren(...(sources.length ? sources : providerChoices).map((source, index) => new Option(source.label, index)));
@@ -506,14 +529,12 @@ function mountFrame({ startPlaying = false, fallback = false } = {}) {
     next.referrerPolicy = 'strict-origin-when-cross-origin';
   } else if (provider) {
     next = document.createElement('iframe');
-    next.src = providerUrl(provider, { resume, startPlaying: startPlaying && !roomId }).href;
+    const providerUrlValue = provider.url || providerUrl(provider, { resume, startPlaying: startPlaying && !roomId })?.href;
+    next.src = providerUrlValue;
     next.title = item.title + ' · ' + provider.label;
-    next.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+    next.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
     next.allowFullscreen = true;
-    next.referrerPolicy = 'strict-origin-when-cross-origin';
-    // Provider frames are unsandboxed for playback compatibility by owner request.
-    // Browser popup/navigation/download policies apply; keep sensitive permissions disabled.
-    next.allow += "; camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'";
+    next.referrerPolicy = 'origin';
   } else {
     next = document.createElement('p');
     next.textContent = 'This title has no authorized in-app playback source. Explore its provider listings from title details.';
@@ -545,21 +566,40 @@ function watchProvider(element, provider, resume, startPlaying) {
   let playing = false;
   let resumeSent = false;
   let latest;
-  playbackSnapshot = () => latest;
-  const unavailable = () => {
-    if (frame !== element) return;
-    if (!started && selectedProvider + 1 < providerChoices.length) {
+  let reportedOk = false;
+  let failed = false;
+  let loadSeen = false;
+  const fail = mode => {
+    if (frame !== element || failed) return;
+    failed = true;
+    reportPlayback(provider.id, current, 'fail', mode);
+    if (mode === 'blocked') rememberBlocked(provider.origin);
+    manualProviderOverride = null;
+    if (automaticProviderAdvances < 4 && !manualProviderOverride && selectedProvider + 1 < providerChoices.length) {
+      automaticProviderAdvances++;
       switchProvider(selectedProvider + 1, { startPlaying, fallback: true });
     } else {
       playbackMessage(provider.label + ' couldn’t play this title. Try another source or retry.', true);
     }
   };
+  const blocked = setTimeout(() => { if (!loadSeen) fail('blocked'); }, 1500);
+  const timeout = setTimeout(() => { if (!started) fail('timeout'); }, 8000);
+  providerLifetime.signal.addEventListener('abort', () => { clearTimeout(blocked); clearTimeout(timeout); }, { once: true });
+  playbackSnapshot = () => latest;
+  const unavailable = () => {
+    if (frame === element) fail(started || playing ? 'error' : 'timeout');
+  };
   element.addEventListener('error', unavailable, { signal });
   element.addEventListener('load', () => {
+    loadSeen = true;
+    clearTimeout(blocked);
     if (frame === element && !started) playbackMessage(roomId
       ? 'Each viewer controls playback in their own player.'
       : 'Player frame loaded; video playback is not confirmed. If it doesn’t play, try another source.');
   }, { signal, once: true });
+  window.addEventListener('blur', () => {
+    if (frame === element && playing && (document.activeElement === element || document.activeElement === document.body)) recordPopup(provider.origin);
+  }, { signal });
   window.addEventListener('message', event => {
     if (frame !== element || event.source !== element.contentWindow || event.origin !== provider.origin) return;
     const report = parseProviderEvent(provider, event.data);
@@ -574,7 +614,14 @@ function watchProvider(element, provider, resume, startPlaying) {
       return;
     }
     if (!started && (status === 'playing' || position > 0)) {
+      clearTimeout(timeout);
+      clearTimeout(blocked);
       started = true;
+      if (!reportedOk) {
+        reportedOk = true;
+        clearBlocked(provider.origin);
+        reportPlayback(provider.id, current, 'ok');
+      }
       accountReady?.then(() => { if (frame === element) catalog.opened(current); });
       playbackMessage(roomId ? 'Each viewer controls playback in their own player.' : '');
     }
@@ -729,7 +776,10 @@ function control(position, playing) {
 
 get('server').onchange = () => {
   if (!current) return;
-  if (providerChoices.length) return switchProvider(Number(get('server').value));
+  if (providerChoices.length) {
+    manualProviderOverride = providerChoices[Number(get('server').value)]?.id || null;
+    return switchProvider(Number(get('server').value));
+  }
   if (!openFilmSources(current).length) return;
   const startPlaying = Boolean(frame instanceof HTMLVideoElement && !frame.paused && !frame.ended);
   current.start = saveCurrentPlayback(true) ?? current.start;

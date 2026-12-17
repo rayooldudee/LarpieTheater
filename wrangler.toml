@@ -4,6 +4,9 @@ compatibility_date = "2026-11-10"
 workers_dev = true
 preview_urls = false
 
+[vars]
+PLAYBACK_HEALTH = "on"
+
 [assets]
 directory = "./public"
 binding = "ASSETS"
@@ -17,9 +20,25 @@ class_name = "Accounts"
 name = "ROOMS"
 class_name = "Room"
 
+[[durable_objects.bindings]]
+name = "HEALTH"
+class_name = "PlaybackHealth"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Accounts", "Room"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["PlaybackHealth"]
+
+[[ratelimits]]
+name = "REPORT_LIMIT"
+namespace_id = "7404"
+simple = { limit = 60, period = 60 }
+
+[triggers]
+crons = ["*/10 * * * *"]
 
 [[ratelimits]]
 name = "CATALOG_LIMIT"

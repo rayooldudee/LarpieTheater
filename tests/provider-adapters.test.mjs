@@ -42,8 +42,8 @@ test('missing authorization, unknown providers and invalid modes never enable em
 
 test('provider-wide agreements enable configured origins without treating frames as verified playback', async()=>{
   const {providerSources,providerAudioModes,embedOrigins,providerUrl,parseProviderEvent}=await import('../public/provider-sources.js');
-  assert.equal(embedOrigins.length,10);
-  assert.equal(providerSources(item).length,8);
+  assert.equal(embedOrigins.length,14);
+  assert.equal(providerSources(item).length,9);
   assert.deepEqual(providerAudioModes(item),[]);
   const animePlayback={tmdbId:'123',tmdbType:'tv',season:1,sourceEpisode:2,anilistId:456,episode:2};
   const mapped={...item,animePlayback};
